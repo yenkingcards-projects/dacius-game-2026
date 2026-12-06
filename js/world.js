@@ -1,14 +1,20 @@
 // Level terrain: generated once, baked to one offscreen canvas, blitted per frame.
-// Enemy pathing uses a BFS flow field (cheap stand-in for Recast navmesh on a grid world).
+// Multilevel: every tile has a height (0, 1, 2). Plateaus are raised LH px per level and
+// can only be climbed by STAIRS. Enemy pathing uses a BFS flow field that respects heights.
+//
+// Tile types (this.g): 0 ground, 1 lava, 2 wall/rock, 3 room floor.
+// this.hgt = height level, this.st = stair dir (0 none, 1 = climb going north, 2 = climb going south).
+// A tile is walkable from level L if lo[i] <= L <= hi[i] (stairs span two levels).
 import { mulberry32, cv, clamp, TAU } from './util.js';
 import { R, E, P } from './sprites.js';
 
 export const TS = 16;
+export const LH = 10; // pixels per height level
 function pickSide(rng, face) { const o = ['N', 'S', 'E', 'W'].filter((s) => s !== face); return o[(rng() * o.length) | 0]; }
 export const THEMES = [
-  { name: 'Brimstone Flats', ground: ['#5a2e1c', '#64341f', '#4e2818'], rock: ['#8a5236', '#4a2a1d', '#2a160d'], lava: '#ff6a1a', lava2: '#ffb02e', crust: '#8a2a0a', bg: '#1a0805', lavaF: 0.13, wallF: 0.13, brick: ['#8a3e2a', '#5a2418', '#2a0e08'], floor: ['#4a3028', '#553830', '#3e2620'], roof: ['#6a1c12', '#8a2a18', '#3a0c06'], rooms: ['The Ember Vault', 'Sulphur Cellar', 'Imp Barracks', 'The Scorched Chapel', 'Brimstone Pantry', 'Hall of Smoke'] },
-  { name: 'Bone Citadel', ground: ['#3c2a34', '#43303a', '#34242d'], rock: ['#7a6a74', '#3e323c', '#1d161c'], lava: '#ff4a2a', lava2: '#ffa040', crust: '#6a1a1a', bg: '#120a10', lavaF: 0.1, wallF: 0.18, brick: ['#8a7a80', '#55484f', '#241c22'], floor: ['#3a3038', '#443840', '#2e252c'], roof: ['#3a2a44', '#55406a', '#1a1222'], rooms: ['The Ossuary', 'Skull Library', 'Bone Throne Room', 'Crypt of Whispers', 'The Marrow Forge', 'Grim Armoury'] },
-  { name: "Dragon's Maw", ground: ['#2a1a1a', '#331f1d', '#241515'], rock: ['#5a3430', '#2d1b19', '#140a09'], lava: '#ff3c14', lava2: '#ffd040', crust: '#5a1408', bg: '#0e0504', lavaF: 0.17, wallF: 0.09, brick: ['#6a3a30', '#3e1e18', '#1a0806'], floor: ['#3a1e1a', '#442420', '#2c1612'], roof: ['#4a0e08', '#701a0e', '#220402'], rooms: ['Hoard Chamber', 'Egg Nursery', 'The Charred Den', 'Scale Shrine', 'Wyrm Larder', 'Ashen Gallery'] },
+  { name: 'Brimstone Flats', ground: ['#5a2e1c', '#64341f', '#4e2818'], rock: ['#8a5236', '#4a2a1d', '#2a160d'], lava: '#ff6a1a', lava2: '#ffb02e', crust: '#8a2a0a', bg: '#1a0805', lavaF: 0.12, wallF: 0.16, brick: ['#8a3e2a', '#5a2418', '#2a0e08'], floor: ['#4a3028', '#553830', '#3e2620'], roof: ['#6a1c12', '#8a2a18', '#3a0c06'], stair: ['#9a6a4a', '#6a4430'], rooms: ['The Ember Vault', 'Sulphur Cellar', 'Imp Barracks', 'The Scorched Chapel', 'Brimstone Pantry', 'Hall of Smoke', 'Pit Boss Smokehouse', 'Cinder Garage'] },
+  { name: 'Bone Citadel', ground: ['#3c2a34', '#43303a', '#34242d'], rock: ['#7a6a74', '#3e323c', '#1d161c'], lava: '#ff4a2a', lava2: '#ffa040', crust: '#6a1a1a', bg: '#120a10', lavaF: 0.09, wallF: 0.2, brick: ['#8a7a80', '#55484f', '#241c22'], floor: ['#3a3038', '#443840', '#2e252c'], roof: ['#3a2a44', '#55406a', '#1a1222'], stair: ['#9a8a90', '#5a4c54'], rooms: ['The Ossuary', 'Skull Library', 'Bone Throne Room', 'Crypt of Whispers', 'The Marrow Forge', 'Grim Armoury', 'Rattling Rehearsal Room', 'Crypt Café'] },
+  { name: "Dragon's Maw", ground: ['#2a1a1a', '#331f1d', '#241515'], rock: ['#5a3430', '#2d1b19', '#140a09'], lava: '#ff3c14', lava2: '#ffd040', crust: '#5a1408', bg: '#0e0504', lavaF: 0.15, wallF: 0.12, brick: ['#6a3a30', '#3e1e18', '#1a0806'], floor: ['#3a1e1a', '#442420', '#2c1612'], roof: ['#4a0e08', '#701a0e', '#220402'], stair: ['#7a4a40', '#4a2620'], rooms: ['Hoard Chamber', 'Egg Nursery', 'The Charred Den', 'Scale Shrine', 'Wyrm Larder', 'Ashen Gallery', 'Treasure Pile', 'Bone Grill'] },
 ];
 
 function noise(rng, w, h, cell) {
@@ -26,24 +32,29 @@ const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Ma
 export class World {
   constructor(themeIdx, seed) {
     const th = (this.th = THEMES[themeIdx]);
-    const W = (this.w = 96), H = (this.h = 64);
+    const W = (this.w = 104), H = (this.h = 70);
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
     const rng = mulberry32(seed);
-    const g = (this.g = new Uint8Array(W * H)); // 0 ground, 1 lava, 2 wall
-    const nA = noise(rng, W, H, 10), nB = noise(rng, W, H, 4), nC = noise(rng, W, H, 8), nD = noise(rng, W, H, 3);
-    const lv = new Float32Array(W * H), wv = new Float32Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; lv[i] = nA(x, y) * 0.7 + nB(x, y) * 0.3; wv[i] = nC(x, y) * 0.7 + nD(x, y) * 0.3; }
-    const lt = quant(lv, th.lavaF), wt = quant(wv, 1 - th.wallF);
+    const g = (this.g = new Uint8Array(W * H));
+    const hgt = (this.hgt = new Uint8Array(W * H));
+    const nA = noise(rng, W, H, 10), nB = noise(rng, W, H, 4), nC = noise(rng, W, H, 8), nD = noise(rng, W, H, 3), nP = noise(rng, W, H, 12), nQ = noise(rng, W, H, 5);
+    const lv = new Float32Array(W * H), wv = new Float32Array(W * H), pv = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; lv[i] = nA(x, y) * 0.7 + nB(x, y) * 0.3; wv[i] = nC(x, y) * 0.7 + nD(x, y) * 0.3; pv[i] = nP(x, y) * 0.75 + nQ(x, y) * 0.25; }
+    const lt = quant(lv, th.lavaF), wt = quant(wv, 1 - th.wallF), p1 = quant(pv, 0.56), p2 = quant(pv, 0.83);
     const cx = (W / 2) | 0, cy = (H / 2) | 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, d = Math.hypot(x - cx, y - cy);
+      hgt[i] = d < 9 ? 0 : pv[i] > p2 ? 2 : pv[i] > p1 ? 1 : 0;
       if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) g[i] = 2;
       else if (d < 7) g[i] = 0;
       else if (wv[i] > wt) g[i] = 2;
-      else if (lv[i] < lt) g[i] = 1;
+      else if (lv[i] < lt && !hgt[i]) g[i] = 1;
     }
     this.rw = new Uint8Array(W * H); // 1 = room wall (drawn as brick)
     this.carveRooms(rng, cx, cy);
+    this.placeStairs(rng);
+    const lo = (this.lo = new Uint8Array(W * H)), hi = (this.hi = new Uint8Array(W * H));
+    for (let i = 0; i < W * H; i++) { hi[i] = hgt[i]; lo[i] = this.st[i] ? hgt[i] - 1 : hgt[i]; }
     // connectivity: anything not reachable from the centre becomes rock
     const seen = new Uint8Array(W * H), q = new Int32Array(W * H);
     let qh = 0, qt = 0; q[qt++] = cy * W + cx; seen[cy * W + cx] = 1;
@@ -51,12 +62,12 @@ export class World {
       const i = q[qh++], x = i % W, y = (i / W) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, j = ny * W + nx;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[j] || g[j] === 2) continue;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[j] || !this.canStep(i, j)) continue;
         seen[j] = 1; q[qt++] = j;
       }
     }
-    this.lava = [];
-    for (let i = 0; i < W * H; i++) { if (!seen[i]) g[i] = 2; if (g[i] === 1) this.lava.push(i); }
+    this.lava = []; this.walkable = 0;
+    for (let i = 0; i < W * H; i++) { if (!seen[i]) { g[i] = 2; this.st[i] = 0; lo[i] = hi[i] = hgt[i]; } if (g[i] === 1) this.lava.push(i); if (g[i] !== 2) this.walkable++; }
     // drop any room that got cut off (its tiles are rock now)
     this.rooms = this.rooms.filter((r) => {
       if (seen[(r.y + 2) * W + r.x + 2]) return true;
@@ -68,12 +79,16 @@ export class World {
     this.ftx = -1; this.fty = -1;
     this.bub = [];
     this.render(mulberry32(seed + 99));
+    this.buildMini();
   }
+  // two tiles are connected if their level ranges overlap (stairs span two levels)
+  canStep(i, j) { return this.g[j] !== 2 && this.g[i] !== 2 && this.lo[i] <= this.hi[j] && this.lo[j] <= this.hi[i]; }
+
   // Explorable rooms: brick walls, a door or two, a roof that lifts when Dacius walks in.
   carveRooms(rng, cx, cy) {
-    const { w: W, h: H, g, th } = this, rooms = (this.rooms = []);
+    const { w: W, h: H, g, th, hgt } = this, rooms = (this.rooms = []);
     const names = th.rooms.slice().sort(() => rng() - 0.5);
-    for (let tries = 0; tries < 900 && rooms.length < 4; tries++) {
+    for (let tries = 0; tries < 1400 && rooms.length < 6; tries++) {
       const rw = 10 + ((rng() * 5) | 0), rh = 8 + ((rng() * 3) | 0);
       let x0, y0;
       if (!rooms.length) { const a = rng() * TAU, d = 21 + rng() * 5; x0 = Math.round(cx + Math.cos(a) * d * 1.4 - rw / 2); y0 = Math.round(cy + Math.sin(a) * d * 0.8 - rh / 2); }
@@ -81,7 +96,7 @@ export class World {
       if (x0 < 4 || y0 < 4 || x0 + rw > W - 4 || y0 + rh > H - 4) continue;
       const nx = clamp(cx, x0, x0 + rw), ny = clamp(cy, y0, y0 + rh);
       if (Math.hypot(nx - cx, ny - cy) < 14) continue;
-      if (rooms.some((r) => x0 < r.x + r.w + 16 && x0 + rw + 16 > r.x && y0 < r.y + r.h + 14 && y0 + rh + 14 > r.y)) continue;
+      if (rooms.some((r) => x0 < r.x + r.w + 12 && x0 + rw + 12 > r.x && y0 < r.y + r.h + 10 && y0 + rh + 10 > r.y)) continue;
       rooms.push({ x: x0, y: y0, w: rw, h: rh, name: names[rooms.length % names.length], found: false, a: 1 });
     }
     for (const r of rooms) {
@@ -90,64 +105,176 @@ export class World {
         if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) continue;
         const i = y * W + x, edge = x === x0 || y === y0 || x === x0 + rw - 1 || y === y0 + rh - 1;
         const inside = x >= x0 && y >= y0 && x < x0 + rw && y < y0 + rh;
-        g[i] = !inside ? 0 : edge ? 2 : 3;
+        g[i] = !inside ? 0 : edge ? 2 : 3; hgt[i] = 0;
         if (inside && edge) this.rw[i] = 1;
       }
-      // doors: one facing the spawn, one random
+      // doors (3 wide): one facing the spawn, one random
       const dx = cx - (x0 + rw / 2), dy = cy - (y0 + rh / 2);
       const face = Math.abs(dx) * 0.6 > Math.abs(dy) ? (dx > 0 ? 'E' : 'W') : dy > 0 ? 'S' : 'N';
       const sides = [face, pickSide(rng, face)];
       r.doors = [];
       for (const s of sides) {
         const horiz = s === 'N' || s === 'S', mid = horiz ? x0 + (rw >> 1) - 1 : y0 + (rh >> 1) - 1;
-        for (let k = 0; k < 2; k++) {
+        const tiles = [];
+        for (let k = 0; k < 3; k++) {
           const x = horiz ? mid + k : s === 'W' ? x0 : x0 + rw - 1, y = horiz ? (s === 'N' ? y0 : y0 + rh - 1) : mid + k;
-          g[y * W + x] = 3; this.rw[y * W + x] = 0;
+          g[y * W + x] = 3; this.rw[y * W + x] = 0; tiles.push([x, y]);
         }
-        r.doors.push(s);
+        r.doors.push({ side: s, tiles });
       }
-      // corridor from the front door toward the spawn so it's always reachable
+      // corridor from the front door toward the spawn so it's always reachable (cuts ravines through plateaus)
       let x = face === 'E' ? x0 + rw + 1 : face === 'W' ? x0 - 2 : x0 + (rw >> 1);
       let y = face === 'S' ? y0 + rh + 1 : face === 'N' ? y0 - 2 : y0 + (rh >> 1);
-      const dig = (x, y) => { for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 2 || yy < 2 || xx >= W - 2 || yy >= H - 2) continue; const j = yy * W + xx; if (!this.rw[j] && g[j] !== 3) g[j] = 0; } };
-      for (let n = 0; n < 200 && (x !== cx || y !== cy); n++) { dig(x, y); if (x !== cx && (n % 2 || y === cy)) x += Math.sign(cx - x); else y += Math.sign(cy - y); }
+      const dig = (x, y) => { for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 2 || yy < 2 || xx >= W - 2 || yy >= H - 2) continue; const j = yy * W + xx; if (!this.rw[j] && g[j] !== 3) { g[j] = 0; hgt[j] = 0; } } };
+      for (let n = 0; n < 220 && (x !== cx || y !== cy); n++) { dig(x, y); if (x !== cx && (n % 2 || y === cy)) x += Math.sign(cx - x); else y += Math.sign(cy - y); }
     }
+  }
+  // Every plateau gets 2-wide staircases on its north/south edges so it can be climbed.
+  placeStairs(rng) {
+    const { w: W, h: H, g, hgt } = this, st = (this.st = new Uint8Array(W * H));
+    const comp = new Int32Array(W * H).fill(-1), q = new Int32Array(W * H);
+    const walk = (i) => g[i] !== 2;
+    for (let s = 0; s < W * H; s++) {
+      if (!hgt[s] || !walk(s) || comp[s] >= 0) continue;
+      const h = hgt[s], tiles = [];
+      let qh = 0, qt = 0; q[qt++] = s; comp[s] = s;
+      while (qh < qt) {
+        const i = q[qh++]; tiles.push(i);
+        for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && comp[j] < 0 && hgt[j] === h && walk(j)) { comp[j] = s; q[qt++] = j; }
+      }
+      const okLow = (j) => j >= 0 && j < W * H && walk(j) && hgt[j] === h - 1 && g[j] !== 1;
+      const cands = [];
+      for (const t of tiles) {
+        const y = (t / W) | 0;
+        if (y < 3 || y > H - 4) continue;
+        if (comp[t + 1] !== s) continue;
+        if (okLow(t + W) && okLow(t + 2 * W) && okLow(t + 1 + W) && okLow(t + 1 + 2 * W)) cands.push([t, 1]);
+        if (okLow(t - W) && okLow(t - 2 * W) && okLow(t + 1 - W) && okLow(t + 1 - 2 * W)) cands.push([t, 2]);
+      }
+      const want = Math.min(4, 1 + Math.floor(tiles.length / 70)), chosen = [];
+      cands.sort(() => rng() - 0.5);
+      for (const [t, d] of cands) {
+        if (chosen.length >= want) break;
+        const x = t % W, y = (t / W) | 0;
+        if (chosen.some((c) => Math.abs(c % W - x) + Math.abs(((c / W) | 0) - y) < 9)) continue;
+        chosen.push(t); st[t] = d; st[t + 1] = d;
+      }
+    }
+    this.stairs = [];
+    for (let i = 0; i < W * H; i++) if (st[i] && !st[i - 1]) this.stairs.push(i);
   }
   roomAt(x, y) {
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
     for (const r of this.rooms) if (tx >= r.x && ty >= r.y && tx < r.x + r.w && ty < r.y + r.h) return r;
     return null;
   }
-  // roofs fade out over the room Dacius is standing in
+  // roofs fade out over the room Dacius is standing in; doors get torches + a beacon
   drawRoofs(ctx, px, py, dt) {
-    const th = this.th, me = this.roomAt(px, py);
+    const th = this.th, me = this.roomAt(px, py), now = performance.now() / 1000;
     for (const r of this.rooms) {
       r.a = clamp(r.a + (r === me ? -dt * 4 : dt * 3), 0, 1);
-      if (r.a <= 0.01) continue;
-      const x = r.x * TS, y = r.y * TS - 6, w = r.w * TS, h = (r.h - 1) * TS + 10;
-      ctx.globalAlpha = r.a;
-      ctx.fillStyle = th.roof[0]; ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = th.roof[2];
-      for (let yy = y + 6; yy < y + h; yy += 6) ctx.fillRect(x, yy, w, 1);
-      for (let yy = y, k = 0; yy < y + h; yy += 6, k++) for (let xx = x + (k % 2) * 5; xx < x + w; xx += 10) ctx.fillRect(xx, yy, 1, 6);
-      ctx.fillStyle = th.roof[1]; ctx.fillRect(x, y, w, 2); ctx.fillRect(x + w / 2 - 1, y, 2, h);
-      ctx.fillStyle = '#00000055'; ctx.fillRect(x, y + h - 3, w, 3);
-      if (!r.found) { // mystery marker
-        ctx.fillStyle = '#ffcf4a'; ctx.font = 'bold 14px Rubik, sans-serif'; ctx.textAlign = 'center';
-        ctx.globalAlpha = r.a * (0.6 + Math.sin(performance.now() / 300) * 0.3); ctx.fillText('?', x + w / 2 + 6, y + h / 2 + 5);
+      if (r.a > 0.01) {
+        const x = r.x * TS, y = r.y * TS - 6, w = r.w * TS, h = (r.h - 1) * TS + 10;
+        ctx.globalAlpha = r.a;
+        ctx.fillStyle = th.roof[0]; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = th.roof[2];
+        for (let yy = y + 6; yy < y + h; yy += 6) ctx.fillRect(x, yy, w, 1);
+        for (let yy = y, k = 0; yy < y + h; yy += 6, k++) for (let xx = x + (k % 2) * 5; xx < x + w; xx += 10) ctx.fillRect(xx, yy, 1, 6);
+        ctx.fillStyle = th.roof[1]; ctx.fillRect(x, y, w, 2); ctx.fillRect(x + w / 2 - 1, y, 2, h);
+        ctx.fillStyle = '#00000055'; ctx.fillRect(x, y + h - 3, w, 3);
+        if (!r.found) { // mystery marker
+          ctx.fillStyle = '#ffcf4a'; ctx.font = 'bold 14px Rubik, sans-serif'; ctx.textAlign = 'center';
+          ctx.globalAlpha = r.a * (0.6 + Math.sin(now * 3.3) * 0.3); ctx.fillText('?', x + w / 2 + 6, y + h / 2 + 5);
+        }
+        ctx.globalAlpha = 1;
+      }
+      // doors: glowing arch, torches either side, bouncing arrow while undiscovered
+      for (const d of r.doors) {
+        const [ax, ay] = d.tiles[0], [bx, by] = d.tiles[2];
+        const x0 = ax * TS, y0 = ay * TS, x1 = (bx + 1) * TS, y1 = (by + 1) * TS, horiz = d.side === 'N' || d.side === 'S';
+        const pulse = 0.5 + Math.sin(now * 4 + r.x) * 0.25;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255,190,70,${0.18 * pulse + (r.found ? 0 : 0.12)})`;
+        ctx.fillRect(x0 - 2, y0 - 8, x1 - x0 + 4, y1 - y0 + 10);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = r.found ? '#c9a14a' : '#ffd84a'; ctx.lineWidth = 2;
+        ctx.strokeRect(x0 + 0.5, y0 - 6.5, x1 - x0 - 1, y1 - y0 + 6);
+        const torches = horiz ? [[x0 - 4, y0 - 4], [x1 + 4, y0 - 4]] : [[x0 + 8, y0 - 10], [x0 + 8, y1 + 2]];
+        for (const [tx, ty] of torches) {
+          ctx.fillStyle = '#3a2418'; ctx.fillRect(tx - 1, ty, 3, 7);
+          const f = Math.sin(now * 17 + tx) * 1.2;
+          ctx.fillStyle = '#ff6a1a'; ctx.fillRect(tx - 2, ty - 4 + f * 0.3, 5, 4);
+          ctx.fillStyle = '#ffd84a'; ctx.fillRect(tx - 1, ty - 6 + f, 3, 4);
+          ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,40,0.18)'; ctx.beginPath(); ctx.arc(tx, ty - 3, 9, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        }
+        if (!r.found) {
+          const mx = (x0 + x1) / 2, my = y0 - 18 + Math.sin(now * 5) * 3;
+          ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(mx - 6, my - 1); ctx.lineTo(mx + 6, my - 1); ctx.lineTo(mx, my + 7); ctx.fill();
+          ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(mx - 4, my); ctx.lineTo(mx + 4, my); ctx.lineTo(mx, my + 5); ctx.fill();
+          ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('DOOR', mx + 1, my - 3); ctx.fillStyle = '#ffe9a0'; ctx.fillText('DOOR', mx, my - 4);
+        }
       }
     }
     ctx.globalAlpha = 1;
   }
+  idx(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return tx < 0 || ty < 0 || tx >= this.w || ty >= this.h ? -1 : ty * this.w + tx; }
   tile(tx, ty) { return tx < 0 || ty < 0 || tx >= this.w || ty >= this.h ? 2 : this.g[ty * this.w + tx]; }
   tileAt(x, y) { return this.tile(Math.floor(x / TS), Math.floor(y / TS)); }
   solid(tx, ty) { return this.tile(tx, ty) === 2; }
+  hAt(x, y) { const i = this.idx(x, y); return i < 0 ? 0 : this.hgt[i]; }
+  // visual height (px) of something standing at x,y on level lv; stairs interpolate smoothly
+  zAt(x, y, lv = this.hAt(x, y)) {
+    const i = this.idx(x, y);
+    if (i >= 0 && this.st[i] && lv >= this.lo[i] && lv <= this.hi[i]) {
+      const fy = (y / TS) % 1, h = this.hgt[i];
+      return (this.st[i] === 1 ? h - fy : h - 1 + fy) * LH;
+    }
+    return lv * LH;
+  }
 
   render(rng) {
-    const { w: W, h: H, th } = this;
-    const c = (this.canvas = cv(this.pw, this.ph)), g = c.getContext('2d');
+    const { w: W, h: H, th, hgt, st } = this;
+    const c = (this.canvas = cv(this.pw, this.ph + LH * 2)), g = c.getContext('2d');
+    g.fillStyle = th.bg; g.fillRect(0, 0, c.width, c.height);
+    g.translate(0, LH * 2); // room for raised tiles on the top row
+    this.oy = LH * 2;
+    const zOf = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? 0 : hgt[ty * W + tx] * LH);
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      const t = this.g[ty * W + tx], x = tx * TS, y = ty * TS;
+      const i = ty * W + tx, t = this.g[i], z = hgt[i] * LH, x = tx * TS, y = ty * TS - z;
+      const zs = ty + 1 < H ? zOf(tx, ty + 1) : 0, southWall = this.solid(tx, ty + 1);
+      // height of the surface just in front (walls stand 6px proud of their level)
+      const zFront = southWall ? zs + 6 : zs;
+      if (t === 2) {
+        const fh = z + 6 - zFront; // face below the wall top, down to whatever is in front
+        if (this.rw[i]) {
+          R(g, x, y - 6, TS, TS, th.brick[0]);
+          for (let k = 0; k < 4; k++) { R(g, x, y - 6 + k * 4, TS, 1, th.brick[1]); R(g, x + (k % 2 ? 4 : 11), y - 6 + k * 4, 1, 4, th.brick[1]); }
+          if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff33');
+          if (fh > 0) { R(g, x, y + 10, TS, fh, th.brick[1]); R(g, x, y + 12, TS, 1, th.brick[2]); R(g, x + 7, y + 10, 1, 2, th.brick[2]); R(g, x + 2, y + 12, 1, 3, th.brick[2]); R(g, x + 12, y + 12, 1, 3, th.brick[2]); R(g, x, y + 9 + fh, TS, 1, th.brick[2]); }
+          continue;
+        }
+        R(g, x, y - 6, TS, TS, th.rock[0]);
+        for (let k = 0; k < 3; k++) R(g, x + ((rng() * 14) | 0), y - 6 + ((rng() * 14) | 0), 2, 1, th.rock[1]);
+        if (hgt[i]) R(g, x, y - 6, TS, TS, `rgba(255,230,200,${0.05 * hgt[i]})`);
+        if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff22');
+        if (fh > 0) {
+          R(g, x, y + 10, TS, fh, th.rock[1]); R(g, x, y + 9 + fh, TS, 1, th.rock[2]);
+          if (rng() < 0.5) R(g, x + ((rng() * 14) | 0), y + 11, 1, Math.max(2, fh - 2), th.rock[2]);
+        }
+        continue;
+      }
+      if (st[i]) { // staircase
+        const h0 = y, len = TS + LH, n = 5;
+        for (let k = 0; k < n; k++) {
+          const yy = st[i] === 1 ? h0 + (k * len) / n : h0 + (k * TS) / n;
+          R(g, x, yy, TS, Math.ceil(len / n), k % 2 ? th.stair[0] : th.stair[1]);
+          R(g, x, yy, TS, 1, '#ffffff30');
+        }
+        R(g, x, h0, 1, len, '#00000060'); R(g, x + TS - 1, h0, 1, len, '#00000060');
+        if (!st[i - 1]) { R(g, x - 1, h0 - 3, 2, len + 3, '#c9a14a'); }
+        if (!st[i + 1]) { R(g, x + TS - 1, h0 - 3, 2, len + 3, '#c9a14a'); }
+        continue;
+      }
       if (t === 3) {
         R(g, x, y, TS, TS, th.floor[(tx + ty) % 2]);
         R(g, x, y, TS, 1, th.floor[2]); R(g, x, y, 1, TS, th.floor[2]);
@@ -160,54 +287,89 @@ export class World {
         R(g, x, y, TS, TS, th.ground[(rng() * th.ground.length) | 0]);
         for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 15) | 0), 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? th.ground[2] : th.rock[0]);
         if (rng() < 0.12) { g.strokeStyle = th.rock[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + rng() * 16); g.lineTo(x + 8, y + rng() * 16); g.lineTo(x + 14, y + rng() * 16); g.stroke(); }
+        if (hgt[i]) R(g, x, y, TS, TS, `rgba(255,225,190,${0.1 * hgt[i]})`);
         g.fillStyle = 'rgba(255,110,20,0.35)';
         if (this.tile(tx - 1, ty) === 1) g.fillRect(x, y, 4, TS);
         if (this.tile(tx + 1, ty) === 1) g.fillRect(x + TS - 4, y, 4, TS);
         if (this.tile(tx, ty - 1) === 1) g.fillRect(x, y, TS, 4);
         if (this.tile(tx, ty + 1) === 1) g.fillRect(x, y + TS - 4, TS, 4);
+        // decorations
+        if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
+      }
+      // ledge edges on plateaus
+      if (hgt[i]) {
+        if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) R(g, x, y, TS, 1, '#ffffff40');
+        if (zOf(tx - 1, ty) < z && !st[i - 1]) R(g, x, y, 1, TS, '#00000070');
+        if (zOf(tx + 1, ty) < z && !st[i + 1]) R(g, x + TS - 1, y, 1, TS, '#00000070');
+      }
+      // cliff face below a raised tile
+      if (zFront < z && !st[i + W]) {
+        const fh = z - zFront;
+        R(g, x, y + TS, TS, fh, th.rock[1]);
+        for (let k = 3; k < fh; k += 4) R(g, x, y + TS + k, TS, 1, th.rock[2]);
+        R(g, x + ((tx * 7) % 13), y + TS, 1, fh, th.rock[2]);
+        R(g, x, y + TS, TS, 1, '#00000080');
       }
     }
-    // decorations
-    for (let ty = 2; ty < H - 2; ty++) for (let tx = 2; tx < W - 2; tx++) {
-      if (this.g[ty * W + tx] !== 0 || rng() > 0.03) continue;
-      const x = tx * TS + 8, y = ty * TS + 10, k = (rng() * 6) | 0;
-      if (k === 0) { E(g, x, y, 3, 2.5, '#e8e2d0'); R(g, x - 2, y - 1, 1, 1, '#2a0a0a'); R(g, x + 1, y - 1, 1, 1, '#2a0a0a'); }
-      else if (k === 1) { R(g, x - 4, y, 8, 1, '#d8d2c0'); R(g, x - 1, y - 3, 1, 6, '#d8d2c0'); }
-      else if (k === 2) { E(g, x, y, 4, 3, th.rock[1]); E(g, x - 1, y - 1, 3, 2, th.rock[0]); }
-      else if (k === 3) { P(g, [x - 2, y + 2, x, y - 6, x + 2, y + 2], '#ff7a3a'); P(g, [x + 1, y + 2, x + 3, y - 3, x + 4, y + 2], '#ffb05a'); }
-      else if (k === 4) { // duck banner
-        R(g, x, y - 18, 1, 20, '#5a3a20'); R(g, x + 1, y - 18, 8, 11, '#a01818'); P(g, [x + 1, y - 7, x + 9, y - 7, x + 5, y - 4], '#a01818');
-        E(g, x + 5, y - 13, 2.2, 1.7, '#ffcc2a'); E(g, x + 6, y - 15, 1.2, 1.2, '#ffcc2a');
-      } else { R(g, x, y - 10, 2, 12, '#3a2418'); R(g, x - 4, y - 7, 5, 1, '#3a2418'); R(g, x + 1, y - 9, 4, 1, '#3a2418'); }
-    }
-    // rock walls with 3/4 "height"
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      if (this.g[ty * W + tx] !== 2) continue;
-      const x = tx * TS, y = ty * TS;
-      if (this.rw[ty * W + tx]) {
-        R(g, x, y - 6, TS, TS, th.brick[0]);
-        for (let k = 0; k < 4; k++) { R(g, x, y - 6 + k * 4, TS, 1, th.brick[1]); R(g, x + (k % 2 ? 4 : 11), y - 6 + k * 4, 1, 4, th.brick[1]); }
-        if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff33');
-        if (!this.solid(tx, ty + 1)) { R(g, x, y + 10, TS, 6, th.brick[1]); R(g, x, y + 12, TS, 1, th.brick[2]); R(g, x + 7, y + 10, 1, 2, th.brick[2]); R(g, x + 2, y + 12, 1, 3, th.brick[2]); R(g, x + 12, y + 12, 1, 3, th.brick[2]); R(g, x, y + 15, TS, 1, th.brick[2]); }
-        continue;
-      }
-      R(g, x, y - 6, TS, TS, th.rock[0]);
-      for (let k = 0; k < 3; k++) R(g, x + ((rng() * 14) | 0), y - 6 + ((rng() * 14) | 0), 2, 1, th.rock[1]);
-      if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff22');
-      if (!this.solid(tx, ty + 1)) {
-        R(g, x, y + 10, TS, 6, th.rock[1]); R(g, x, y + 15, TS, 1, th.rock[2]);
-        if (rng() < 0.5) R(g, x + ((rng() * 14) | 0), y + 11, 1, 4, th.rock[2]);
-      }
+    // room doors: threshold mats
+    for (const r of this.rooms) for (const d of r.doors) for (const [dx, dy] of d.tiles) {
+      const x = dx * TS, y = dy * TS;
+      R(g, x, y + 3, TS, 10, '#7a1a12'); R(g, x, y + 4, TS, 1, '#c9a14a'); R(g, x, y + 11, TS, 1, '#c9a14a');
+      R(g, x + 6, y + 6, 4, 4, '#ffcf4a');
     }
   }
+  deco(g, rng, x, y) {
+    const th = this.th, k = (rng() * 6) | 0;
+    if (k === 0) { E(g, x, y, 3, 2.5, '#e8e2d0'); R(g, x - 2, y - 1, 1, 1, '#2a0a0a'); R(g, x + 1, y - 1, 1, 1, '#2a0a0a'); }
+    else if (k === 1) { R(g, x - 4, y, 8, 1, '#d8d2c0'); R(g, x - 1, y - 3, 1, 6, '#d8d2c0'); }
+    else if (k === 2) { E(g, x, y, 4, 3, th.rock[1]); E(g, x - 1, y - 1, 3, 2, th.rock[0]); }
+    else if (k === 3) { P(g, [x - 2, y + 2, x, y - 6, x + 2, y + 2], '#ff7a3a'); P(g, [x + 1, y + 2, x + 3, y - 3, x + 4, y + 2], '#ffb05a'); }
+    else if (k === 4) { // duck banner
+      R(g, x, y - 18, 1, 20, '#5a3a20'); R(g, x + 1, y - 18, 8, 11, '#a01818'); P(g, [x + 1, y - 7, x + 9, y - 7, x + 5, y - 4], '#a01818');
+      E(g, x + 5, y - 13, 2.2, 1.7, '#ffcc2a'); E(g, x + 6, y - 15, 1.2, 1.2, '#ffcc2a');
+    } else { R(g, x, y - 10, 2, 12, '#3a2418'); R(g, x - 4, y - 7, 5, 1, '#3a2418'); R(g, x + 1, y - 9, 4, 1, '#3a2418'); }
+  }
+
+  // ── minimap with fog of war ──
+  buildMini() {
+    const { w: W, h: H, th } = this;
+    this.mini = cv(W, H); this.miniG = this.mini.getContext('2d');
+    this.miniData = this.miniG.createImageData(W, H);
+    this.base = new Uint32Array(W * H); this.seen = new Uint8Array(W * H); this.revealed = 0;
+    const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    const gr = hex(th.ground[0]), rk = hex(th.rock[2]), lv = hex(th.lava), fl = hex(th.floor[1]), sr = [255, 207, 74];
+    for (let i = 0; i < W * H; i++) {
+      const t = this.g[i], h = this.hgt[i];
+      let c = t === 2 ? rk : t === 1 ? lv : t === 3 ? fl : gr;
+      if (this.st[i]) c = sr;
+      else if (t === 0 && h) { const k = 1 + h * 0.45; c = [Math.min(255, c[0] * k + 18 * h), Math.min(255, c[1] * k + 14 * h), Math.min(255, c[2] * k + 10 * h)]; }
+      this.base[i] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
+    }
+    this.miniPx = new Uint32Array(this.miniData.data.buffer);
+  }
+  // reveal tiles around (x,y); returns true if anything new was uncovered
+  reveal(x, y, rad = 9) {
+    const { w: W, h: H } = this, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    let any = false;
+    for (let oy = -rad; oy <= rad; oy++) for (let ox = -rad; ox <= rad; ox++) {
+      if (ox * ox + oy * oy > rad * rad) continue;
+      const nx = tx + ox, ny = ty + oy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const i = ny * W + nx; if (this.seen[i]) continue;
+      this.seen[i] = 1; this.miniPx[i] = this.base[i]; any = true;
+      if (this.g[i] !== 2) this.revealed++;
+    }
+    if (any) this.miniG.putImageData(this.miniData, 0, 0);
+    return any;
+  }
+  get explored() { return this.revealed / Math.max(1, this.walkable); }
 
   draw(ctx, cx, cy, W, H) {
     ctx.fillStyle = this.th.bg; ctx.fillRect(0, 0, W, H);
-    let sx = cx, sy = cy, dx = 0, dy = 0, w = W, h = H;
+    let sx = cx, sy = cy + this.oy, dx = 0, dy = 0, w = W, h = H;
     if (sx < 0) { dx = -sx; w += sx; sx = 0; }
     if (sy < 0) { dy = -sy; h += sy; sy = 0; }
-    if (sx + w > this.pw) w = this.pw - sx;
-    if (sy + h > this.ph) h = this.ph - sy;
+    if (sx + w > this.canvas.width) w = this.canvas.width - sx;
+    if (sy + h > this.canvas.height) h = this.canvas.height - sy;
     if (w > 0 && h > 0) ctx.drawImage(this.canvas, sx, sy, w, h, dx, dy, w, h);
   }
   // lava bubbles + embers, only in view
@@ -228,20 +390,21 @@ export class World {
     }
   }
 
-  // BFS flow field toward the player's tile
+  // BFS flow field toward the player's tile (respects heights: only stairs change level)
   flow(px, py) {
     const W = this.w, H = this.h, tx = clamp(Math.floor(px / TS), 0, W - 1), ty = clamp(Math.floor(py / TS), 0, H - 1);
     if (tx === this.ftx && ty === this.fty) return;
     this.ftx = tx; this.fty = ty;
-    const dist = this.dist, q = this.q, g = this.g;
+    const dist = this.dist, q = this.q, g = this.g, lo = this.lo, hi = this.hi;
+    const ok = (i, j) => g[j] !== 2 && lo[i] <= hi[j] && lo[j] <= hi[i];
     dist.fill(65535);
     let qh = 0, qt = 0; const s = ty * W + tx; dist[s] = 0; q[qt++] = s;
     while (qh < qt) {
       const i = q[qh++], x = i % W, y = (i / W) | 0, nd = dist[i] + 1;
-      if (x > 0 && g[i - 1] !== 2 && dist[i - 1] > nd) { dist[i - 1] = nd; q[qt++] = i - 1; }
-      if (x < W - 1 && g[i + 1] !== 2 && dist[i + 1] > nd) { dist[i + 1] = nd; q[qt++] = i + 1; }
-      if (y > 0 && g[i - W] !== 2 && dist[i - W] > nd) { dist[i - W] = nd; q[qt++] = i - W; }
-      if (y < H - 1 && g[i + W] !== 2 && dist[i + W] > nd) { dist[i + W] = nd; q[qt++] = i + W; }
+      if (x > 0 && dist[i - 1] > nd && ok(i, i - 1)) { dist[i - 1] = nd; q[qt++] = i - 1; }
+      if (x < W - 1 && dist[i + 1] > nd && ok(i, i + 1)) { dist[i + 1] = nd; q[qt++] = i + 1; }
+      if (y > 0 && dist[i - W] > nd && ok(i, i - W)) { dist[i - W] = nd; q[qt++] = i - W; }
+      if (y < H - 1 && dist[i + W] > nd && ok(i, i + W)) { dist[i + W] = nd; q[qt++] = i + W; }
     }
     const fx = this.fx, fy = this.fy;
     for (let i = 0; i < W * H; i++) {
@@ -253,8 +416,10 @@ export class World {
         if (!ox && !oy) continue;
         const nx = x + ox, ny = y + oy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        if (ox && oy && (g[y * W + nx] === 2 || g[ny * W + x] === 2)) continue;
-        const d = dist[ny * W + nx];
+        const j = ny * W + nx;
+        if (!ok(i, j)) continue;
+        if (ox && oy && (!ok(i, y * W + nx) || !ok(i, ny * W + x))) continue;
+        const d = dist[j];
         if (d < best) { best = d; bx = ox; by = oy; }
       }
       const l = Math.hypot(bx, by) || 1; fx[i] = bx / l; fy[i] = by / l;
@@ -266,16 +431,31 @@ export class World {
     const i = ty * this.w + tx;
     return this.dist[i] === 65535 || this.dist[i] === 0 ? -1 : i;
   }
+  // circle-vs-tile push-out. o.lv is the level the mover stands on; cliffs block like walls.
   collide(o) {
+    if (o.lv === undefined) o.lv = 0;
+    const fits = (i) => i >= 0 && this.g[i] !== 2 && this.lo[i] <= o.lv && o.lv <= this.hi[i];
+    let c = this.idx(o.x, o.y);
+    // shoved inside a wall or cliff? go back to the last spot that was fine
+    if (!fits(c) && o.sx !== undefined) { o.x = o.sx; o.y = o.sy; c = this.idx(o.x, o.y); }
+    let lo = o.lv, hi = o.lv;
+    if (fits(c)) { lo = this.lo[c]; hi = this.hi[c]; }
     const r = o.r, x0 = Math.floor((o.x - r) / TS), x1 = Math.floor((o.x + r) / TS), y0 = Math.floor((o.y - r) / TS), y1 = Math.floor((o.y + r) / TS);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      if (!this.solid(tx, ty)) continue;
+      const out = tx < 0 || ty < 0 || tx >= this.w || ty >= this.h, j = ty * this.w + tx;
+      if (!out && this.g[j] !== 2 && this.hi[j] >= lo && this.lo[j] <= hi) continue;
       const rx = tx * TS, ry = ty * TS, nx = clamp(o.x, rx, rx + TS), ny = clamp(o.y, ry, ry + TS);
       const dx = o.x - nx, dy = o.y - ny, d2 = dx * dx + dy * dy;
       if (d2 < r * r) {
         if (d2 > 0.0001) { const d = Math.sqrt(d2); o.x += (dx / d) * (r - d); o.y += (dy / d) * (r - d); }
-        else { o.y = ry + TS + r; }
       }
     }
+    // update standing level
+    const n = this.idx(o.x, o.y);
+    if (n >= 0 && this.g[n] !== 2 && this.lo[n] <= hi && this.hi[n] >= lo) {
+      if (this.st[n]) { const fy = (o.y / TS) % 1, up = this.st[n] === 1 ? fy < 0.5 : fy > 0.5; o.lv = up ? this.hi[n] : this.lo[n]; }
+      else o.lv = this.hgt[n];
+      o.sx = o.x; o.sy = o.y;
+    } else if (o.sx !== undefined) { o.x = o.sx; o.y = o.sy; }
   }
 }

@@ -1,7 +1,9 @@
 // DOM overlay: HUD, card picks, dialogs, banners. Crisp text on top of the pixel canvas.
 import { portrait } from './sprites.js';
-import { TREES, CARDS, COMBOS, treeCount, tierNeed } from './cards.js';
-import { isTouch } from './util.js';
+import { TREES, CARDS, COMBOS, TREE_BONUS, treeCount, tierNeed } from './cards.js';
+import { isTouch, fmtTime } from './util.js';
+import { EVENTS } from './events.js';
+import { relicById } from './relics.js';
 import { sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -31,15 +33,23 @@ export function cardHTML(c, i, lv = 0) {
     <div class="crar">${RL[c.rar] || ''}</div>
   </button>`;
 }
-export function chooseCard({ title, sub = '', cards, levels = [] }) {
+// reroll (optional): { left: () => n, roll: () => ({ cards, levels }) }
+export function chooseCard({ title, sub = '', cards, levels = [], reroll = null }) {
   return new Promise((res) => {
-    const pn = openPanel(`<h2 class="ptitle">${title}</h2>${sub ? `<p class="psub">${sub}</p>` : ''}
-      <div class="cards">${cards.map((c, i) => cardHTML(c, i, levels[i] || 0)).join('')}</div>
-      <p class="phint">${isTouch ? 'Tap a card' : 'Click a card or press 1–' + cards.length}</p>`, 'choose');
-    let armed = false; setTimeout(() => (armed = true), 450);
-    const kh = (e) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= cards.length) done(n - 1); };
+    let armed = false, pn;
+    const render = () => {
+      pn = openPanel(`<h2 class="ptitle">${title}</h2>${sub ? `<p class="psub">${sub}</p>` : ''}
+        <div class="cards">${cards.map((c, i) => cardHTML(c, i, levels[i] || 0)).join('')}</div>
+        ${reroll && reroll.left() > 0 ? `<div class="btns"><button class="btn alt" id="reroll">🎲 Reroll (${reroll.left()} left)${isTouch ? '' : ' · R'}</button></div>` : ''}
+        <p class="phint">${isTouch ? 'Tap a card' : 'Click a card or press 1–' + cards.length}</p>`, 'choose');
+      pn.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => done(+b.dataset.i)));
+      const rb = pn.querySelector('#reroll'); if (rb) rb.addEventListener('click', doReroll);
+    };
+    const doReroll = () => { if (!armed || !reroll || reroll.left() <= 0) return; const r = reroll.roll(); cards = r.cards; levels = r.levels; sfx.card(); render(); };
+    setTimeout(() => (armed = true), 450);
+    const kh = (e) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= cards.length) done(n - 1); if (e.key === 'r' || e.key === 'R') doReroll(); };
     const done = (i) => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(cards[i]); };
-    pn.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => done(+b.dataset.i)));
+    render();
     addEventListener('keydown', kh);
   });
 }
@@ -133,7 +143,7 @@ const hc = {};
 function set(id, prop, val) {
   if (hc[id + prop] === val) return; hc[id + prop] = val;
   const el = document.getElementById(id);
-  if (prop === 'w') el.style.width = val; else if (prop === 'c') el.classList.toggle('full', val); else el.textContent = val;
+  if (prop === 'w') el.style.width = val; else if (prop === 'c') el.classList.toggle('full', val); else if (prop === 'v') el.classList.toggle('hidden', !val); else el.textContent = val;
 }
 export function hud(G) {
   const p = G.p;
@@ -145,9 +155,12 @@ export function hud(G) {
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
-  set('hTime', 't', G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY SCORCHMAW`);
-  set('hLevel', 't', `${G.levelIdx + 1}/3 · ${G.L.name}`);
-  set('hDucks', 't', `${G.levelDucks} / 20`);
+  set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY THE DRAGON`);
+  set('hLevel', 't', G.L.golden ? 'Golden Chase' : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
+  set('hDucks', 't', `${G.ducksRun}`);
+  set('hScales', 't', `${G.scales}`);
+  const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
+  set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
   if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');
 }
 
@@ -158,10 +171,11 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
     const n = treeCount(G, k);
     const tiers = [1, 2, 3, 4].map((tier) => {
       const cs = CARDS.filter((c) => c.tree === k && c.tier === tier);
-      const open = n >= tierNeed(tier);
-      return `<div class="tier ${open ? 'open' : ''}"><b>T${tier}</b>${cs.map((c) => `<span class="node ${G.owned[c.id] ? 'got' : ''}" title="${c.name}: ${c.desc}">${c.icon}</span>`).join('')}${open ? '' : `<i>${tierNeed(tier)} picks</i>`}</div>`;
+      const need = tierNeed(tier, G, k), open = n >= need;
+      return `<div class="tier ${open ? 'open' : ''}"><b>T${tier}</b>${cs.map((c) => `<span class="node ${G.owned[c.id] ? 'got' : ''}" title="${c.name}: ${c.desc}">${c.icon}</span>`).join('')}${open ? '' : `<i>${need} picks</i>`}</div>`;
     }).join('');
-    return `<div class="tree ${G.tree === k ? 'mine' : ''}" style="--tc:${t.color}"><div class="tname">${t.icon} ${t.name} <small>${n} picks</small></div>${tiers}</div>`;
+    const bon = TREE_BONUS[k].map((b) => `<div class="tbon ${G.bonus(k, b.at) ? 'on' : ''}" title="${b.desc}"><b>${b.at}</b> ${b.icon} ${b.name}<span>${b.desc}</span></div>`).join('');
+    return `<div class="tree ${G.tree === k ? 'mine' : ''}" style="--tc:${t.color}"><div class="tname">${t.icon} ${t.name} <small>${n} picks</small></div>${tiers}${bon}</div>`;
   }).join('');
   const combos = COMBOS.map((c) => `<span class="mini r-combo ${G.owned[c.a] && G.owned[c.b] ? 'got' : ''}">${G.owned[c.a] ? '✔' : '?'} + ${G.owned[c.b] ? '✔' : '?'} = ${G.owned[c.a] || G.owned[c.b] ? c.name : '???'}</span>`).join('');
   const pn = openPanel(`<h2 class="ptitle">Paused</h2>
@@ -169,6 +183,8 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
     <div class="owned">${owned.filter((id) => !['mod'].includes(CARDS.find((c) => c.id === id).rar)).map(card).join('') || '<i>No cards yet</i>'}</div>
     <div class="owned">${owned.filter((id) => CARDS.find((c) => c.id === id).rar === 'mod').map(card).join('')}</div>
     <div class="owned">${combos}</div>
+    ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}
+    <p class="psub">${G.L.boss || G.brother ? '∞ Combo pieces can drop on this level.' : '∞ Combo pieces only drop in the dragon lair (stage 3).'} · 🐲 ${G.scales} scales this run · 🗺️ ${Math.round(G.world.explored * 100)}% explored</p>
     <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute">${muted ? 'Unmute' : 'Mute'}</button><button class="btn alt" id="pQuit">Retreat to Garden</button></div>`, 'pause');
   pn.querySelector('#pRes').onclick = onResume;
   pn.querySelector('#pQuit').onclick = onQuit;

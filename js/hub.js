@@ -3,33 +3,40 @@
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P } from './sprites.js';
 import { TREES, royalOffer, mealOffer, byId } from './cards.js';
+import { flowerBook, armoury, garage, records } from './panels.js';
+import { MASTERY, masteryLevel, HEAT, up, UPGRADES } from './meta.js';
+import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
 import { save, persist, tryCode } from './save.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
 
 const PW = 736, PH = 448;
-export const FLOWERS = [
-  { n: 'Daisy', at: 0, c: '#ffffff', m: '#ffe14a' },
-  { n: 'Tulip', at: 5, c: '#ff4a6a', m: '#ff9ab0' },
-  { n: 'Bluebell', at: 15, c: '#6a8aff', m: '#c8d4ff' },
-  { n: 'Rose', at: 30, c: '#e0203a', m: '#900a1a' },
-  { n: 'Sunflower', at: 50, c: '#ffcc22', m: '#6a3a10', big: true },
-  { n: 'Lavender', at: 75, c: '#b080ff', m: '#8050d0', tall: true },
-  { n: 'Hellbloom', at: 110, c: '#ff6a1a', m: '#ffe040' },
-  { n: 'Duck Lily', at: 150, c: '#ffd23a', m: '#ff8a1a', big: true },
-  { n: 'Dragon Snap', at: 220, c: '#d040ff', m: '#40ffb0', tall: true },
+import { FLOWERS } from './flowers.js';
+export { FLOWERS };
+// Portal plaza: one arch per game mode. Add a mode portal here + a case in interact().
+export const PORTALS = [
+  { id: 'dragons', x: 420, label: 'DRAGON GAUNTLET', sw: ['#5a0a3a', '#ff3aa0', '#ffcf4a', '#c040ff', '#ff6a1a', '#7a0a5a'], stone: '#4a3a5a' },
+  { id: 'golden', x: 530, label: 'GOLDEN CHASE', sw: ['#5a3a04', '#ffcf4a', '#fff2a0', '#ffb02e', '#ffe14a', '#a06a08'], stone: '#6a5a3a' },
+  { id: 'hell', x: 640, label: 'HELL RUN', sw: ['#5a0a04', '#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'], stone: '#5a4a4a' },
 ];
+const PY = 350;
 const BLOCK = [
   { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
-  { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 },
-  { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 }, { x: 612, y: 354, w: 10, h: 14 }, { x: 658, y: 354, w: 10, h: 14 },
+  { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 }, { x: 160, y: 98, w: 46, h: 12 },
+  { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 },
+  ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
-const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 380, 16], [252, 100, 252, 140, 12]];
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
-const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || (x > 590 && x < 690 && y > 320);
+const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
 
+const TREE_CARD = (k, t) => {
+  const m = masteryLevel(k), perks = MASTERY[k];
+  return { id: k, rar: 'tree', icon: t.icon, name: t.name, color: t.color, max: 1,
+    desc: `${t.desc}<br><b>${t.start}</b><br><small>🎓 Mastery ${m}/5${m ? ': ' + perks.slice(0, m).join(' · ') : ''}${m < 5 ? `<br>Next: ${perks[m]}` : ''}</small>` };
+};
 export function unlockedFlowers(n) { return FLOWERS.filter((f) => n >= f.at); }
 
 export class Hub {
@@ -48,6 +55,7 @@ export class Hub {
         this.spots.push({ x, y, h: rng() });
       }
     }
+    this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : []);
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
     this.fx = [];
     this.bake();
@@ -56,11 +64,16 @@ export class Hub {
       { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN}` : "Receive the Queen's blessing") },
       { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : 'Cook a pre-run meal') },
       { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
-      { id: 'armor', x: 253, y: 104, r: 18, label: () => 'Armour stand' },
-      { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Golden Duck Fountain' },
-      { id: 'portal', x: 640, y: 384, r: 26, label: () => 'SUIT UP & ENTER HELL' },
+      { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
+      { id: 'garage', x: 183, y: 120, r: 16, label: () => `Garage trophy shelf (${RELICS.filter((r) => save.relics[r.id]).length}/${RELICS.length} relics)` },
+      { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
+      { id: 'hell', x: 640, y: 384, r: 24, label: () => `🔥 HELL RUN${save.maxHeat ? ` · Hell Tiers unlocked: ${save.maxHeat}` : ''}` },
+      { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
+      { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? '🐉 DRAGON GAUNTLET · three dragons in a row' : '🔒 Dragon Gauntlet · slay Scorchmaw or pay 🐲 40') },
     ];
+    if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
   }
+  dragonsOpen() { return save.wins > 0 || save.unlocked.dragons; }
   bake() {
     const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
     const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7);
@@ -111,10 +124,20 @@ export class Hub {
     R(g, 570, 84, 80, 10, '#a06a40'); R(g, 570, 84, 80, 3, '#c08a5a');
     // duck basket
     E(g, 646, 140, 8, 5, '#a0703a'); E(g, 646, 137, 7, 3, '#ffcc2a'); E(g, 650, 133, 3, 3, '#ffcc2a');
-    // portal arch base
-    R(g, 606, 330, 16, 40, '#5a4a4a'); R(g, 658, 330, 16, 40, '#5a4a4a'); R(g, 606, 318, 68, 14, '#4a3a3a');
-    for (let y = 334; y < 370; y += 6) { R(g, 606, y, 16, 1, '#3a2a2a'); R(g, 658, y, 16, 1, '#3a2a2a'); }
-    E(g, 640, 324, 6, 5, '#ff5a1a'); R(g, 640 - 12, 371, 24, 4, '#2a1a1a');
+    // portal plaza: flagstones + three big arches
+    R(g, 372, 306, 316, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 372, y, 316, 1, '#6a6050'); for (let x = 372 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
+    for (const q of PORTALS) {
+      const x = q.x, dk = '#2a1a1a';
+      R(g, x - 34, 316, 16, 56, q.stone); R(g, x + 18, 316, 16, 56, q.stone); R(g, x - 34, 300, 68, 18, q.stone);
+      P(g, [x - 34, 300, x, 284, x + 34, 300], q.stone);
+      for (let y = 320; y < 372; y += 6) { R(g, x - 34, y, 16, 1, dk); R(g, x + 18, y, 16, 1, dk); }
+      R(g, x - 34, 300, 68, 1, '#ffffff33'); R(g, x - 36, 370, 72, 5, dk);
+      E(g, x, 294, 6, 5, q.sw[2]);
+    }
+    // gauntlet chains
+    if (!this.dragonsOpen()) for (let k = 0; k < 9; k++) { E(g, 420 - 18 + k * 4.5, 330 + (k % 2) * 3 + Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); E(g, 420 - 18 + k * 4.5, 354 - (k % 2) * 3 - Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); }
+    // trophy shelf (garage)
+    R(g, 160, 92, 46, 18, '#5a3a22'); R(g, 160, 92, 46, 2, '#8a5a32'); R(g, 160, 100, 46, 1, '#3a2414'); R(g, 160, 108, 46, 2, '#3a2414');
     // signs
     R(g, 300, 380, 2, 14, '#6a4228'); R(g, 290, 374, 22, 10, '#a07040'); R(g, 293, 377, 16, 1, '#5a3a20'); R(g, 293, 380, 12, 1, '#5a3a20');
   }
@@ -125,7 +148,7 @@ export class Hub {
     if (!this.busy) {
       p.x += input.mx * 82 * dt; p.y += input.my * 82 * dt;
       if (input.mx || input.my) { p.walk += dt * 9; if (Math.abs(input.mx) > 0.1) p.face = input.mx > 0 ? 1 : -1; }
-      for (const b of BLOCK) {
+      for (const b of this.blocks) {
         const nx = clamp(p.x, b.x, b.x + b.w), ny = clamp(p.y, b.y, b.y + b.h), dx = p.x - nx, dy = p.y - ny, d2 = dx * dx + dy * dy;
         if (d2 < p.r * p.r) { const d = Math.sqrt(d2) || 0.01; p.x += (dx / d) * (p.r - d); p.y += (dy / d) * (p.r - d); if (!d2) p.y = b.y + b.h + p.r; }
       }
@@ -145,7 +168,7 @@ export class Hub {
       if (f.x < 30 || f.x > PW - 30 || f.y < 30 || f.y > PH - 30) f.a += Math.PI;
     }
     if (Math.random() < dt * 8) this.fx.push({ x: 95 + rand(-8, 8), y: 44, vx: rand(-4, 4), vy: -16, t: 0, max: 1.6, c: 'smoke' });
-    if (Math.random() < dt * 3) this.fx.push({ x: 640 + rand(-16, 16), y: 350 + rand(-16, 16), vx: 0, vy: -20, t: 0, max: 0.9, c: 'ember' });
+    for (const q of PORTALS) if (Math.random() < dt * 6 && (q.id !== 'dragons' || this.dragonsOpen())) { const a = rand(TAU), d = rand(30, 46); this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
     for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.grav) f.vy += f.grav * dt; if (f.t > f.max) this.fx.splice(i, 1); }
   }
 
@@ -161,20 +184,21 @@ export class Hub {
           for (let i = 0; i < 40; i++) this.fx.push({ x: 626 + rand(-30, 30), y: 120 + rand(-10, 10), vx: rand(-30, 30), vy: rand(-60, -20), grav: 40, t: 0, max: 1.4, c: pick(['heart', 'spark']) });
           const fl = unlockedFlowers(save.ducksDelivered), nw = fl.slice(before);
           await UI.say('princess', `${n} golden duck${n > 1 ? 's' : ''}! Quack-tastic! Watch the garden grow, Dacius!` + (nw.length ? ` <br><b>New flower${nw.length > 1 ? 's' : ''}: ${nw.map((f) => f.n).join(', ')}!</b>` : '') + ` <br><small>${save.ducksDelivered} ducks delivered so far.</small>`);
-          const next = FLOWERS.find((f) => f.at > save.ducksDelivered);
-          if (next) UI.toast(`🌸 Next flower (${next.n}) at ${next.at} ducks`);
+          await flowerBook();
         } else {
           await UI.say('princess', pick([
             "The golden ducks belong in the garden, not in Hell! Bring me every one you find and I'll plant flowers for each.",
             'Mama says you only take your armor off here. I think the flowers make you less grumpy.',
             `We have ${unlockedFlowers(save.ducksDelivered).length} kinds of flowers now! I want ALL of them.`,
             'Did you know dragons hoard ducks? Neither did I. That is terrible news.',
+            'Here is my flower book! Every flower needs more ducks. Hint hint.',
           ]));
+          await flowerBook();
         }
       } else if (id === 'queen') {
         if (!run.blessing) {
           await UI.say('queen', 'Before you descend, champion, take a royal blessing. It will be waiting in your hand.');
-          const c = await UI.chooseCard({ title: "The Queen's Blessing", sub: 'One card, applied when your run begins.', cards: royalOffer({ owned: {}, brother: save.brother }, 3) });
+          const c = await UI.chooseCard({ title: "The Queen's Blessing", sub: 'One card, applied when your run begins.', cards: royalOffer({ owned: {}, brother: save.brother }, up('blessing') ? 4 : 3) });
           run.blessing = c.id; UI.toast(`👑 Blessing: ${c.name}`);
         } else await UI.say('queen', pick(['Go. The garden will be here when you return. So will I.', 'Rage, champion. But wipe your boots before you come back.', `Your blessing, ${byId[run.blessing].name}, awaits.`]));
       } else if (id === 'kitchen') {
@@ -192,14 +216,33 @@ export class Hub {
           else await UI.say('casual', 'Nothing. Just a recipe for duck-shaped pancakes. …Saving that.');
         }
       } else if (id === 'armor') {
-        await UI.say('casual', pick(['My armour. I only take it off here. The garden is sacred ground.', 'Eleven hundred pounds of red steel. It smells like brimstone and victory.', 'The minigun is called Gerald. Do not ask.']));
+        if (!save.seenArmoury) { await UI.say('casual', 'My armour. Eleven hundred pounds of red steel. The royal smith upgrades it if I bring back dragon scales.'); save.seenArmoury = true; persist(); }
+        await armoury();
+      } else if (id === 'garage') {
+        await garage();
       } else if (id === 'fountain') {
-        await UI.say('casual', `The Golden Duck Fountain. ${save.ducksDelivered} ducks rescued, ${save.wins} dragon${save.wins === 1 ? '' : 's'} slain.`);
-      } else if (id === 'portal') {
-        const trees = Object.entries(TREES).map(([k, t]) => ({ id: k, rar: 'tree', icon: t.icon, name: t.name, desc: `${t.desc}<br><b>${t.start}</b>`, color: t.color, max: 1 }));
-        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `Suit up. ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
-        this.busy = false;
-        this.o.onPortal(c.id);
+        await records();
+      } else if (id === 'sedan') {
+        sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
+      } else if (id === 'hell' || id === 'golden' || id === 'dragons') {
+        let heat = 0;
+        if (id === 'dragons' && !this.dragonsOpen()) {
+          const v = await UI.message(`<h2 class="ptitle">🔒 Dragon Gauntlet</h2><p class="psub">Three dragons back to back: Scorchmaw, Frostfang, and Aurum the Golden Wyrm. You start at level 8 and ∞ combo pieces can drop.<br><br>Unlock it by slaying Scorchmaw in a Hell Run, or bribe the gatekeeper with <b>🐲 40 scales</b> (you have ${save.scales}).</p>`,
+            save.scales >= 40 ? [['Pay 🐲 40', 'buy'], ['Not yet', 'no']] : [['OK', 'no']]);
+          if (v !== 'buy') return;
+          save.scales -= 40; save.unlocked.dragons = true; persist(); this.bake(); sfx.portal(); UI.banner('🐉 GAUNTLET UNLOCKED', 'The chains fall away', 2200, 'dragon');
+          return;
+        }
+        if (id === 'hell' && save.maxHeat > 0) {
+          const v = await UI.message(`<h2 class="ptitle">🌡️ Choose a Hell Tier</h2><p class="psub">Hotter tiers: tougher demons, more 🐲 scales. Win on your highest tier to unlock the next.</p>`,
+            HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
+          heat = +v;
+        }
+        const trees = Object.entries(TREES).map(([k, t]) => TREE_CARD(k, t));
+        const modeSub = id === 'golden' ? 'Golden Chase: survive as long as you can. If the Golden Demon touches you, you land back in the garden.' : id === 'dragons' ? 'Dragon Gauntlet: three dragons, no mercy.' : `Hell Run${heat ? ` · Tier ${heat}` : ''}.`;
+        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `${modeSub} ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
+        this.busy = false; sfx.portal();
+        this.o.onPortal(c.id, id, heat);
         return;
       }
     } finally { if (this.busy) this.busy = false; }
@@ -219,11 +262,26 @@ export class Hub {
     // string lights
     for (let i = 0; i <= 14; i++) { const x = 30 + i * 15.6, y = 24 + Math.sin((i / 14) * Math.PI) * 10; ctx.fillStyle = ['#ff6a6a', '#ffd23a', '#7ad0ff', '#9aff7a'][i % 4]; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3 + i); ctx.fillRect(x, y, 2, 2); }
     ctx.globalAlpha = 1;
-    // portal swirl
-    ctx.save(); ctx.beginPath(); ctx.ellipse(640, 350, 18, 22, 0, 0, TAU); ctx.clip();
-    ctx.fillStyle = '#5a0a04'; ctx.fillRect(620, 326, 40, 48);
-    for (let i = 0; i < 5; i++) { ctx.strokeStyle = ['#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'][i]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(640, 350, 4 + i * 4, t * (2 + i * 0.3) + i, t * (2 + i * 0.3) + i + 3.6); ctx.stroke(); }
-    ctx.restore();
+    // portal swirls (big, glowing, sucking in sparks)
+    for (const q of PORTALS) {
+      const open = q.id !== 'dragons' || this.dragonsOpen(), x = q.x;
+      if (open) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q.sw[1] + '30'; ctx.beginPath(); ctx.ellipse(x, PY, 34 + Math.sin(t * 3) * 3, 40, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, PY - 2, 18, 30, 0, 0, TAU); ctx.clip();
+      ctx.fillStyle = open ? q.sw[0] : '#1a1a22'; ctx.fillRect(x - 20, PY - 34, 40, 66);
+      if (open) for (let i = 0; i < 6; i++) { ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, t * (2.4 + i * 0.4) + i, t * (2.4 + i * 0.4) + i + 3.8); ctx.stroke(); }
+      ctx.restore();
+      ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(q.label, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; ctx.fillText(q.label, x, 280);
+      if (!open) { ctx.fillStyle = '#c9c9d4'; ctx.fillRect(x - 5, PY - 6, 10, 8); ctx.strokeStyle = '#c9c9d4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, PY - 7, 3.5, Math.PI, 0); ctx.stroke(); }
+    }
+    // trophy shelf contents + parked sedan
+    let si = 0;
+    for (const r of RELICS) { if (!save.relics[r.id] || r.id === 'sedan') continue; const col = si % 7, row = (si / 7) | 0; if (row < 2) drawRelic(ctx, r.id, 165 + col * 6.2, 99 + row * 8, 0.45); si++; }
+    if (save.relics.sedan) drawSedan(ctx, 471, 200, -1);
+    // hub currency readout
+    ctx.restore(); ctx.save();
+    ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, 178, 16);
+    ctx.fillStyle = '#fff'; ctx.fillText(`🐲 ${save.scales} scales · 🐤 ${save.ducksHeld} to deliver`, 10, 18);
+    ctx.translate(-cx, -cy);
     // actors (y-sorted)
     const p = this.p;
     const actors = [
@@ -238,6 +296,7 @@ export class Hub {
     if (save.ducksHeld) bang(626, 92, '#ffcc2a');
     if (!this.o.run.blessing) bang(588, 84, '#ff9ad0');
     if (!this.o.run.meal) bang(96, 26, '#7aff5a');
+    if (UPGRADES.some((u) => up(u.id) < u.max && save.scales >= u.cost(up(u.id)))) bang(253, 62, '#3affc0');
     // butterflies & bees
     for (const f of this.flies) {
       const flap = Math.sin(t * 20 + f.x) > 0;
@@ -248,6 +307,7 @@ export class Hub {
       const k = f.t / f.max;
       if (f.c === 'smoke') { ctx.globalAlpha = 0.35 * (1 - k); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(f.x, f.y, 2 + k * 5, 0, TAU); ctx.fill(); }
       else if (f.c === 'ember') { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ff8a2a'; ctx.fillRect(f.x, f.y, 1, 1); }
+      else if (f.c === 'suck') { ctx.globalAlpha = 1 - k; ctx.fillStyle = f.col; ctx.fillRect(f.x, f.y, 2, 2); }
       else if (f.c === 'heart') { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ff5a8a'; ctx.fillRect(f.x - 1, f.y, 3, 2); ctx.fillRect(f.x, f.y + 2, 1, 1); }
       else { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffe14a'; ctx.fillRect(f.x, f.y, 2, 2); }
     }

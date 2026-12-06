@@ -1,0 +1,109 @@
+// Meta progression between runs: Royal Armoury upgrades (bought with 🐲 dragon scales),
+// skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
+import { save, persist } from './save.js';
+import { RELICS, setDone } from './relics.js';
+
+// ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
+export const UPGRADES = [
+  { id: 'hp', icon: '❤️', name: 'Royal Plate', desc: '+12 max HP per rank', max: 5, cost: (r) => 4 + r * 4 },
+  { id: 'dmg', icon: '⚔️', name: 'Gerald Tune-up', desc: '+6% damage per rank', max: 5, cost: (r) => 5 + r * 5 },
+  { id: 'rage', icon: '💢', name: 'Short Temper', desc: 'Start every level with +25% rage per rank', max: 4, cost: (r) => 4 + r * 3 },
+  { id: 'magnet', icon: '🧲', name: 'Duck Sense', desc: '+12% pickup range per rank', max: 3, cost: (r) => 3 + r * 3 },
+  { id: 'reroll', icon: '🎲', name: 'Royal Reroll', desc: '+1 card reroll per level', max: 3, cost: (r) => 8 + r * 8 },
+  { id: 'luck', icon: '🍀', name: 'Four-Leaf Clover', desc: 'Level-ups show a 4th card', max: 1, cost: () => 30 },
+  { id: 'revive', icon: '🪽', name: 'Second Breakfast', desc: 'Once per run, get back up at 50% HP', max: 1, cost: () => 35 },
+  { id: 'blessing', icon: '👑', name: 'Royal Favor', desc: 'The Queen offers 4 blessings instead of 3', max: 1, cost: () => 12 },
+  { id: 'scales', icon: '🐲', name: 'Dragon Tax', desc: '+20% dragon scales earned per rank', max: 3, cost: (r) => 10 + r * 10 },
+];
+export const up = (id) => save.upgrades[id] || 0;
+export function buyUpgrade(id) {
+  const u = UPGRADES.find((x) => x.id === id), r = up(id);
+  if (!u || r >= u.max || save.scales < u.cost(r)) return false;
+  save.scales -= u.cost(r); save.upgrades[id] = r + 1; persist(); return true;
+}
+
+// ── Mastery: playing a tree levels it up. Perks apply at the start of every run with that tree. ──
+export const MASTERY_XP = [0, 300, 900, 2000, 4000, 7500];
+export const MASTERY = {
+  lead: ['+10% fire rate', 'Start with Hollow Points', '+1 bullet per shot', 'Lead Hymn tiers need 1 fewer pick', 'Start with a Rocket Pod'],
+  wrath: ['+20 max HP', 'Start with Iron Gut', 'Rage lasts +2s', 'Wrath tiers need 1 fewer pick', 'Start with Spiked Pauldrons'],
+  fire: ['+4 burn damage', 'Start with Incendiary Rounds', '+15% explosion area', 'Hellfire tiers need 1 fewer pick', 'Start with Frag Grenades'],
+};
+const START_CARD = { lead: ['hollow', 'rockets'], wrath: ['gut', 'spikes'], fire: ['incend', 'grenade'] };
+export function masteryLevel(tree) { const xp = save.mastery[tree] || 0; let l = 0; while (l < 5 && xp >= MASTERY_XP[l + 1]) l++; return l; }
+
+// ── Hell Tiers: win a Hell Run on tier N to unlock N+1. ──
+export const HEAT = [
+  { name: 'Tier 0 · Normal', desc: 'The classic descent.' },
+  { name: 'Tier 1 · Warm', desc: 'Demons +25% HP. Scales +25%.' },
+  { name: 'Tier 2 · Hot', desc: 'Demons +50% HP, +15% damage. Scales +50%.' },
+  { name: 'Tier 3 · Scorching', desc: 'Demons +75% HP, +30% damage. Scales +75%.' },
+  { name: 'Tier 4 · Molten', desc: 'Demons +100% HP, +45% damage. Scales +100%.' },
+  { name: 'Tier 5 · Dacius Rage', desc: 'Demons +125% HP, +60% damage. Scales +125%.' },
+];
+
+// Apply every permanent bonus to a fresh Game. Called once in the Game constructor.
+export function applyMeta(G) {
+  const p = G.p;
+  p.maxHp += 12 * up('hp'); p.hp = p.maxHp;
+  p.dmgMul *= 1 + 0.06 * up('dmg');
+  p.pickup *= 1 + 0.12 * up('magnet');
+  if (up('luck')) p.luck++;
+  G.startRage = 25 * up('rage'); G.rerolls = up('reroll'); G.revives = up('revive');
+  if (setDone('coffee')) { p.speed *= 1.1; p.dashCd *= 0.85; }
+  if (setDone('pedal')) G.pedalboard = true;
+  if (setDone('bbq') && G.o.meal) G.queued.push(G.o.meal);
+  const m = masteryLevel(G.tree), t = G.tree;
+  if (m >= 1) { if (t === 'lead') p.fireRate *= 1.1; if (t === 'wrath') { p.maxHp += 20; p.hp += 20; } if (t === 'fire') p.burn += 4; }
+  if (m >= 2) G.queued.push(START_CARD[t][0]);
+  if (m >= 3) { if (t === 'lead') p.projectiles++; if (t === 'wrath') p.rageDur += 2; if (t === 'fire') p.area *= 1.15; }
+  if (m >= 4) G.tierDisc[t] = 1;
+  if (m >= 5) G.queued.push(START_CARD[t][1]);
+  const h = G.heat || 0;
+  G.mod.hpMul *= 1 + 0.25 * h; G.heatDmg = 1 + 0.15 * Math.max(0, h - 1);
+}
+
+// ── Royal Decrees (achievements). check(run, save) runs after every run. reward = scales. ──
+export const DECREES = [
+  { id: 'first', icon: '🚪', name: 'First Descent', desc: 'Finish any run', reward: 2, check: () => true },
+  { id: 'stage2', icon: '💀', name: 'Bone Collector', desc: 'Reach the Bone Citadel', reward: 3, check: (r) => r.mode === 'hell' && r.level >= 2 },
+  { id: 'stage3', icon: '🐉', name: 'Wait… Dragons?', desc: "Reach the Dragon's Maw", reward: 5, check: (r) => r.mode === 'hell' && r.level >= 3 },
+  { id: 'slayer', icon: '⚔️', name: 'Dragonslayer', desc: 'Slay Scorchmaw', reward: 10, check: (r) => r.mode === 'hell' && r.result === 'win' },
+  { id: 'kills1k', icon: '🧹', name: 'Demon Janitor', desc: 'Slay 1,000 demons in one run', reward: 4, check: (r) => r.kills >= 1000 },
+  { id: 'ducks20', icon: '🐤', name: 'Quackmaster', desc: 'Rescue 20 ducks in one run', reward: 4, check: (r) => r.ducks >= 20 },
+  { id: 'explore', icon: '🗺️', name: 'Cartographer', desc: 'Explore 85% of a level', reward: 4, check: (r) => r.explore >= 0.85 },
+  { id: 'relic5', icon: '🎸', name: 'Collector', desc: 'Find 5 different relics', reward: 5, check: (r, s) => Object.keys(s.relics).length >= 5 },
+  { id: 'relicAll', icon: '🏆', name: 'Hoarder of Hell', desc: 'Find every relic', reward: 20, check: (r, s) => RELICS.every((x) => s.relics[x.id]) },
+  { id: 'events5', icon: '📜', name: 'Busy Day in Hell', desc: 'Complete 5 events in one run', reward: 4, check: (r) => r.events >= 5 },
+  { id: 'golden60', icon: '👟', name: 'Golden Legs', desc: 'Survive 60s in the Golden Chase', reward: 3, check: (r) => r.mode === 'golden' && r.time >= 60 },
+  { id: 'golden180', icon: '🥇', name: 'Untouchable', desc: 'Survive 3:00 in the Golden Chase', reward: 10, check: (r) => r.mode === 'golden' && r.time >= 180 },
+  { id: 'gauntlet', icon: '🐲', name: 'Dragon Gauntlet', desc: 'Win the All-Dragon Run', reward: 25, check: (r) => r.mode === 'dragons' && r.result === 'win' },
+  { id: 'infinite', icon: '∞', name: 'Math Is Broken', desc: 'Trigger an infinite combo', reward: 3, check: (r) => r.infinite },
+  { id: 'heat3', icon: '🌡️', name: 'Hotter Than Hell', desc: 'Win a Hell Run on Tier 3+', reward: 15, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 3 },
+  { id: 'mastery5', icon: '🎓', name: 'Grandmaster', desc: 'Reach mastery 5 in any tree', reward: 10, check: () => ['lead', 'wrath', 'fire'].some((t) => masteryLevel(t) >= 5) },
+];
+
+// Fold a finished run into the save. Returns what to show on the results screen.
+export function settleRun(r) {
+  const out = { scales: 0, decrees: [], unlocks: [], mastery: null };
+  save.runs++; save.ducksHeld += r.ducks; save.totalKills += r.kills; save.dragonKills += r.dragons || 0;
+  if (r.mode === 'hell') {
+    if (r.result === 'win') save.wins++;
+    save.bestLevel = Math.max(save.bestLevel, r.level - (r.result === 'win' ? 0 : 1));
+    if (r.result === 'win' && r.heat >= save.maxHeat && save.maxHeat < HEAT.length - 1) { save.maxHeat = r.heat + 1; out.unlocks.push(`🌡️ Hell ${HEAT[save.maxHeat].name} unlocked`); }
+    if (r.result === 'win' && !save.unlocked.dragons) { save.unlocked.dragons = true; out.unlocks.push('🐉 The Dragon Gauntlet portal is open'); }
+  }
+  if (r.mode === 'golden' && r.time > save.bestGolden) { save.bestGolden = Math.floor(r.time); out.unlocks.push('👹 New Golden Chase record!'); }
+  if (r.mode === 'dragons' && r.result === 'win') save.gauntletWins++;
+  // mastery
+  const before = masteryLevel(r.tree);
+  const xp = Math.round(r.kills + r.ducks * 20 + (r.level - 1) * 150 + (r.dragons || 0) * 400 + (r.result === 'win' ? 600 : 0));
+  save.mastery[r.tree] = (save.mastery[r.tree] || 0) + xp;
+  out.mastery = { tree: r.tree, xp, before, after: masteryLevel(r.tree) };
+  // scales
+  out.scales = Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')));
+  for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
+  save.scales += out.scales;
+  persist();
+  return out;
+}

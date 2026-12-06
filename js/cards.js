@@ -25,8 +25,9 @@ export const CARDS = [
   { id: 'spikes', tree: 'wrath', tier: 3, rar: 'rare', max: 3, icon: '🦔', name: 'Spiked Pauldrons', desc: 'Demons touching you take 40 damage/sec', apply: (G, p) => { p.thorns += 40; } },
   { id: 'unending', tree: 'wrath', tier: 4, rar: 'legendary', max: 1, icon: '🌋', name: 'Unending Rage', desc: 'Kills during rage extend it. Rage refills 50% after it ends. +20% damage.', apply: (G, p) => { p.unending = true; p.dmgMul *= 1.2; } },
   // ── HELLFIRE ──
+  { id: 'kindle', tree: 'fire', tier: 1, rar: 'common', max: 5, icon: '🪵', name: 'Kindling', desc: '+12% damage to burning demons', apply: (G, p) => { p.burnBonus = (p.burnBonus || 0) + 0.12; } },
   { id: 'incend', tree: 'fire', tier: 1, rar: 'common', max: 5, icon: '🔥', name: 'Incendiary Rounds', desc: 'Bullets ignite demons (+6 burn dmg/s)', apply: (G, p) => { p.burn += 6; } },
-  { id: 'boots', tree: 'fire', tier: 1, rar: 'common', max: 1, icon: '🥾', name: 'Lava Boots', desc: 'Lava stops hurting and heals 3 HP/s. +10% speed', apply: (G, p) => { p.lavaImmune = true; p.speed *= 1.1; } },
+  { id: 'boots', tree: 'fire', tier: 3, rar: 'epic', max: 1, icon: '🥾', name: 'Lava Boots', desc: 'Purple-tier gear. Lava stops hurting and heals 3 HP/s. +10% speed', apply: (G, p) => { p.lavaImmune = true; p.speed *= 1.1; } },
   { id: 'flamers', tree: 'fire', tier: 2, rar: 'epic', max: 5, icon: '🧯', name: 'Shoulder Flamers', desc: 'Your pauldrons breathe fire. Bigger cone per level.', apply: (G) => { G.w.flamers++; } },
   { id: 'volatile', tree: 'fire', tier: 2, rar: 'rare', max: 3, icon: '💣', name: 'Volatile Demons', desc: '+20% chance slain demons explode', apply: (G, p) => { p.explode += 0.2; } },
   { id: 'grenade', tree: 'fire', tier: 3, rar: 'epic', max: 5, icon: '🍍', name: 'Frag Grenades', desc: 'Lob burning grenades into crowds.', apply: (G) => { G.w.grenade++; } },
@@ -57,6 +58,8 @@ export const CARDS = [
   { id: 'treasury', rar: 'royal', max: 1, icon: '💰', name: 'Royal Treasury', desc: '+35% XP, +30% pickup range', apply: (G, p) => { p.xpMul *= 1.35; p.pickup *= 1.3; } },
   { id: 'lullaby', rar: 'royal', max: 1, icon: '🎶', name: 'Lullaby of Thorns', desc: 'All demons move 15% slower', apply: (G) => { G.slow *= 0.85; } },
   { id: 'escort', rar: 'royal', max: 1, icon: '🦆', name: 'Golden Escort', desc: '+2 orbit ducks', apply: (G) => { G.w.ducks += 2; } },
+    // ── DRAGON'S MAW EXCLUSIVES (only offered on boss levels) ──
+  { id: 'scalebreaker', rar: 'epic', max: 3, boss: true, icon: '🐲', name: 'Scalebreaker', desc: '+35% damage to dragons and whelps', apply: (G, p) => { p.dragonDmg = (p.dragonDmg || 1) * 1.35; } },
   // ── HELL MODIFIERS (drawn at the start of every level) ──
   { id: 'm_meteor', rar: 'mod', max: 1, icon: '☄️', name: 'Meteor Shower', desc: 'Meteors rain down on everyone. +25% XP.', apply: (G) => { G.mod.meteor = true; G.mod.xpMul *= 1.25; } },
   { id: 'm_bonanza', rar: 'mod', max: 1, icon: '🐥', name: 'Duck Bonanza', desc: 'Golden ducks appear twice as often.', apply: (G) => { G.mod.duckRate *= 2; } },
@@ -83,15 +86,39 @@ const PARTNER = {};
 COMBOS.forEach((c) => { PARTNER[c.a] = c.b; PARTNER[c.b] = c.a; });
 
 export function treeCount(G, t) { let n = 0; for (const c of CARDS) if (c.tree === t) n += G.owned[c.id] || 0; return n; }
-export const tierNeed = (t) => (t - 1) * 2;
+// picks needed in a tree to open tier t (mastery 4 knocks one pick off each tier)
+export const tierNeed = (t, G, tree) => Math.max(0, (t - 1) * 2 - (G && G.tierDisc && G.tierDisc[tree] ? (t > 1 ? 1 : 0) : 0));
+
+// Tree set bonuses: reaching 3 / 6 / 9 picks in one tree turns on a passive. Game code checks G.bonus('lead', 6).
+export const TREE_BONUS = {
+  lead: [
+    { at: 3, icon: '🎯', name: 'Steady Hands', desc: 'Every 6th bullet is a guaranteed crit.' },
+    { at: 6, icon: '↩️', name: 'Ricochet', desc: 'Bullet kills fire a free bullet at the next demon.' },
+    { at: 9, icon: '🎼', name: 'Hymn of Lead', desc: '+25% fire rate, +1 pierce.', apply: (G, p) => { p.fireRate *= 1.25; p.pierce++; } },
+  ],
+  wrath: [
+    { at: 3, icon: '🐗', name: 'Rhino Dash', desc: 'Dashing through demons smashes them for heavy damage.' },
+    { at: 6, icon: '🔋', name: 'Rage Battery', desc: 'Getting hit fills rage 3× faster. Rage aura is 50% bigger.' },
+    { at: 9, icon: '🗿', name: 'Last Stand', desc: 'Below 35% HP: +60% damage and 4 HP/s regen.' },
+  ],
+  fire: [
+    { at: 3, icon: '🔥', name: 'Hot Spots', desc: 'Burning demons take +25% damage from everything.' },
+    { at: 6, icon: '🌋', name: 'Wildfire', desc: 'Burning demons spread their fire when they die.' },
+    { at: 9, icon: '🐦‍🔥', name: 'Phoenix', desc: 'Once per level, lethal damage triggers a huge blast and heals you to 50%.' },
+  ],
+};
 
 function avail(G, c) {
   if (c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
   if ((G.owned[c.id] || 0) >= c.max) return false;
-  if (c.tree && c.tier > 1 && treeCount(G, c.tree) < tierNeed(c.tier)) return false;
+  if (c.rar === 'combo' && !combosOpen(G)) return false;
+  if (c.boss && !(G.L && G.L.boss)) return false;
+  if (c.tree && c.tier > 1 && treeCount(G, c.tree) < tierNeed(c.tier, G, c.tree)) return false;
   return true;
 }
-const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2.5 };
+// ∞ combo pieces only show up on stage 3 (any dragon level) unless BROTHER mode is on.
+export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss));
+const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 4 };
 function comboPick(G, pool) {
   const cp = pool.filter((c) => c.rar === 'combo' && !G.owned[c.id]);
   if (!cp.length) return null;
@@ -118,7 +145,7 @@ export function offer(G, n, boost = 0) {
 }
 export function royalOffer(G, n = 3) {
   const res = shuffle(CARDS.filter((c) => c.rar === 'royal' && !G.owned[c.id])).slice(0, n);
-  if (G.brother || Math.random() < 0.06) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
+  if (combosOpen(G) && (G.brother || Math.random() < 0.06)) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
   return res;
 }
 export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && !G.owned[c.id])).slice(0, n); }

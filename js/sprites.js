@@ -250,6 +250,18 @@ export function buildSprites() {
   add('gem2', 7, 7, gem('#3ae0ff', '#e0ffff'));
   add('heart', 9, 8, heart);
   add('chest', 14, 12, chest);
+  // recoloured variants (golden demon for the Golden Chase, dragon gauntlet bosses)
+  tint('brute', 'golden', '#ffd23a', 0.62);
+  tint('dragon', 'dragon_frost', '#4ac8ff', 0.5);
+  tint('dragon', 'dragon_gold', '#ffcf3a', 0.55);
+  tint('whelp', 'whelp_frost', '#4ac8ff', 0.5);
+  tint('whelp', 'whelp_gold', '#ffcf3a', 0.55);
+}
+// copy a sprite and wash it with a colour (keeps shading, swaps the palette)
+export function tint(src, name, color, alpha) {
+  const s = S[src];
+  const tf = (c) => { const o = cv(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = alpha; g.fillStyle = color; g.fillRect(0, 0, o.width, o.height); return o; };
+  S[name] = { w: s.w, h: s.h, f: s.f.map(([a]) => { const t = tf(a); return [t, flip(t)]; }), wf: s.wf };
 }
 
 // Gerald: chunky rotary minigun with gold bands, dark-outlined like the sprites.

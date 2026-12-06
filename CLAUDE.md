@@ -1,0 +1,100 @@
+# CLAUDE.md — Dacius Rage: Ducks of Damnation
+
+A browser roguelite: plain HTML + Canvas 2D + ES modules. **No build step, no npm, no dependencies.** Edit a file, reload the browser.
+
+## Run & test
+
+```bash
+python3 -m http.server 8642
+```
+
+Open http://localhost:8642/?debug. Saves live in `localStorage` (key in `js/save.js`). Clear it to reset progress.
+
+Debug keys (only with `?debug`, during a run):
+
+| Key | Does |
+|---|---|
+| `L` | level up |
+| `K` | skip to the end of the level |
+| `B` | summon the boss now |
+| `J` | kill quota −1 |
+| `I` | toggle infinite damage |
+| `U` | full rage |
+| `C` | play the cutscene |
+| `T` | teleport to a relic or sedan |
+| `E` | start a random event |
+| `X` | +10 scales |
+| `G` / `D` | teleport to the guitar / CD |
+
+Other debug tools:
+- `?debug&god` makes you invulnerable.
+- Code `SCALES` (debug only) gives +100 scales.
+- In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
+
+There are no tests. Verify in the browser and check the console for errors.
+
+## File map
+
+| File | What lives there |
+|---|---|
+| `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |
+| `js/game.js` | The run: player, enemies, bullets, bosses, the Golden demon, the sedan, pickups, drawing, minimap |
+| `js/world.js` | Procedural level: tiles, **heights (0–2) and stairs**, rooms with doors, flow field, collision, minimap fog |
+| `js/levels.js` | **Data:** enemy types `ET`, dragon `BOSSES`, game `MODES` (Hell Run, Golden Chase, Dragon Gauntlet) |
+| `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
+| `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
+| `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
+| `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()` |
+| `js/flowers.js` | **Data:** Princess A's `FLOWERS` and how many ducks each needs |
+| `js/hub.js` | The garden: NPCs, kitchen, portal plaza, armour stand, fountain, garage, sedan |
+| `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |
+| `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
+| `js/scenes.js`, `js/cutscene.js` | Story scenes |
+| `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours |
+| `js/audio.js` | WebAudio sfx and music (synthesised; no files) |
+| `js/save.js` | Save defaults, `persist()`, secret codes |
+
+Most changes are edits to one of the **Data** files. Each one has a comment at the top explaining its fields.
+
+## Recipes
+
+**Add a card.** Push to `CARDS` in `cards.js`:
+```js
+{ id: 'my_card', tree: 'lead', tier: 2, rar: 'rare', max: 3, icon: '🎸', name: 'Name', desc: 'What it does', apply: (G, p) => { p.dmgMul *= 1.1; } }
+```
+- `tier` 1–4 is gated by picks in that tree (see `tierNeed`).
+- `rar` is one of common, rare, epic or combo. Combo cards only show on boss levels or with the BROTHER code.
+- `boss: true` limits the card to boss levels.
+- Useful player stats: `fireRate`, `dmgMul`, `projectiles`, `pierce`, `speed`, `maxHp`, `armor`, `burn`, `area`, `rageGain`, `xpMul`, `pickup`, `killHeal`, `dashCd`.
+
+**Add a relic.** Append to `RELICS` in `relics.js` with `{ id, cat, name, desc, apply(G,p) }`, then add a `drawRelic` case. The `cat` must be a key in `RELIC_SETS`. Collecting a whole category grants that set's bonus (applied in `meta.js` `applyMeta`).
+
+**Add an event.** Add an entry to `EVENTS` in `events.js`. It needs `start` (return state or null), `update` (set `ev.done = true` on success), `target`, `label` and optionally `end`. The reward is automatic.
+
+**Add a level.** Push to a mode's level array in `levels.js`. Fields are documented at the top of that file.
+
+**Add a mode.**
+1. Add it to `MODES` in `levels.js`.
+2. Add a portal to `PORTALS` in `hub.js`.
+3. Handle its unlock in `meta.js` `settleRun`.
+
+**Add a boss.** Add it to `BOSSES` and give it a sprite. Recolour an existing one with `tint()` in `sprites.js`. Moves are `breath`, `volley`, `swoop`, `summon` and `meteor`.
+
+**Add an upgrade or achievement.** Append to `UPGRADES` (then apply it in `applyMeta`) or to `DECREES` (`check(run, save)`) in `meta.js`.
+
+**Add a flower.** Append to `FLOWERS` in `flowers.js`.
+
+## Design rules the family cares about
+
+- **Lava Boots** stay `tier: 3, rar: 'epic'`, the purple tier.
+- **Infinite combos** in normal play only appear on stage 3, the boss level. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
+- The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden.
+- Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
+- Keep the game kid-friendly and silly. Princess A and Queen L are family.
+
+## Code conventions
+
+- 2-space indent, single quotes, terse style. Match the surrounding code.
+- World units: `TS = 16` px per tile and `LH = 10` px per height level. Entities carry `lv` (height level). Draw them at `y - z`, where `z = world.zAt(x, y, lv)`.
+- New `save` fields need a default in `save.js` so old saves still load.
+- Don't add a bundler, a framework or npm packages. The game must keep working from GitHub Pages as static files.

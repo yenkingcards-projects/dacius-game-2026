@@ -6,6 +6,7 @@ const MAP = {
   rage: ['KeyQ', 'KeyR'],
   act: ['KeyE', 'Enter', 'Space'],
   pause: ['Escape', 'KeyP'],
+  map: ['KeyM'],
 };
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;

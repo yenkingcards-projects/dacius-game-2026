@@ -78,6 +78,9 @@ export const sfx = {
   punch() { if (!ac) return; noise(0.25, 0.45, 900); tone(140, 0.35, 'sine', 0.45, 35); tone(60, 0.5, 'square', 0.15, 30); },
   whoosh() { if (!ac) return; noise(0.22, 0.15, 1800, 'bandpass'); },
   smash() { if (!ac) return; noise(0.12, 0.15, 2500); tone(500, 0.06, 'triangle', 0.06, 250); },
+  honk() { if (!ac) return; const t = ac.currentTime; [0, 0.22].forEach((d) => { tone(349, 0.18, 'square', 0.12, 0, sfxG, t + d); tone(440, 0.18, 'square', 0.1, 0, sfxG, t + d); }); },
+  relic() { if (!ac || !thr('r', 60)) return; const t = ac.currentTime; [0, 7, 12, 16].forEach((n, i) => tone(660 * Math.pow(2, n / 12), 0.1, 'triangle', 0.09, 0, sfxG, t + i * 0.05)); },
+  portal() { if (!ac) return; tone(110, 1.2, 'sawtooth', 0.15, 440); noise(1, 0.15, 1200, 'bandpass'); },
   heart() { if (!ac) return; tone(660, 0.1, 'triangle', 0.1, 990); },
   grow() { if (!ac) return; const t = ac.currentTime; [0, 2, 4, 7, 9, 12].forEach((n, i) => tone(392 * Math.pow(2, n / 12), 0.18, 'triangle', 0.1, 0, sfxG, t + i * 0.09)); },
 };
