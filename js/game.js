@@ -860,7 +860,7 @@ export class Game {
     const flip = this.target ? Math.cos(p.aim) < 0 : p.face < 0;
     const moving = input.mx || input.my;
     spr(ctx, 'dacius', p.x, p.y + 1, moving ? Math.floor(p.walk) % 2 : 0, flip, p.dashT > 0);
-    drawGun(ctx, p.x + (flip ? -5 : 5), p.y - 11, p.aim, p.muzzle > 0);
+    drawGun(ctx, p.x + (flip ? -7 : 7), p.y - 12, p.aim, p.muzzle > 0);
   }
   drawEnemy(ctx, e, t) {
     const flip = this.p.x < e.x;
