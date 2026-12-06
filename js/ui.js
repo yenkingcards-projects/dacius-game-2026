@@ -1,7 +1,7 @@
 // DOM overlay: HUD, card picks, dialogs, banners. Crisp text on top of the pixel canvas.
 import { portrait } from './sprites.js';
 import { TREES, CARDS, COMBOS, treeCount, tierNeed } from './cards.js';
-import { fmtTime, isTouch } from './util.js';
+import { isTouch } from './util.js';
 import { sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -43,7 +43,8 @@ export function chooseCard({ title, sub = '', cards, levels = [] }) {
     addEventListener('keydown', kh);
   });
 }
-const NAMES = { queen: 'Queen Marigold', princess: 'Princess Poppy', casual: 'Dacius', dacius: 'DACIUS RAGE' };
+export const QUEEN = 'Queen <span class="scr">L</span>', PRINCESS = 'Princess <span class="scr">A</span>';
+const NAMES = { queen: QUEEN, princess: PRINCESS, casual: 'Dacius', dacius: 'DACIUS RAGE' };
 export function say(who, text) {
   return new Promise((res) => {
     const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
@@ -139,7 +140,7 @@ export function hud(G) {
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
-  set('hTime', 't', fmtTime(G.t) + ' / ' + fmtTime(G.L.dur));
+  set('hTime', 't', G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY SCORCHMAW`);
   set('hLevel', 't', `${G.levelIdx + 1}/3 · ${G.L.name}`);
   set('hDucks', 't', `${G.levelDucks} / 20`);
   if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');

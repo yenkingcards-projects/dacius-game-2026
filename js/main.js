@@ -69,7 +69,7 @@ async function showResults(r) {
   await UI.message(`<h2 class="ptitle">${title}</h2>
     <div class="stats"><div><b>${r.level}</b><span>level reached</span></div><div><b>${r.lvl}</b><span>hero level</span></div><div><b>${r.kills}</b><span>demons slain</span></div><div><b>${r.ducks}</b><span>golden ducks</span></div></div>
     ${r.infinite ? '<p class="psub">∞ You found an infinite combo. The math department is crying.</p>' : ''}
-    <p class="psub">${r.ducks ? `Bring the ducks to <b>Princess Poppy</b> to grow the garden!` : 'No ducks this time. The princess still believes in you.'}</p>`, [['Back to the garden', 'ok']]);
+    <p class="psub">${r.ducks ? `Bring the ducks to <b>${UI.PRINCESS}</b> to grow the garden!` : 'No ducks this time. The princess still believes in you.'}</p>`, [['Back to the garden', 'ok']]);
   if (r.result === 'win') await UI.sayAll([['queen', 'You slew Scorchmaw. The kingdom owes you a feast.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
   scene.busy = false;
 }
@@ -117,6 +117,9 @@ if (DEBUG) addEventListener('keydown', (e) => {
   if (e.key === 'B' && g.L.boss && !g.boss) g.t = g.L.bossAt;
   if (e.key === 'I') g.infinite = !g.infinite;
   if (e.key === 'U') g.rage = 100;
+  if (e.key === 'C') g.cutPending = true;
+  if (e.key === 'G') { const o = g.props.find((x) => x.k === 'guitar'); if (o) { g.p.x = o.x; g.p.y = o.y + 20; } }
+  if (e.key === 'J') g.levelKills = g.L.quota - 1;
 });
 
 // ---- main loop (capped ~60fps to spare batteries on 120Hz screens) ----

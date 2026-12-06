@@ -48,7 +48,7 @@ export const CARDS = [
   { id: 'decree', rar: 'combo', max: 1, icon: '📯', name: "Queen's Decree", desc: 'Healing smites the nearest demon for 10× the amount.', flavor: 'By royal order, health is a weapon.', apply: () => {} },
   { id: 'mitosis', rar: 'combo', max: 1, icon: '🐣', name: 'Duck Mitosis', desc: '+1 orbit duck. Ducks sometimes lay new ducks on hit.', flavor: 'Ducks make ducks make…', apply: (G) => { G.extraDucks++; } },
   { id: 'egg', rar: 'combo', max: 1, icon: '🥚', name: 'Golden Egg', desc: '+1 orbit duck. Each orbit duck adds +25% duck damage.', flavor: 'More ducks, more damage, more…', apply: (G) => { G.extraDucks++; } },
-  // ── ROYAL BOONS (Queen Marigold & Princess Poppy) ──
+  // ── ROYAL BOONS (Queen L & Princess A) ──
   { id: 'favor', rar: 'royal', max: 1, icon: '👑', name: "Queen's Favor", desc: '+30% damage', apply: (G, p) => { p.dmgMul *= 1.3; } },
   { id: 'ribbon', rar: 'royal', max: 1, icon: '🎀', name: "Princess's Ribbon", desc: '+1 bullet per shot, +10% fire rate', apply: (G, p) => { p.projectiles++; p.fireRate *= 1.1; } },
   { id: 'picnic', rar: 'royal', max: 1, icon: '🧺', name: 'Royal Picnic', desc: '+50 max HP, full heal', apply: (G, p) => { p.maxHp += 50; p.hp = p.maxHp; } },

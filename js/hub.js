@@ -1,4 +1,4 @@
-// The garden hub: flowers grow with every golden duck delivered to Princess Poppy.
+// The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P } from './sprites.js';
@@ -52,8 +52,8 @@ export class Hub {
     this.fx = [];
     this.bake();
     this.inter = [
-      { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to Princess Poppy` : 'Talk to Princess Poppy') },
-      { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? 'Talk to Queen Marigold' : "Receive the Queen's blessing") },
+      { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to ${UI.PRINCESS}` : `Talk to ${UI.PRINCESS}`) },
+      { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN}` : "Receive the Queen's blessing") },
       { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : 'Cook a pre-run meal') },
       { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
       { id: 'armor', x: 253, y: 104, r: 18, label: () => 'Armour stand' },

@@ -165,3 +165,8 @@ body:not(.touch) #btnRage { width: 62px; height: 62px; bottom: 24px; }
   66% { box-shadow: 0 0 0 3px #3affc8 inset, 0 0 20px #3affc8, 0 6px 0 #000a; }
   100% { box-shadow: 0 0 0 3px #ff3a8a inset, 0 0 20px #ff3a8a, 0 6px 0 #000a; }
 }
+
+/* cursive royal initials: Queen L, Princess A */
+.scr { font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive; font-weight: 400; font-size: 1.7em; line-height: 0; letter-spacing: 0; text-transform: none; color: #ffe08a; text-shadow: 0 0 6px #ff9a2a88; padding: 0 .08em; vertical-align: -0.08em; }
+.kills { color: #ffd0c0; }
+body.cut #hud, body.cut #controls, body.cut #toasts { opacity: 0; transition: opacity .25s; }

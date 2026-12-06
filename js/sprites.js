@@ -200,7 +200,31 @@ const gem = (col, hi) => (g) => { P(g, [3, 0, 6, 3.5, 3, 7, 0, 3.5], col); R(g, 
 function heart(g) { E(g, 2.5, 2.5, 2.5, 2.5, '#ff3a5a'); E(g, 6.5, 2.5, 2.5, 2.5, '#ff3a5a'); P(g, [0, 3, 9, 3, 4.5, 8], '#ff3a5a'); R(g, 2, 1, 1, 1, '#fff'); }
 function chest(g) { R(g, 0, 3, 14, 9, '#7a4a20'); R(g, 0, 3, 14, 3, '#9a6a30'); R(g, 0, 6, 14, 1, '#c9a14a'); R(g, 6, 5, 2, 3, '#ffcf3a'); R(g, 0, 3, 1, 9, '#c9a14a'); R(g, 13, 3, 1, 9, '#c9a14a'); }
 
+// Black Telecaster: slab body, single cutaway, white pickguard, maple neck, 6-in-line headstock. 12x30
+function telecaster(g) {
+  P(g, [5, 0, 10, 1, 10, 6, 7, 7, 5, 7], '#e8c47a'); for (const y of [1, 2.6, 4.2]) R(g, 10, y, 2, 1, '#d8d8e0');
+  R(g, 5, 7, 2, 10, '#e8c47a'); for (let y = 8.5; y < 17; y += 2) R(g, 5, y, 2, 0.7, '#9a7234');
+  R(g, 1, 16, 4, 1, '#141414'); R(g, 1, 17, 7, 1, '#141414'); R(g, 0, 18, 9, 1, '#141414'); R(g, 0, 19, 12, 9, '#141414'); R(g, 1, 28, 10, 1, '#141414'); R(g, 2, 29, 8, 1, '#141414');
+  R(g, 9, 18, 2, 1, '#141414'); R(g, 0, 19, 1, 7, '#44444c'); R(g, 1, 16, 3, 1, '#44444c');
+  P(g, [2, 17.5, 7, 17, 7.5, 20, 6, 22, 2, 21], '#f2eee2');
+  R(g, 5, 17.5, 2, 2, '#d0d0d8');
+  R(g, 3, 23, 6, 3.5, '#c8c8d0'); R(g, 4, 23.3, 3, 1.4, '#202020'); R(g, 4, 25.5, 4, 0.7, '#80808a');
+  R(g, 9.5, 21, 2, 6, '#c8c8d0'); R(g, 10, 22, 1, 1, '#202020'); R(g, 10, 25, 1, 1, '#202020');
+  R(g, 5.7, 1, 0.7, 25, '#f6f6f6');
+}
+function pot(g) { // 10x11 clay urn
+  E(g, 5, 7, 4.5, 3.8, '#a0522d'); R(g, 3, 1, 4, 3, '#a0522d'); R(g, 2, 0, 6, 2, '#c87a4a');
+  E(g, 5, 7, 4.5, 1, '#e3a83a'); R(g, 2, 5, 1, 3, '#d88a5a'); E(g, 5, 10, 3, 1, '#6a3018');
+}
+function altar(g, f) { // 18x20 rage altar (frame 1 = spent)
+  R(g, 2, 12, 14, 8, '#5a4a4a'); R(g, 0, 18, 18, 2, '#3a2a2a'); R(g, 2, 12, 14, 2, '#7a6a6a'); R(g, 4, 15, 10, 1, '#3a2a2a');
+  R(g, 5, 8, 8, 4, '#4a3a3a'); E(g, 9, 7, 4, 3, f ? '#6a5a5a' : '#e8e2d0'); R(g, 7, 6, 1, 2, '#1a0a0a'); R(g, 10, 6, 1, 2, '#1a0a0a');
+  if (!f) { P(g, [5, 6, 9, 0, 13, 6], '#ff5a1a'); P(g, [7, 6, 9, 2, 11, 6], '#ffcf4a'); }
+}
 export function buildSprites() {
+  add('guitar', 12, 30, telecaster, 1, true);
+  add('pot', 10, 11, pot, 1, true);
+  add('altar', 18, 20, altar, 2, true);
   add('dacius', 32, 36, (g, f) => { g.translate(0, 1); dacius(g, f); }, 2, true);
   add('casual', 32, 36, (g, f) => { g.translate(0, 1); casual(g, f); }, 2, true);
   add('armorstand', 32, 36, armorStand, 1, true);

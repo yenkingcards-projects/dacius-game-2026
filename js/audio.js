@@ -62,6 +62,11 @@ export const sfx = {
   roar() { if (!ac) return; tone(110, 0.8, 'sawtooth', 0.25, 45); noise(0.7, 0.25, 500); },
   rage() { if (!ac) return; tone(80, 1.0, 'sawtooth', 0.3, 160); noise(0.9, 0.2, 700); [0, 3, 7].forEach((n, i) => tone(220 * Math.pow(2, n / 12), 0.4, 'square', 0.06, 0, sfxG, ac.currentTime + i * 0.08)); },
   infinite() { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 16; i++) tone(300 * Math.pow(1.12, i), 0.08, 'square', 0.06, 0, sfxG, t + i * 0.05); },
+  chord() { if (!ac) return; const t = ac.currentTime; [82.4, 123.5, 164.8, 247].forEach((f, i) => { tone(f, 0.7, 'sawtooth', 0.09, f * 0.98, sfxG, t + i * 0.012); tone(f * 1.005, 0.7, 'square', 0.04, 0, sfxG, t + i * 0.012); }); noise(0.06, 0.12, 3000, 'highpass'); },
+  riff() { if (!ac) return; const t = ac.currentTime; [[0, 0], [3, 0.12], [5, 0.24], [0, 0.42], [3, 0.54], [6, 0.66], [5, 0.74]].forEach(([n, d]) => { const f = 82.4 * Math.pow(2, n / 12); tone(f, 0.2, 'sawtooth', 0.12, 0, sfxG, t + d); tone(f * 1.5, 0.2, 'sawtooth', 0.07, 0, sfxG, t + d); }); },
+  punch() { if (!ac) return; noise(0.25, 0.45, 900); tone(140, 0.35, 'sine', 0.45, 35); tone(60, 0.5, 'square', 0.15, 30); },
+  whoosh() { if (!ac) return; noise(0.22, 0.15, 1800, 'bandpass'); },
+  smash() { if (!ac) return; noise(0.12, 0.15, 2500); tone(500, 0.06, 'triangle', 0.06, 250); },
   heart() { if (!ac) return; tone(660, 0.1, 'triangle', 0.1, 990); },
   grow() { if (!ac) return; const t = ac.currentTime; [0, 2, 4, 7, 9, 12].forEach((n, i) => tone(392 * Math.pow(2, n / 12), 0.18, 'triangle', 0.1, 0, sfxG, t + i * 0.09)); },
 };

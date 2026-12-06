@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="85%" r="85%">
+      <stop offset="0" stop-color="#ff7a1a"/>
+      <stop offset="0.35" stop-color="#c42a1f"/>
+      <stop offset="0.75" stop-color="#4a0805"/>
+      <stop offset="1" stop-color="#1a0402"/>
+    </radialGradient>
+    <linearGradient id="fl" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="0.45" stop-color="#ff8a1a"/>
+      <stop offset="1" stop-color="#ff3a1a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="duck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe98a"/>
+      <stop offset="0.5" stop-color="#ffcc2a"/>
+      <stop offset="1" stop-color="#e08a10"/>
+    </linearGradient>
+    <radialGradient id="eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff6a0"/>
+      <stop offset="0.5" stop-color="#ff3a1a"/>
+      <stop offset="1" stop-color="#8a0a04"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- flames -->
+  <g fill="url(#fl)">
+    <path d="M40 512 C30 380 70 330 60 250 C110 300 120 360 110 512Z"/>
+    <path d="M120 512 C100 360 150 290 130 170 C200 250 210 360 200 512Z"/>
+    <path d="M300 512 C290 360 350 280 330 150 C410 240 400 360 390 512Z"/>
+    <path d="M400 512 C390 390 440 330 440 240 C490 300 480 400 470 512Z"/>
+  </g>
+  <!-- embers -->
+  <g fill="#ffcf4a">
+    <rect x="86" y="120" width="12" height="12"/><rect x="420" y="150" width="10" height="10"/>
+    <rect x="380" y="86" width="8" height="8"/><rect x="60" y="200" width="8" height="8"/>
+  </g>
+  <!-- rage duck -->
+  <g stroke="#1a0402" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <!-- horns -->
+    <path d="M262 150 L240 72 L296 132Z" fill="#f0e2b0"/>
+    <path d="M352 140 L392 70 L384 156Z" fill="#f0e2b0"/>
+    <!-- body -->
+    <path d="M90 300 C80 250 120 228 170 240 L250 250 C300 240 360 270 380 320 C400 390 340 440 250 440 C150 440 96 390 90 300Z" fill="url(#duck)"/>
+    <!-- wing -->
+    <path d="M150 310 C190 290 250 300 270 340 C230 370 180 368 150 340Z" fill="#e8a018"/>
+    <!-- head -->
+    <circle cx="320" cy="210" r="88" fill="url(#duck)"/>
+    <!-- beak -->
+    <path d="M388 186 L486 204 L476 232 L392 240Z" fill="#ff8a1a"/>
+    <path d="M392 244 L466 246 L452 270 L390 268Z" fill="#c8410a"/>
+  </g>
+  <!-- tail flame on duck -->
+  <path d="M100 300 C60 290 56 250 40 236 C70 240 72 220 64 200 C96 214 104 240 98 256 C110 250 116 236 114 222 C134 246 128 280 112 296Z" fill="#ffb02e" stroke="#1a0402" stroke-width="12" stroke-linejoin="round"/>
+  <!-- eye + brow -->
+  <circle cx="348" cy="200" r="24" fill="url(#eye)" stroke="#1a0402" stroke-width="10"/>
+  <circle cx="354" cy="196" r="7" fill="#fff"/>
+  <path d="M300 150 L392 176 L386 194 L298 172Z" fill="#1a0402"/>
+  <!-- shine -->
+  <path d="M262 168 C270 150 286 140 300 136" fill="none" stroke="#fff6c0" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+</svg>

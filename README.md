@@ -2,7 +2,7 @@
 
 A whimsical, hellacious, retro roguelite for the browser. About 20 minutes per run.
 
-Rescue the golden ducks from Hell, bring them home to Princess Poppy, and watch the royal garden grow. Oh, and… wait, there are dragons.
+Rescue the golden ducks from Hell, bring them home to Princess A, and watch the royal garden grow. Oh, and… wait, there are dragons.
 
 ## Play
 
@@ -31,7 +31,7 @@ Between levels the Queen and Princess send a **Royal Boon** card. Every level st
   Combo pieces are very rare. The code `BROTHER` puts one in every hand (and in the Queen's offers). `SIBLINGRIVALRY` turns it off.
 
 ### The garden (hub)
-The only place Dacius takes his armour off. Deliver ducks to Princess Poppy to plant more flowers and unlock new species (9 kinds). Cook one meal per run in the outdoor kitchen, take Queen Marigold's blessing card, then step through the hell portal.
+The only place Dacius takes his armour off. Deliver ducks to Princess A to plant more flowers and unlock new species (9 kinds). Cook one meal per run in the outdoor kitchen, take Queen L's blessing card, then step through the hell portal.
 
 ## Tech
 Plain HTML + Canvas 2D + ES modules. No build step, no dependencies, no image/audio downloads except the title art (`assets/dacius.jpg`, ~120 KB). See [docs/TECH_NOTES.md](docs/TECH_NOTES.md) for the engine research (Jolt, Terrain3D, Effekseer, Voxel Tools, Recast) and performance choices.

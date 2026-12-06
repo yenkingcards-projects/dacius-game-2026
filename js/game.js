@@ -1,6 +1,7 @@
-// The run: 3 levels (5 min, 5 min, 10 min boss), cards, rage, ducks, Scorchmaw.
+// The run: 3 levels (4:30 kill-quota, 4:30 kill-quota, 10 min boss), cards, rage, ducks, Scorchmaw.
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS } from './world.js';
+import { CUT_AT, Cutscene } from './cutscene.js';
 import { spr, drawGun, S } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS } from './cards.js';
 import { sfx, playMusic } from './audio.js';
@@ -17,8 +18,8 @@ const ET = {
   whelp: { hp: 48, spd: 52, dmg: 11, r: 8, xp: 4, spr: 'whelp', fly: 12, shoot: 3.4 },
 };
 const LV = [
-  { dur: 300, name: 'Brimstone Flats', spawns: (t) => [['imp', 6], ['bat', t > 40 ? 3 : 0], ['slime', t > 90 ? 3 : 0], ['brute', t > 170 ? 0.3 : 0]], rate: (t) => 1.2 + t * 0.022, brutes: [150, 270] },
-  { dur: 300, name: 'Bone Citadel', spawns: (t) => [['skel', 5], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.5], ['whelp', t > 200 ? 1.5 : 0]], rate: (t) => 2.2 + t * 0.024, brutes: [100, 200, 280], shadow: 150 },
+  { dur: 270, quota: 500, name: 'Brimstone Flats', spawns: (t) => [['imp', 6], ['bat', t > 40 ? 3 : 0], ['slime', t > 90 ? 3 : 0], ['brute', t > 170 ? 0.3 : 0]], rate: (t) => 1.2 + t * 0.022, brutes: [150, 270] },
+  { dur: 270, quota: 750, name: 'Bone Citadel', spawns: (t) => [['skel', 5], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.5], ['whelp', t > 200 ? 1.5 : 0]], rate: (t) => 2.2 + t * 0.024, brutes: [100, 200, 280], shadow: 150 },
   { dur: 600, name: "Dragon's Maw", boss: true, bossAt: 150, spawns: () => [['whelp', 3], ['skel', 4], ['imp', 3], ['bat', 3], ['brute', 0.7]], rate: (t) => 2.6 + Math.min(t, 300) * 0.012, brutes: [75] },
 ];
 const BOSS_HP = 170000;
@@ -79,20 +80,85 @@ export class Game {
     this.world = new World(i, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y;
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.meteors = [];
-    this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
+    this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.target = null; this.targetT = 0;
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
+    this.props = []; this.roomNow = null;
+    this.setupRooms(i);
     playMusic('run'); UI.bossBar(false);
   }
+  setupRooms(i) {
+    const W = this.world, rooms = W.rooms;
+    const spot = (r, used) => {
+      for (let k = 0; k < 40; k++) {
+        const tx = r.x + 2 + ((Math.random() * (r.w - 4)) | 0), ty = r.y + 2 + ((Math.random() * (r.h - 4)) | 0);
+        const key = tx + ',' + ty; if (used.has(key)) continue; used.add(key);
+        return [tx * TS + 8, ty * TS + 12];
+      }
+      return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
+    };
+    rooms.forEach((r, n) => {
+      const used = new Set(), cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS + 4;
+      used.add(Math.floor(cx / TS) + ',' + Math.floor(cy / TS));
+      const pots = 3 + ((Math.random() * 3) | 0);
+      for (let k = 0; k < pots; k++) { const [x, y] = spot(r, used); this.props.push({ k: 'pot', x, y }); }
+      if (i === 0 && n === 0 && !this.guitar) { this.props.push({ k: 'guitar', x: cx, y: cy }); r.guitar = true; return; }
+      const roll = Math.random();
+      if (roll < 0.4) this.pickups.push({ k: 'chest', x: cx, y: cy, v: 1, mag: false, t: 0 });
+      else if (roll < 0.7) this.props.push({ k: 'altar', x: cx, y: cy });
+      else for (let k = 0; k < 3; k++) this.pickups.push({ k: 'duck', x: cx + (k - 1) * 12, y: cy + (k % 2) * 6, v: 1, mag: false, t: 0 });
+    });
+  }
+  updateRooms(dt) {
+    const p = this.p, r = this.world.roomAt(p.x, p.y);
+    if (r && !r.found) {
+      r.found = true; sfx.card();
+      const n = this.world.rooms.filter((x) => x.found).length;
+      UI.toast(`🗝️ Discovered: ${r.name} (${n}/${this.world.rooms.length})`);
+    }
+    for (let i = this.props.length - 1; i >= 0; i--) {
+      const o = this.props[i], d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (o.k === 'pot' && (d < 11 || p.dashT > 0 && d < 18)) {
+        this.props.splice(i, 1); sfx.smash();
+        this.burst(o.x, o.y - 5, 10, '#c87a4a', 70, 0.5);
+        this.dropXp(o.x, o.y, 2 + this.levelIdx * 2);
+        const q = Math.random();
+        if (q < 0.12) this.pickups.push({ k: 'heart', x: o.x, y: o.y, v: 20, mag: false, t: 0 });
+        else if (q < 0.2) this.pickups.push({ k: 'duck', x: o.x, y: o.y, v: 1, mag: false, t: 0 });
+      } else if (o.k === 'altar' && !o.used && d < 14) {
+        o.used = true; this.rage = 100; sfx.rage(); this.shake = 4;
+        this.ring(o.x, o.y, 60, '#ff5a1a'); this.burst(o.x, o.y - 12, 24, '#ff7a1a', 120, 0.7);
+        UI.banner('RAGE ALTAR', 'Your rage overflows. Press ' + (isTouch ? 'your face' : 'Q') + '!', 1800, 'rage');
+      } else if (o.k === 'guitar' && d < 13) {
+        this.props.splice(i, 1); this.guitar = true; this.wt.chord = 1.5;
+        sfx.riff(); this.shake = 5;
+        this.burst(o.x, o.y - 12, 40, '#c08aff', 140, 0.9); this.ring(o.x, o.y, 70, '#c08aff');
+        UI.banner('BLACK TELECASTER ACQUIRED', 'Dacius slings it on. Power chords now blast nearby demons.', 3000, 'inf');
+      }
+    }
+    // power chords
+    if (this.guitar) {
+      this.wt.chord = (this.wt.chord ?? 5) - dt * this.mod.haste;
+      if (this.wt.chord <= 0 && this.enemies.length) {
+        this.wt.chord = 5;
+        const R = 80 * p.area;
+        this.aoe(p.x, p.y, R, 30 + this.lvl * 3, 170); this.ring(p.x, p.y, R, '#c08aff'); this.ring(p.x, p.y, R * 0.6, '#ffffff');
+        this.burst(p.x, p.y - 14, 14, '#c08aff', 100, 0.6); sfx.chord(); this.shake = Math.max(this.shake, 3);
+        for (let k = 0; k < 3; k++) this.note(p.x + rand(-16, 16), p.y - 30 - k * 6);
+      }
+    }
+  }
+  note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; }
   async levelIntro(i) {
     this.busy = true;
-    UI.banner(`LEVEL ${i + 1}: ${this.L.name.toUpperCase()}`, i === 2 ? '10 minutes. Something big lives here.' : 'Survive 5:00 · Collect golden ducks', 2600);
+    UI.banner(`LEVEL ${i + 1}: ${this.L.name.toUpperCase()}`, i === 2 ? '10 minutes. Something big lives here.' : `Slay ${this.L.quota} demons · Explore the rooms · Find golden ducks`, 2600);
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? 'Left thumb moves. The minigun aims itself. Fill the RAGE meter, then hit my face.' : 'WASD to move. The minigun aims itself. SPACE to dash. Fill RAGE, then press Q.');
       save.seenRunTip = true;
     }
+    if (i === 0 && !this.guitar) setTimeout(() => UI.toast('🎸 Rumour says a black guitar is hidden in a room nearby…'), 3500);
     const m = await UI.chooseCard({ title: 'Hell Deals You a Card', sub: 'Every level starts with a modifier. Pick your poison.', cards: modOffer(this, 2) });
     await this.take(m);
     this.busy = false;
@@ -102,7 +168,7 @@ export class Game {
     await UI.sayAll(i === 0
       ? [['princess', 'Dacius! The garden felt you rage from up here! Mama and I picked you a card.'], ['queen', 'The Citadel is next. Bones, banners and… something with wings. Choose wisely, champion.']]
       : [['queen', 'Champion. The scouts confirm it. There are dragons.'], ['princess', 'BIG dragons. Take this. And bring the ducks home!']]);
-    const c = await UI.chooseCard({ title: 'Royal Boon', sub: 'Queen Marigold & Princess Poppy send a card from the garden.', cards: royalOffer(this, 3) });
+    const c = await UI.chooseCard({ title: 'Royal Boon', sub: `${UI.QUEEN} & ${UI.PRINCESS} send a card from the garden.`, cards: royalOffer(this, 3) });
     await this.take(c);
     this.heal(this.p.maxHp * 0.4, true);
     this.busy = false;
@@ -155,7 +221,7 @@ export class Game {
     this.endTimer = r === 'dead' ? 2.4 : 2; this.endResult = r;
     if (r === 'dead') { UI.banner('DACIUS HAS FALLEN', 'The ducks will remember you.', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
     else {
-      UI.banner(this.L.boss ? 'SCORCHMAW SLAIN!' : 'LEVEL CLEAR!', this.L.boss ? 'The garden is saved. Probably.' : 'The ducks are safe… for now', 2200, 'win');
+      UI.banner(this.L.boss ? 'SCORCHMAW SLAIN!' : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? 'The garden is saved. Probably.' : this.levelKills >= this.L.quota ? `${this.L.quota} demons sent home crying` : 'The portal opens… the ducks are safe for now', 2200, 'win');
       for (const e of this.enemies) { e.dead = true; this.burst(e.x, e.y - 6, 4, '#ffcf4a', 60, 0.5); }
       this.enemies.length = 0; this.ebullets.length = 0;
       for (const k of this.pickups) k.mag = true;
@@ -166,6 +232,11 @@ export class Game {
   update(dt) {
     this.time += dt;
     if (this.busy || this.paused) return;
+    if (this.cut) {
+      if (this.cut.update(dt)) { this.cut = null; document.body.classList.remove('cut'); this.afterCut(); }
+      return;
+    }
+    if (this.cutPending && this.endTimer <= 0) { this.cutPending = false; this.cut = new Cutscene(this); document.body.classList.add('cut'); return; }
     if (this.pendingLv > 0) { this.doLevelUp(); return; }
     if (this.pendingChest > 0) { this.doChest(); return; }
     const p = this.p;
@@ -185,9 +256,10 @@ export class Game {
     this.updateBullets(dt);
     this.updateEBullets(dt);
     this.updatePickups(dt);
+    this.updateRooms(dt);
     this.updateParticles(dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
-    if (!this.L.boss && this.t >= this.L.dur) this.endLevel('clear');
+    if (!this.L.boss && (this.t >= this.L.dur || this.levelKills >= this.L.quota)) this.endLevel('clear');
     if (this.L.boss && this.boss && this.t >= this.L.dur && !this.boss.enraged) {
       this.boss.enraged = true; UI.banner('SCORCHMAW ENRAGES', 'Out of time. Kill it NOW.', 2600, 'dead'); sfx.roar(); this.shake = 8;
     }
@@ -491,7 +563,8 @@ export class Game {
   }
   kill(e) {
     if (e.dead) return;
-    e.dead = true; this.kills++;
+    e.dead = true; this.kills++; if (!e.boss) this.levelKills++;
+    if (this.kills === CUT_AT && !this.cutDone) { this.cutDone = true; this.cutPending = true; }
     const p = this.p;
     if (!this.rageOn) this.rage = Math.min(100, this.rage + (e.elite ? 8 : 1.1) * p.rageGain);
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
@@ -787,6 +860,16 @@ export class Game {
         spr(ctx, 'duck', k.x, k.y + bob, 0, Math.sin(t + k.y) > 0);
       } else spr(ctx, k.k, k.x, k.y + 3 + (k.k === 'heart' ? Math.sin(t * 5) : 0));
     }
+    // room props
+    for (const o of this.props) {
+      if (!vis(o.x, o.y)) continue;
+      if (o.k === 'guitar') {
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(170,110,255,${0.22 + Math.sin(t * 4) * 0.08})`;
+        ctx.beginPath(); ctx.ellipse(o.x, o.y, 18, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, o.y - 14, 16, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        spr(ctx, 'guitar', o.x, o.y + Math.sin(t * 3) * 1.5 - 2);
+        if (Math.random() < 0.04) this.note(o.x + rand(-10, 10), o.y - 30);
+      } else spr(ctx, o.k, o.x, o.y + 2, o.used ? 1 : 0);
+    }
     // shadows
     ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath();
     const dl = this.dl; dl.length = 0;
@@ -807,6 +890,7 @@ export class Game {
       if (o === p) this.drawPlayer(ctx);
       else this.drawEnemy(ctx, o, t);
     }
+    this.world.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t))); this._rt = t;
     // orbit ducks
     const nd = this.w.ducks + this.extraDucks;
     for (let i = 0; i < nd; i++) { const a = t * 2.6 + (i / nd) * TAU; spr(ctx, 'duck', p.x + Math.cos(a) * 34, p.y - 2 + Math.sin(a) * 24, 0, Math.cos(a + 1.57) < 0); }
@@ -853,12 +937,26 @@ export class Game {
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#ffcc2a'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
       spr(ctx, 'duck', ex - Math.cos(a) * 6, ey - Math.sin(a) * 6 + 5);
     }
+    const gt = this.props.find((o) => o.k === 'guitar');
+    if (gt && !vis(gt.x, gt.y, -10)) {
+      const a = Math.atan2(gt.y - p.y, gt.x - p.x), ex = clamp(W / 2 + Math.cos(a) * W, 16, W - 16), ey = clamp(H / 2 + Math.sin(a) * H, 22, H - 16);
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#c08aff'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#e0c8ff'; ctx.font = 'bold 13px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♪', ex - Math.cos(a) * 8, ey - Math.sin(a) * 8 + 5);
+    }
+    if (this.cut) this.cut.draw(ctx, W, H);
+  }
+  afterCut() {
+    const p = this.p;
+    this.rage = 100; this.shake = 8; sfx.boom();
+    this.aoe(p.x, p.y, 130 * p.area, 60 + this.lvl * 4, 260); this.ring(p.x, p.y, 130 * p.area, '#ffcf4a'); this.burst(p.x, p.y - 10, 40, '#ff7a1a', 180, 0.7);
+    UI.banner(`${CUT_AT} DEMONS SLAIN`, 'Rage is full. Hit ' + (isTouch ? 'your face' : 'Q') + '!', 2200, 'rage');
   }
   drawPlayer(ctx) {
     const p = this.p;
     if (p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0) return;
     const flip = this.target ? Math.cos(p.aim) < 0 : p.face < 0;
     const moving = input.mx || input.my;
+    if (this.guitar) { ctx.save(); ctx.translate(p.x + (flip ? 6 : -6), p.y - 10); ctx.rotate(flip ? -0.55 : 0.55); spr(ctx, 'guitar', 0, 15); ctx.restore(); }
     spr(ctx, 'dacius', p.x, p.y + 1, moving ? Math.floor(p.walk) % 2 : 0, flip, p.dashT > 0);
     drawGun(ctx, p.x + (flip ? -7 : 7), p.y - 12, p.aim, p.muzzle > 0);
   }
