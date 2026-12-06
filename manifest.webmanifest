@@ -1,0 +1,10 @@
+{
+  "name": "Dacius Rage: Ducks of Damnation",
+  "short_name": "Dacius Rage",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120604",
+  "theme_color": "#1a0805",
+  "icons": [{ "src": "assets/duck.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

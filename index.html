@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0805">
+<meta name="description" content="Dacius Rage: Ducks of Damnation — a whimsical, hellacious 20-minute roguelite. Rescue the golden ducks, grow the royal garden, slay the dragon.">
+<title>Dacius Rage: Ducks of Damnation</title>
+<link rel="icon" href="assets/duck.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-tl">
+      <div class="portrait face"></div>
+      <div class="stats-col">
+        <div class="name">DACIUS RAGE</div>
+        <div class="lv" id="hLv">Lv. 1</div>
+        <div class="bar hp"><i id="hHp"></i><span id="hHpT"></span></div>
+        <div class="bar xp"><i id="hXp"></i></div>
+      </div>
+    </div>
+    <div class="hud-tc">
+      <div class="rage-title">RAGE</div>
+      <div class="bar rage" id="rageBar"><i id="hRage"></i></div>
+      <div class="timer"><span id="hLevel"></span> · <span id="hTime"></span></div>
+      <div id="bossbar" class="hidden"><div class="bname" id="bossname">SCORCHMAW</div><div class="bar boss"><i id="hBoss"></i></div></div>
+    </div>
+    <div class="hud-tr">
+      <div class="ducks"><span class="duck-ico">🐤</span><span id="hDucks">0 / 20</span></div>
+      <button id="btnPause" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="infBadge" class="hidden">∞ INFINITE</div>
+    <div class="keys">WASD move · SPACE dash · Q rage · ESC pause</div>
+  </div>
+
+  <div id="controls">
+    <div id="joyzone"></div>
+    <div id="joy"><div id="joyKnob"></div></div>
+    <button id="btnRage" class="tbtn face" aria-label="Rage"></button>
+    <button id="btnDash" class="tbtn" aria-label="Dash">🏃</button>
+    <button id="btnAct" class="tbtn" aria-label="Interact">✋</button>
+  </div>
+
+  <div id="prompt" class="hidden"></div>
+  <div id="banner"><div class="b1"></div><div class="b2"></div></div>
+  <div id="toasts"></div>
+
+  <div id="title" class="hidden">
+    <img class="hero" src="assets/dacius.jpg" alt="Dacius Rage roaring in red power armour with a minigun, lava and a rubber duck at his feet">
+    <div class="tbox">
+      <div class="logo">DACIUS<br>RAGE<small>Ducks of Damnation</small></div>
+      <p class="tag1">Rescue the golden ducks. Grow the royal garden.<br>Wait… there are dragons…</p>
+      <button class="btn big" id="tPlay">PLAY</button>
+      <div class="trow"><button class="btn alt" id="tCode">Enter Code</button><button class="btn alt sq" id="tMute">🔊</button><button class="btn alt sq" id="tFull" aria-label="Fullscreen">⛶</button></div>
+      <div id="tBrother" class="hidden">🤜🤛 BROTHER MODE ACTIVE</div>
+      <div id="tStats"></div>
+    </div>
+  </div>
+
+  <div id="overlay" class="hidden"><div id="panel"></div></div>
+  <div id="rotate"><div class="rot">📱</div><p>Turn your phone sideways.<br>Dacius needs room to rage.</p></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+// Tiny procedural WebAudio: no audio files to download.
+import { save } from './save.js';
+
+let ac = null, master, sfxG, musG, noiseBuf;
+const VOL = 0.7;
+
+export function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = save.muted ? 0 : VOL; master.connect(ac.destination);
+  sfxG = ac.createGain(); sfxG.gain.value = 0.55; sfxG.connect(master);
+  musG = ac.createGain(); musG.gain.value = 0.2; musG.connect(master);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  setInterval(schedule, 25);
+}
+export function setMuted(m) { save.muted = m; if (master) master.gain.value = m ? 0 : VOL; }
+
+function env(g, t, a, d, v) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+function tone(f, dur, type = 'square', vol = 0.2, f2 = 0, dest = sfxG, t = ac.currentTime) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  env(g, t, 0.005, dur, vol); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, vol = 0.2, freq = 2000, type = 'lowpass', dest = sfxG, t = ac.currentTime) {
+  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+  const g = ac.createGain(); env(g, t, 0.003, dur, vol);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + 0.05);
+}
+const last = {};
+function thr(k, ms) { const n = performance.now(); if (last[k] && n - last[k] < ms) return false; last[k] = n; return true; }
+
+export const sfx = {
+  shoot() { if (!ac || !thr('s', 75)) return; noise(0.035, 0.06, 3200, 'highpass'); tone(170, 0.04, 'square', 0.03, 90); },
+  hit() { if (!ac || !thr('h', 50)) return; tone(300, 0.04, 'square', 0.035, 150); },
+  kill() { if (!ac || !thr('k', 50)) return; noise(0.07, 0.1, 1100); tone(200, 0.07, 'triangle', 0.07, 60); },
+  boom() { if (!ac || !thr('b', 90)) return; noise(0.35, 0.3, 600); tone(90, 0.3, 'sine', 0.3, 30); },
+  quack() {
+    if (!ac) return;
+    const t = ac.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const s = t + i * 0.13;
+      const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(640, s); o.frequency.exponentialRampToValueAtTime(380, s + 0.11);
+      f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 3;
+      env(g, s, 0.01, 0.11, 0.55); o.connect(f); f.connect(g); g.connect(sfxG); o.start(s); o.stop(s + 0.16);
+    }
+  },
+  level() { if (!ac) return; const t = ac.currentTime; [0, 4, 7, 12].forEach((n, i) => tone(523 * Math.pow(2, n / 12), 0.12, 'square', 0.08, 0, sfxG, t + i * 0.07)); },
+  card() { if (!ac) return; tone(880, 0.06, 'triangle', 0.1, 1320); },
+  hurt() { if (!ac || !thr('u', 120)) return; tone(160, 0.15, 'sawtooth', 0.15, 70); noise(0.1, 0.12, 900); },
+  dash() { if (!ac) return; noise(0.15, 0.12, 2500, 'bandpass'); },
+  roar() { if (!ac) return; tone(110, 0.8, 'sawtooth', 0.25, 45); noise(0.7, 0.25, 500); },
+  rage() { if (!ac) return; tone(80, 1.0, 'sawtooth', 0.3, 160); noise(0.9, 0.2, 700); [0, 3, 7].forEach((n, i) => tone(220 * Math.pow(2, n / 12), 0.4, 'square', 0.06, 0, sfxG, ac.currentTime + i * 0.08)); },
+  infinite() { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 16; i++) tone(300 * Math.pow(1.12, i), 0.08, 'square', 0.06, 0, sfxG, t + i * 0.05); },
+  heart() { if (!ac) return; tone(660, 0.1, 'triangle', 0.1, 990); },
+  grow() { if (!ac) return; const t = ac.currentTime; [0, 2, 4, 7, 9, 12].forEach((n, i) => tone(392 * Math.pow(2, n / 12), 0.18, 'triangle', 0.1, 0, sfxG, t + i * 0.09)); },
+};
+
+// ---------------- music: tiny step sequencer ----------------
+const m2f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const _ = null;
+const TRACKS = {
+  hub: {
+    bpm: 100, root: 48, prog: [0, -3, 5, 7], bassType: 'triangle', bassVol: 0.22, leadType: 'triangle', leadVol: 0.09,
+    bass: [0, _, _, 12, _, _, 7, _, 0, _, _, 12, _, 7, _, _],
+    lead: [0, _, 4, _, 7, _, 4, _, 9, _, 7, _, 4, _, 2, _, 0, _, 4, _, 7, _, 12, _, 11, _, 7, _, 5, _, 4, _],
+    drum: 'k...h...k.k.h...',
+  },
+  run: {
+    bpm: 140, root: 45, prog: [0, -4, -2, -5], bassType: 'square', bassVol: 0.06, leadType: 'square', leadVol: 0.035,
+    bass: [0, _, 0, 12, _, 0, 0, _, 0, _, 0, 12, _, 0, 10, _],
+    lead: [0, _, 3, _, 7, _, 3, 5, _, 3, 0, _, -2, _, 0, _, -4, _, 0, _, 5, _, 3, 0, _, -4, _, _, -2, _, _, _,
+      -2, _, 2, _, 7, _, 5, 2, _, -2, _, _, 0, _, 2, _, -1, _, _, _, 4, _, _, _, 7, _, 8, _, 11, _, 12, _],
+    drum: 'x.h.s.hhx.h.s.h.',
+  },
+  boss: {
+    bpm: 160, root: 38, prog: [0, 1, 0, -2], bassType: 'sawtooth', bassVol: 0.05, leadType: 'square', leadVol: 0.035,
+    bass: [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 13, 0, 0, 12, 0, 0],
+    lead: [12, _, _, 13, _, _, 12, _, 10, _, _, 8, _, 7, _, _, 12, _, _, 13, _, _, 15, _, 13, _, 12, _, 10, _, 8, _],
+    drum: 'x.hsx.hsx.hsxshs',
+  },
+};
+let track = null, step = 0, nextT = 0;
+export function playMusic(name) { track = TRACKS[name] || null; step = 0; if (ac) nextT = ac.currentTime + 0.05; }
+function schedule() {
+  if (!ac || !track) return;
+  const spb = 60 / track.bpm / 4;
+  if (nextT < ac.currentTime - 0.2) nextT = ac.currentTime + 0.02;
+  while (nextT < ac.currentTime + 0.12) { playStep(step, nextT); step++; nextT += spb; }
+}
+function playStep(st, t) {
+  const tr = track, s = st % 16, bar = Math.floor(st / 16) % tr.prog.length;
+  const r = tr.root + tr.prog[bar];
+  const b = tr.bass[s];
+  if (b !== null) tone(m2f(r + b), 0.16, tr.bassType, tr.bassVol, 0, musG, t);
+  const l = tr.lead[st % tr.lead.length];
+  if (l !== null) tone(m2f(tr.root + 24 + l), 0.14, tr.leadType, tr.leadVol, 0, musG, t);
+  const d = tr.drum[s];
+  if (d === 'k' || d === 'x') tone(150, 0.12, 'sine', 0.5, 40, musG, t);
+  if (d === 's') noise(0.1, 0.22, 1800, 'bandpass', musG, t);
+  if (d === 'h' || d === 'x') noise(0.03, 0.08, 7000, 'highpass', musG, t);
+}

@@ -1,0 +1,257 @@
+// The garden hub: flowers grow with every golden duck delivered to Princess Poppy.
+// Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
+import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
+import { spr, drawGun, R, E, P } from './sprites.js';
+import { TREES, royalOffer, mealOffer, byId } from './cards.js';
+import { save, persist, tryCode } from './save.js';
+import { sfx } from './audio.js';
+import { input, consume } from './input.js';
+import * as UI from './ui.js';
+
+const PW = 736, PH = 448;
+export const FLOWERS = [
+  { n: 'Daisy', at: 0, c: '#ffffff', m: '#ffe14a' },
+  { n: 'Tulip', at: 5, c: '#ff4a6a', m: '#ff9ab0' },
+  { n: 'Bluebell', at: 15, c: '#6a8aff', m: '#c8d4ff' },
+  { n: 'Rose', at: 30, c: '#e0203a', m: '#900a1a' },
+  { n: 'Sunflower', at: 50, c: '#ffcc22', m: '#6a3a10', big: true },
+  { n: 'Lavender', at: 75, c: '#b080ff', m: '#8050d0', tall: true },
+  { n: 'Hellbloom', at: 110, c: '#ff6a1a', m: '#ffe040' },
+  { n: 'Duck Lily', at: 150, c: '#ffd23a', m: '#ff8a1a', big: true },
+  { n: 'Dragon Snap', at: 220, c: '#d040ff', m: '#40ffb0', tall: true },
+];
+const BLOCK = [
+  { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
+  { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 },
+  { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 }, { x: 612, y: 354, w: 10, h: 14 }, { x: 658, y: 354, w: 10, h: 14 },
+];
+const FOUNT = { x: 368, y: 222, r: 30 };
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 380, 16], [252, 100, 252, 140, 12]];
+const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
+const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || (x > 590 && x < 690 && y > 320);
+
+export function unlockedFlowers(n) { return FLOWERS.filter((f) => n >= f.at); }
+
+export class Hub {
+  constructor(o) {
+    this.o = o; this.busy = false; this.time = 0;
+    this.p = { x: 368, y: 300, r: 6, face: 1, walk: 0 };
+    this.cam = { x: 368, y: 260 };
+    const rng = mulberry32(2026);
+    this.spots = [];
+    for (let k = 0; k < 4000 && this.spots.length < 560; k++) {
+      // flowers cluster into beds
+      const bx = 30 + rng() * (PW - 60), by = 30 + rng() * (PH - 60);
+      for (let j = 0; j < 6; j++) {
+        const x = bx + (rng() - 0.5) * 26, y = by + (rng() - 0.5) * 16;
+        if (x < 20 || y < 24 || x > PW - 20 || y > PH - 18 || onPath(x, y) || blocked(x, y)) continue;
+        this.spots.push({ x, y, h: rng() });
+      }
+    }
+    this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
+    this.fx = [];
+    this.bake();
+    this.inter = [
+      { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to Princess Poppy` : 'Talk to Princess Poppy') },
+      { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? 'Talk to Queen Marigold' : "Receive the Queen's blessing") },
+      { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : 'Cook a pre-run meal') },
+      { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
+      { id: 'armor', x: 253, y: 104, r: 18, label: () => 'Armour stand' },
+      { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Golden Duck Fountain' },
+      { id: 'portal', x: 640, y: 384, r: 26, label: () => 'SUIT UP & ENTER HELL' },
+    ];
+  }
+  bake() {
+    const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
+    const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7);
+    // grass
+    for (let y = 0; y < PH; y += 16) for (let x = 0; x < PW; x += 16) {
+      R(g, x, y, 16, 16, ['#5aa83a', '#62b240', '#56a036'][(rng() * 3) | 0]);
+      for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? '#4a9030' : '#78c450');
+    }
+    // patio
+    R(g, 22, 30, 240, 120, '#b0603a');
+    for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, '#8a4a2a'); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) R(g, x, y, 1, 6, '#8a4a2a'); }
+    // paths
+    for (const [x0, y0, x1, y1, w] of PATHS) {
+      const x = Math.min(x0, x1) - w / 2, y = Math.min(y0, y1) - w / 2, ww = Math.abs(x1 - x0) + w, hh = Math.abs(y1 - y0) + w;
+      R(g, x, y, ww, hh, '#cdb88c');
+      for (let k = 0; k < (ww * hh) / 60; k++) { const sx = x + rng() * ww, sy = y + rng() * hh; R(g, sx, sy, 4, 3, '#b8a274'); R(g, sx, sy, 4, 1, '#ddd0a8'); }
+    }
+    // flowers
+    for (let i = 0; i < count; i++) {
+      const s = this.spots[i], f = fl[Math.floor(s.h * fl.length)], x = Math.round(s.x), y = Math.round(s.y);
+      R(g, x, y - 3, 1, 4, '#2f7a24');
+      if (f.tall) { R(g, x, y - 8, 1, 6, '#2f7a24'); for (let k = 0; k < 4; k++) R(g, x - 1 + (k % 2) * 2, y - 9 + k, 1, 1, k % 2 ? f.m : f.c); }
+      else if (f.big) { E(g, x, y - 5, 3, 3, f.c); E(g, x, y - 5, 1.3, 1.3, f.m); R(g, x - 2, y - 2, 2, 1, '#3a9a2a'); }
+      else { R(g, x - 1, y - 5, 3, 1, f.c); R(g, x, y - 6, 1, 3, f.c); R(g, x, y - 5, 1, 1, f.m); }
+    }
+    // hedges
+    const hedge = (x, y, w, h) => { R(g, x, y, w, h, '#2f6a24'); for (let k = 0; k < (w * h) / 30; k++) E(g, x + rng() * w, y + rng() * h, 3, 2, rng() < 0.5 ? '#3a7e2c' : '#24561c'); R(g, x, y + h - 3, w, 3, '#1c4416'); };
+    hedge(0, 0, PW, 16); hedge(0, PH - 14, PW, 14); hedge(0, 0, 14, PH); hedge(PW - 14, 0, 14, PH);
+    // kitchen
+    R(g, 36, 50, 136, 22, '#8a5a3a'); R(g, 36, 50, 136, 6, '#d8d0c0'); R(g, 36, 70, 136, 2, '#5a3a20');
+    for (let x = 44; x < 168; x += 22) R(g, x, 58, 16, 11, '#6a4228');
+    R(g, 80, 46, 30, 10, '#3a3a40'); for (let x = 82; x < 108; x += 4) R(g, x, 47, 2, 6, '#1a1a1e'); // grill
+    R(g, 40, 46, 14, 8, '#7a4a20'); R(g, 40, 46, 14, 2, '#c9a14a'); // recipe box
+    R(g, 130, 44, 6, 8, '#d8d8e0'); R(g, 140, 46, 10, 4, '#a0522d'); // pot & board
+    E(g, 193, 52, 17, 14, '#a85a3a'); E(g, 193, 52, 17, 3, '#c87a5a'); E(g, 193, 58, 8, 6, '#2a1008'); R(g, 186, 30, 6, 12, '#7a4a3a'); // pizza oven
+    R(g, 94, 104, 44, 14, '#fff'); for (let x = 94; x < 138; x += 6) for (let y = 104; y < 118; y += 6) if (((x + y) / 6) % 2 < 1) R(g, x, y, 3, 3, '#e04040'); // table
+    R(g, 96, 118, 2, 6, '#6a4228'); R(g, 134, 118, 2, 6, '#6a4228');
+    E(g, 110, 108, 4, 2, '#f0e0a0'); E(g, 124, 110, 3, 2, '#7ad050');
+    R(g, 28, 22, 3, 30, '#5a3a20'); R(g, 252, 22, 3, 30, '#5a3a20');
+    // armour stand + minigun leaning
+    drawGun(g, 268, 96, -1.2, false);
+    // fountain
+    E(g, FOUNT.x, FOUNT.y + 6, 32, 18, '#8a8a90'); E(g, FOUNT.x, FOUNT.y + 4, 28, 15, '#4aa0e0'); E(g, FOUNT.x, FOUNT.y + 2, 24, 12, '#6ac0f8');
+    R(g, FOUNT.x - 4, FOUNT.y - 12, 8, 14, '#9a9aa0'); E(g, FOUNT.x, FOUNT.y - 14, 8, 6, '#ffcc2a'); E(g, FOUNT.x + 6, FOUNT.y - 21, 5, 5, '#ffcc2a'); R(g, FOUNT.x + 10, FOUNT.y - 22, 5, 3, '#ff7a1a'); R(g, FOUNT.x + 7, FOUNT.y - 23, 1, 1, '#111');
+    // rose trellis + bench
+    R(g, 562, 70, 4, 26, '#f0f0f0'); R(g, 654, 70, 4, 26, '#f0f0f0'); R(g, 562, 66, 96, 6, '#f0f0f0');
+    for (let k = 0; k < 40; k++) E(g, 562 + rng() * 96, 64 + rng() * 10, 2, 2, rng() < 0.4 ? '#e0203a' : '#3a8a2a');
+    R(g, 570, 84, 80, 10, '#a06a40'); R(g, 570, 84, 80, 3, '#c08a5a');
+    // duck basket
+    E(g, 646, 140, 8, 5, '#a0703a'); E(g, 646, 137, 7, 3, '#ffcc2a'); E(g, 650, 133, 3, 3, '#ffcc2a');
+    // portal arch base
+    R(g, 606, 330, 16, 40, '#5a4a4a'); R(g, 658, 330, 16, 40, '#5a4a4a'); R(g, 606, 318, 68, 14, '#4a3a3a');
+    for (let y = 334; y < 370; y += 6) { R(g, 606, y, 16, 1, '#3a2a2a'); R(g, 658, y, 16, 1, '#3a2a2a'); }
+    E(g, 640, 324, 6, 5, '#ff5a1a'); R(g, 640 - 12, 371, 24, 4, '#2a1a1a');
+    // signs
+    R(g, 300, 380, 2, 14, '#6a4228'); R(g, 290, 374, 22, 10, '#a07040'); R(g, 293, 377, 16, 1, '#5a3a20'); R(g, 293, 380, 12, 1, '#5a3a20');
+  }
+
+  update(dt) {
+    this.time += dt;
+    const p = this.p;
+    if (!this.busy) {
+      p.x += input.mx * 82 * dt; p.y += input.my * 82 * dt;
+      if (input.mx || input.my) { p.walk += dt * 9; if (Math.abs(input.mx) > 0.1) p.face = input.mx > 0 ? 1 : -1; }
+      for (const b of BLOCK) {
+        const nx = clamp(p.x, b.x, b.x + b.w), ny = clamp(p.y, b.y, b.y + b.h), dx = p.x - nx, dy = p.y - ny, d2 = dx * dx + dy * dy;
+        if (d2 < p.r * p.r) { const d = Math.sqrt(d2) || 0.01; p.x += (dx / d) * (p.r - d); p.y += (dy / d) * (p.r - d); if (!d2) p.y = b.y + b.h + p.r; }
+      }
+      const fd = Math.hypot(p.x - FOUNT.x, (p.y - FOUNT.y) * 1.6);
+      if (fd < FOUNT.r) { const a = Math.atan2((p.y - FOUNT.y) * 1.6, p.x - FOUNT.x); p.x = FOUNT.x + Math.cos(a) * FOUNT.r; p.y = FOUNT.y + (Math.sin(a) * FOUNT.r) / 1.6; }
+      // interactions
+      let near = null, nd = 1e9;
+      for (const it of this.inter) { const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < it.r && d < nd) { nd = d; near = it; } }
+      this.near = near;
+      UI.setPrompt(near ? `<b>${isTouch ? '✋' : 'E'}</b> ${near.label()}` : null);
+      if (consume('act') && near) this.interact(near.id);
+    }
+    const k = 1 - Math.exp(-dt * 6);
+    this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 10, k);
+    for (const f of this.flies) {
+      f.a += rand(-3, 3) * dt; f.x += Math.cos(f.a) * 18 * dt; f.y += Math.sin(f.a) * 12 * dt;
+      if (f.x < 30 || f.x > PW - 30 || f.y < 30 || f.y > PH - 30) f.a += Math.PI;
+    }
+    if (Math.random() < dt * 8) this.fx.push({ x: 95 + rand(-8, 8), y: 44, vx: rand(-4, 4), vy: -16, t: 0, max: 1.6, c: 'smoke' });
+    if (Math.random() < dt * 3) this.fx.push({ x: 640 + rand(-16, 16), y: 350 + rand(-16, 16), vx: 0, vy: -20, t: 0, max: 0.9, c: 'ember' });
+    for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.grav) f.vy += f.grav * dt; if (f.t > f.max) this.fx.splice(i, 1); }
+  }
+
+  async interact(id) {
+    this.busy = true; UI.setPrompt(null);
+    const run = this.o.run;
+    try {
+      if (id === 'princess') {
+        if (save.ducksHeld > 0) {
+          const n = save.ducksHeld, before = unlockedFlowers(save.ducksDelivered).length;
+          save.ducksDelivered += n; save.ducksHeld = 0; persist();
+          this.bake(); sfx.quack(); setTimeout(() => sfx.grow(), 300);
+          for (let i = 0; i < 40; i++) this.fx.push({ x: 626 + rand(-30, 30), y: 120 + rand(-10, 10), vx: rand(-30, 30), vy: rand(-60, -20), grav: 40, t: 0, max: 1.4, c: pick(['heart', 'spark']) });
+          const fl = unlockedFlowers(save.ducksDelivered), nw = fl.slice(before);
+          await UI.say('princess', `${n} golden duck${n > 1 ? 's' : ''}! Quack-tastic! Watch the garden grow, Dacius!` + (nw.length ? ` <br><b>New flower${nw.length > 1 ? 's' : ''}: ${nw.map((f) => f.n).join(', ')}!</b>` : '') + ` <br><small>${save.ducksDelivered} ducks delivered so far.</small>`);
+          const next = FLOWERS.find((f) => f.at > save.ducksDelivered);
+          if (next) UI.toast(`🌸 Next flower (${next.n}) at ${next.at} ducks`);
+        } else {
+          await UI.say('princess', pick([
+            "The golden ducks belong in the garden, not in Hell! Bring me every one you find and I'll plant flowers for each.",
+            'Mama says you only take your armor off here. I think the flowers make you less grumpy.',
+            `We have ${unlockedFlowers(save.ducksDelivered).length} kinds of flowers now! I want ALL of them.`,
+            'Did you know dragons hoard ducks? Neither did I. That is terrible news.',
+          ]));
+        }
+      } else if (id === 'queen') {
+        if (!run.blessing) {
+          await UI.say('queen', 'Before you descend, champion, take a royal blessing. It will be waiting in your hand.');
+          const c = await UI.chooseCard({ title: "The Queen's Blessing", sub: 'One card, applied when your run begins.', cards: royalOffer({ owned: {}, brother: save.brother }, 3) });
+          run.blessing = c.id; UI.toast(`👑 Blessing: ${c.name}`);
+        } else await UI.say('queen', pick(['Go. The garden will be here when you return. So will I.', 'Rage, champion. But wipe your boots before you come back.', `Your blessing, ${byId[run.blessing].name}, awaits.`]));
+      } else if (id === 'kitchen') {
+        if (!run.meal) {
+          await UI.say('casual', 'Nothing like a hot meal before a cold-blooded rampage. What are we cooking?');
+          const c = await UI.chooseCard({ title: 'Garden Kitchen', sub: 'One meal per run. Fresh from the garden.', cards: mealOffer(3) });
+          run.meal = c.id; sfx.grow(); UI.toast(`${c.icon} Ate ${c.name}`);
+        } else await UI.say('casual', 'Already ate. Any more and the armour won\'t close.');
+      } else if (id === 'recipe') {
+        const code = await UI.codeEntry();
+        if (code !== null) {
+          const r = tryCode(code);
+          if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', 'Infinite combo cards appear in every hand', 3000, 'inf'); await UI.say('princess', 'BROTHER! Now the Court Wizard and his friends show up all the time. Infinite damage, here we come!'); }
+          else if (r === 'off') { UI.toast('BROTHER mode off'); }
+          else await UI.say('casual', 'Nothing. Just a recipe for duck-shaped pancakes. …Saving that.');
+        }
+      } else if (id === 'armor') {
+        await UI.say('casual', pick(['My armour. I only take it off here. The garden is sacred ground.', 'Eleven hundred pounds of red steel. It smells like brimstone and victory.', 'The minigun is called Gerald. Do not ask.']));
+      } else if (id === 'fountain') {
+        await UI.say('casual', `The Golden Duck Fountain. ${save.ducksDelivered} ducks rescued, ${save.wins} dragon${save.wins === 1 ? '' : 's'} slain.`);
+      } else if (id === 'portal') {
+        const trees = Object.entries(TREES).map(([k, t]) => ({ id: k, rar: 'tree', icon: t.icon, name: t.name, desc: `${t.desc}<br><b>${t.start}</b>`, color: t.color, max: 1 }));
+        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `Suit up. ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
+        this.busy = false;
+        this.o.onPortal(c.id);
+        return;
+      }
+    } finally { if (this.busy) this.busy = false; }
+  }
+
+  draw(ctx, W, H) {
+    const cx = Math.round(clamp(this.cam.x - W / 2, 0, Math.max(0, PW - W))), cy = Math.round(clamp(this.cam.y - H / 2, 0, Math.max(0, PH - H)));
+    ctx.fillStyle = '#24561c'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(this.canvas, -cx, -cy);
+    ctx.save(); ctx.translate(-cx, -cy);
+    const t = this.time;
+    // fountain sparkle
+    for (let i = 0; i < 6; i++) { const a = t * 1.5 + i; ctx.fillStyle = '#fff'; ctx.fillRect(FOUNT.x + Math.cos(a) * 18, FOUNT.y + 2 + Math.sin(a * 1.3) * 7, 1, 1); }
+    ctx.fillStyle = '#bfe8ff'; for (let i = 0; i < 3; i++) { const k = (t * 1.2 + i / 3) % 1; ctx.fillRect(FOUNT.x + 12 + k * 6, FOUNT.y - 20 + k * k * 24, 1, 2); }
+    // grill flame
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffcf4a' : '#ff6a1a'; ctx.fillRect(84 + i * 6, 44 - Math.abs(Math.sin(t * 9 + i)) * 3, 2, 2); }
+    // string lights
+    for (let i = 0; i <= 14; i++) { const x = 30 + i * 15.6, y = 24 + Math.sin((i / 14) * Math.PI) * 10; ctx.fillStyle = ['#ff6a6a', '#ffd23a', '#7ad0ff', '#9aff7a'][i % 4]; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3 + i); ctx.fillRect(x, y, 2, 2); }
+    ctx.globalAlpha = 1;
+    // portal swirl
+    ctx.save(); ctx.beginPath(); ctx.ellipse(640, 350, 18, 22, 0, 0, TAU); ctx.clip();
+    ctx.fillStyle = '#5a0a04'; ctx.fillRect(620, 326, 40, 48);
+    for (let i = 0; i < 5; i++) { ctx.strokeStyle = ['#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'][i]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(640, 350, 4 + i * 4, t * (2 + i * 0.3) + i, t * (2 + i * 0.3) + i + 3.6); ctx.stroke(); }
+    ctx.restore();
+    // actors (y-sorted)
+    const p = this.p;
+    const actors = [
+      { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
+      { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
+      { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
+      { y: p.y, d: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, TAU); ctx.fill(); spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
+    ];
+    actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());
+    // bouncing "!" over royals with something to give
+    const bang = (x, y, c) => { const by = y + Math.sin(t * 5) * 2; ctx.fillStyle = '#000'; ctx.fillRect(x - 2, by - 1, 5, 9); ctx.fillStyle = c; ctx.fillRect(x - 1, by, 3, 5); ctx.fillRect(x - 1, by + 6, 3, 1); };
+    if (save.ducksHeld) bang(626, 92, '#ffcc2a');
+    if (!this.o.run.blessing) bang(588, 84, '#ff9ad0');
+    if (!this.o.run.meal) bang(96, 26, '#7aff5a');
+    // butterflies & bees
+    for (const f of this.flies) {
+      const flap = Math.sin(t * 20 + f.x) > 0;
+      if (f.bee) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(f.x, f.y, 3, 2); ctx.fillStyle = '#222'; ctx.fillRect(f.x + 1, f.y, 1, 2); ctx.fillStyle = '#fff'; if (flap) ctx.fillRect(f.x + 1, f.y - 1, 1, 1); }
+      else { ctx.fillStyle = f.c; ctx.fillRect(f.x - (flap ? 2 : 1), f.y, flap ? 2 : 1, 2); ctx.fillRect(f.x + 1, f.y, flap ? 2 : 1, 2); }
+    }
+    for (const f of this.fx) {
+      const k = f.t / f.max;
+      if (f.c === 'smoke') { ctx.globalAlpha = 0.35 * (1 - k); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(f.x, f.y, 2 + k * 5, 0, TAU); ctx.fill(); }
+      else if (f.c === 'ember') { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ff8a2a'; ctx.fillRect(f.x, f.y, 1, 1); }
+      else if (f.c === 'heart') { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ff5a8a'; ctx.fillRect(f.x - 1, f.y, 3, 2); ctx.fillRect(f.x, f.y + 2, 1, 1); }
+      else { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffe14a'; ctx.fillRect(f.x, f.y, 2, 2); }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+}
