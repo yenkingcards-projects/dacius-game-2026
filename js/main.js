@@ -117,7 +117,8 @@ if (DEBUG) addEventListener('keydown', (e) => {
   if (e.key === 'B' && g.L.boss && !g.boss) g.t = g.L.bossAt;
   if (e.key === 'I') g.infinite = !g.infinite;
   if (e.key === 'U') g.rage = 100;
-  if (e.key === 'C') g.cutPending = true;
+  if (e.key === 'C') g.debugCut();
+  if (e.key === 'D') { const o = g.props.find((x) => x.k === 'cd'); if (o) { g.p.x = o.x; g.p.y = o.y + 20; } }
   if (e.key === 'G') { const o = g.props.find((x) => x.k === 'guitar'); if (o) { g.p.x = o.x; g.p.y = o.y + 20; } }
   if (e.key === 'J') g.levelKills = g.L.quota - 1;
 });

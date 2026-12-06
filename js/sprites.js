@@ -212,6 +212,12 @@ function telecaster(g) {
   R(g, 9.5, 21, 2, 6, '#c8c8d0'); R(g, 10, 22, 1, 1, '#202020'); R(g, 10, 25, 1, 1, '#202020');
   R(g, 5.7, 1, 0.7, 25, '#f6f6f6');
 }
+// David C CD in an open jewel case. 14x14
+function cd(g) {
+  R(g, 0, 1, 14, 12, '#2a2a3a'); R(g, 1, 2, 12, 10, '#7a5aff'); R(g, 1, 2, 12, 2, '#a88aff');
+  E(g, 7, 7, 5.5, 5.5, '#d8d8e0'); E(g, 5.5, 5.5, 2.5, 1.6, '#ff9ad0'); E(g, 8.5, 8.6, 2.4, 1.5, '#9ae0ff'); E(g, 8.8, 5, 1.6, 1, '#fff2a0');
+  E(g, 7, 7, 1.6, 1.6, '#2a2a3a'); E(g, 7, 7, 0.7, 0.7, '#d8d8e0');
+}
 function pot(g) { // 10x11 clay urn
   E(g, 5, 7, 4.5, 3.8, '#a0522d'); R(g, 3, 1, 4, 3, '#a0522d'); R(g, 2, 0, 6, 2, '#c87a4a');
   E(g, 5, 7, 4.5, 1, '#e3a83a'); R(g, 2, 5, 1, 3, '#d88a5a'); E(g, 5, 10, 3, 1, '#6a3018');
@@ -224,6 +230,7 @@ function altar(g, f) { // 18x20 rage altar (frame 1 = spent)
 export function buildSprites() {
   add('guitar', 12, 30, telecaster, 1, true);
   add('pot', 10, 11, pot, 1, true);
+  add('cd', 14, 14, cd, 1, true);
   add('altar', 18, 20, altar, 2, true);
   add('dacius', 32, 36, (g, f) => { g.translate(0, 1); dacius(g, f); }, 2, true);
   add('casual', 32, 36, (g, f) => { g.translate(0, 1); casual(g, f); }, 2, true);

@@ -64,6 +64,17 @@ export const sfx = {
   infinite() { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 16; i++) tone(300 * Math.pow(1.12, i), 0.08, 'square', 0.06, 0, sfxG, t + i * 0.05); },
   chord() { if (!ac) return; const t = ac.currentTime; [82.4, 123.5, 164.8, 247].forEach((f, i) => { tone(f, 0.7, 'sawtooth', 0.09, f * 0.98, sfxG, t + i * 0.012); tone(f * 1.005, 0.7, 'square', 0.04, 0, sfxG, t + i * 0.012); }); noise(0.06, 0.12, 3000, 'highpass'); },
   riff() { if (!ac) return; const t = ac.currentTime; [[0, 0], [3, 0.12], [5, 0.24], [0, 0.42], [3, 0.54], [6, 0.66], [5, 0.74]].forEach(([n, d]) => { const f = 82.4 * Math.pow(2, n / 12); tone(f, 0.2, 'sawtooth', 0.12, 0, sfxG, t + d); tone(f * 1.5, 0.2, 'sawtooth', 0.07, 0, sfxG, t + d); }); },
+  groove() { // ~4 s head-nod beat for the David C CD scene (132 bpm)
+    if (!ac) return; const t0 = ac.currentTime, b = 60 / 132, bass = [0, 0, 7, 5, 3, 3, 10, 7, 0], mel = [12, 15, 19, 15, 17, 15, 12, 10];
+    for (let i = 0; i < 9; i++) {
+      const t = t0 + i * b;
+      tone(120, 0.18, 'sine', 0.35, 40, sfxG, t);
+      if (i % 2) noise(0.12, 0.14, 1800, 'bandpass', sfxG, t);
+      noise(0.03, 0.05, 6000, 'highpass', sfxG, t + b / 2);
+      tone(55 * Math.pow(2, bass[i] / 12), b * 0.9, 'sawtooth', 0.08, 0, sfxG, t);
+      if (i < 8) for (let k = 0; k < 2; k++) tone(220 * Math.pow(2, mel[(i + k * 3) % 8] / 12), b * 0.4, 'triangle', 0.05, 0, sfxG, t + k * b / 2);
+    }
+  },
   punch() { if (!ac) return; noise(0.25, 0.45, 900); tone(140, 0.35, 'sine', 0.45, 35); tone(60, 0.5, 'square', 0.15, 30); },
   whoosh() { if (!ac) return; noise(0.22, 0.15, 1800, 'bandpass'); },
   smash() { if (!ac) return; noise(0.12, 0.15, 2500); tone(500, 0.06, 'triangle', 0.06, 250); },

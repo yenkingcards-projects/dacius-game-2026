@@ -121,6 +121,11 @@ export function hudShow(on, mode = 'run') {
   document.body.classList.toggle('in-run', on && mode === 'run');
   document.body.classList.toggle('in-hub', mode === 'hub');
 }
+export function addBuff(name, title) {
+  const el = document.createElement('div'); el.className = 'buff'; el.title = title;
+  el.appendChild(portrait(name, 2)); $('#hBuffs').appendChild(el);
+}
+export function clearBuffs() { $('#hBuffs').innerHTML = ''; }
 export function bossBar(on, name = '') { $('#bossbar').classList.toggle('hidden', !on); if (name) $('#bossname').textContent = name; }
 export function infBadge(on) { $('#infBadge').classList.toggle('hidden', !on); }
 

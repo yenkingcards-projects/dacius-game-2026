@@ -2,6 +2,7 @@
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
+import { HellCut, BruteCut, CdCut } from './scenes.js';
 import { spr, drawGun, S } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS } from './cards.js';
 import { sfx, playMusic } from './audio.js';
@@ -60,6 +61,7 @@ export class Game {
     if (this.tree === 'wrath') { this.p.maxHp += 30; this.p.hp += 30; this.w.pound = 1; }
     if (this.tree === 'fire') this.w.flamers = 1;
     this.queued = [o.blessing, o.meal].filter(Boolean);
+    this.cutQ = []; UI.clearBuffs();
   }
   has(id) { return !!this.owned[id]; }
 
@@ -105,6 +107,7 @@ export class Game {
       const pots = 3 + ((Math.random() * 3) | 0);
       for (let k = 0; k < pots; k++) { const [x, y] = spot(r, used); this.props.push({ k: 'pot', x, y }); }
       if (i === 0 && n === 0 && !this.guitar) { this.props.push({ k: 'guitar', x: cx, y: cy }); r.guitar = true; return; }
+      if (i === 1 && n === 0) { this.props.push({ k: 'cd', x: cx, y: cy }); return; }
       const roll = Math.random();
       if (roll < 0.4) this.pickups.push({ k: 'chest', x: cx, y: cy, v: 1, mag: false, t: 0 });
       else if (roll < 0.7) this.props.push({ k: 'altar', x: cx, y: cy });
@@ -132,10 +135,15 @@ export class Game {
         this.ring(o.x, o.y, 60, '#ff5a1a'); this.burst(o.x, o.y - 12, 24, '#ff7a1a', 120, 0.7);
         UI.banner('RAGE ALTAR', 'Your rage overflows. Press ' + (isTouch ? 'your face' : 'Q') + '!', 1800, 'rage');
       } else if (o.k === 'guitar' && d < 13) {
-        this.props.splice(i, 1); this.guitar = true; this.wt.chord = 1.5;
+        this.props.splice(i, 1); this.guitar = true; this.wt.chord = 1.5; p.dmgMul *= 1.2;
         sfx.riff(); this.shake = 5;
         this.burst(o.x, o.y - 12, 40, '#c08aff', 140, 0.9); this.ring(o.x, o.y, 70, '#c08aff');
-        UI.banner('BLACK TELECASTER ACQUIRED', 'Dacius slings it on. Power chords now blast nearby demons.', 3000, 'inf');
+        UI.addBuff('guitar', 'Black Telecaster: +20% damage, power chords blast nearby demons every 5s');
+        UI.banner('BLACK TELECASTER ACQUIRED', 'BUFF: +20% damage · power chords blast nearby demons', 3000, 'inf');
+      } else if (o.k === 'cd' && d < 13) {
+        this.props.splice(i, 1); sfx.card();
+        this.burst(o.x, o.y - 10, 30, '#7ad8ff', 120, 0.8);
+        this.queueCut(() => new CdCut(), () => this.cdDrop());
       }
     }
     // power chords
@@ -153,12 +161,14 @@ export class Game {
   note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; }
   async levelIntro(i) {
     this.busy = true;
+    if (i === 0) await this.playCut(new HellCut());
     UI.banner(`LEVEL ${i + 1}: ${this.L.name.toUpperCase()}`, i === 2 ? '10 minutes. Something big lives here.' : `Slay ${this.L.quota} demons · Explore the rooms · Find golden ducks`, 2600);
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? 'Left thumb moves. The minigun aims itself. Fill the RAGE meter, then hit my face.' : 'WASD to move. The minigun aims itself. SPACE to dash. Fill RAGE, then press Q.');
       save.seenRunTip = true;
     }
     if (i === 0 && !this.guitar) setTimeout(() => UI.toast('🎸 Rumour says a black guitar is hidden in a room nearby…'), 3500);
+    if (i === 1) setTimeout(() => UI.toast('💿 Somebody left a David C CD in one of these rooms…'), 3500);
     const m = await UI.chooseCard({ title: 'Hell Deals You a Card', sub: 'Every level starts with a modifier. Pick your poison.', cards: modOffer(this, 2) });
     await this.take(m);
     this.busy = false;
@@ -231,12 +241,13 @@ export class Game {
   // ───────── update ─────────
   update(dt) {
     this.time += dt;
-    if (this.busy || this.paused) return;
+    if (this.paused) return;
     if (this.cut) {
-      if (this.cut.update(dt)) { this.cut = null; document.body.classList.remove('cut'); this.afterCut(); }
+      if (this.cut.update(dt)) { const c = this.cut; this.cut = null; document.body.classList.remove('cut'); if (c.onDone) c.onDone(); }
       return;
     }
-    if (this.cutPending && this.endTimer <= 0) { this.cutPending = false; this.cut = new Cutscene(this); document.body.classList.add('cut'); return; }
+    if (this.busy) return;
+    if (this.cutQ.length && this.endTimer <= 0) { const q = this.cutQ.shift(); this.playCut(q.make()).then(q.done); return; }
     if (this.pendingLv > 0) { this.doLevelUp(); return; }
     if (this.pendingChest > 0) { this.doChest(); return; }
     const p = this.p;
@@ -371,7 +382,11 @@ export class Game {
     if (L.brutes && this.brutesDone < L.brutes.length && t >= L.brutes[this.brutesDone]) {
       this.brutesDone++;
       const pos = this.spawnPos(false);
-      if (pos) { const e = this.spawnEnemy('brute', pos[0], pos[1], true); e.ducks = 3; e.chest = true; UI.banner('DUCK THIEF BRUTE!', 'It has 3 of your golden ducks', 2000); sfx.roar(); }
+      if (pos) {
+        const e = this.spawnEnemy('brute', pos[0], pos[1], true); e.ducks = 3; e.chest = true;
+        if (!this.bruteCutDone) { this.bruteCutDone = true; this.queueCut(() => new BruteCut()); }
+        else { UI.banner('DUCK THIEF BRUTE!', 'It has 3 of your golden ducks', 2000); sfx.roar(); }
+      }
     }
     // golden ducks
     this.duckT -= dt * this.mod.duckRate;
@@ -564,7 +579,7 @@ export class Game {
   kill(e) {
     if (e.dead) return;
     e.dead = true; this.kills++; if (!e.boss) this.levelKills++;
-    if (this.kills === CUT_AT && !this.cutDone) { this.cutDone = true; this.cutPending = true; }
+    if (this.kills === CUT_AT && !this.cutDone) { this.cutDone = true; this.queueCut(() => new Cutscene(this), () => this.afterCut()); }
     const p = this.p;
     if (!this.rageOn) this.rage = Math.min(100, this.rage + (e.elite ? 8 : 1.1) * p.rageGain);
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
@@ -868,6 +883,10 @@ export class Game {
         ctx.beginPath(); ctx.ellipse(o.x, o.y, 18, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, o.y - 14, 16, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
         spr(ctx, 'guitar', o.x, o.y + Math.sin(t * 3) * 1.5 - 2);
         if (Math.random() < 0.04) this.note(o.x + rand(-10, 10), o.y - 30);
+      } else if (o.k === 'cd') {
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(90,180,255,${0.22 + Math.sin(t * 4) * 0.08})`;
+        ctx.beginPath(); ctx.ellipse(o.x, o.y, 16, 7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, o.y - 8, 13, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        spr(ctx, 'cd', o.x, o.y + Math.sin(t * 3) * 1.5 - 2);
       } else spr(ctx, o.k, o.x, o.y + 2, o.used ? 1 : 0);
     }
     // shadows
@@ -937,13 +956,24 @@ export class Game {
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#ffcc2a'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
       spr(ctx, 'duck', ex - Math.cos(a) * 6, ey - Math.sin(a) * 6 + 5);
     }
-    const gt = this.props.find((o) => o.k === 'guitar');
-    if (gt && !vis(gt.x, gt.y, -10)) {
+    for (const gt of this.props) {
+      if ((gt.k !== 'guitar' && gt.k !== 'cd') || vis(gt.x, gt.y, -10)) continue;
+      const [ac, tc, ic] = gt.k === 'cd' ? ['#5ab8ff', '#c8e8ff', '💿'] : ['#c08aff', '#e0c8ff', '♪'];
       const a = Math.atan2(gt.y - p.y, gt.x - p.x), ex = clamp(W / 2 + Math.cos(a) * W, 16, W - 16), ey = clamp(H / 2 + Math.sin(a) * H, 22, H - 16);
-      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#c08aff'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
-      ctx.fillStyle = '#e0c8ff'; ctx.font = 'bold 13px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♪', ex - Math.cos(a) * 8, ey - Math.sin(a) * 8 + 5);
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
+      ctx.fillStyle = tc; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ic, ex - Math.cos(a) * 8, ey - Math.sin(a) * 8 + 5);
     }
     if (this.cut) this.cut.draw(ctx, W, H);
+  }
+  queueCut(make, done = () => {}) { this.cutQ.push({ make, done }); }
+  playCut(c) { return new Promise((res) => { c.onDone = res; this.cut = c; document.body.classList.add('cut'); }); }
+  debugCut() { const k = (this.dbgCut = ((this.dbgCut ?? -1) + 1) % 4); this.queueCut(...[[() => new Cutscene(this), () => this.afterCut()], [() => new HellCut()], [() => new BruteCut()], [() => new CdCut(), () => this.cdDrop()]][k]); }
+  cdDrop() {
+    const p = this.p; this.shake = 14; sfx.boom();
+    this.ring(p.x, p.y, 260, '#7ad8ff'); this.ring(p.x, p.y, 160, '#ffffff');
+    for (const e of this.enemies.slice()) { if (e.dead || e.boss) continue; this.burst(e.x, e.y - 6, 5, pick(['#7ad8ff', '#c08aff', '#ffcf4a']), 90, 0.6); this.kill(e); }
+    this.ebullets.length = 0;
+    UI.banner('THE DROP', 'David C just deleted every demon on the map', 2400, 'inf');
   }
   afterCut() {
     const p = this.p;
@@ -956,7 +986,6 @@ export class Game {
     if (p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0) return;
     const flip = this.target ? Math.cos(p.aim) < 0 : p.face < 0;
     const moving = input.mx || input.my;
-    if (this.guitar) { ctx.save(); ctx.translate(p.x + (flip ? 6 : -6), p.y - 10); ctx.rotate(flip ? -0.55 : 0.55); spr(ctx, 'guitar', 0, 15); ctx.restore(); }
     spr(ctx, 'dacius', p.x, p.y + 1, moving ? Math.floor(p.walk) % 2 : 0, flip, p.dashT > 0);
     drawGun(ctx, p.x + (flip ? -7 : 7), p.y - 12, p.aim, p.muzzle > 0);
   }

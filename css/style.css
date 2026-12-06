@@ -19,6 +19,10 @@ button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: tra
 .bar.hp { height: 14px; } .bar.hp i { background: linear-gradient(#8aff6a, #2fb52a); }
 .bar span { position: absolute; inset: 0; font-size: 9px; line-height: 10px; text-align: center; font-weight: 900; text-shadow: 0 1px 0 #000; }
 .bar.xp { height: 7px; margin-top: 3px; width: 130px; } .bar.xp i { background: linear-gradient(#7ad8ff, #2a7aff); }
+.buffs { display: flex; gap: 4px; margin-top: 3px; min-height: 0; }
+.buff { display: flex; align-items: center; justify-content: center; width: 20px; height: 24px; background: #000a; border: 2px solid #c08aff; border-radius: 6px; box-shadow: 0 0 6px #a06aff88; animation: buffIn .5s ease-out; }
+.buff canvas { height: 20px; width: auto; image-rendering: pixelated; transform: rotate(18deg); }
+@keyframes buffIn { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hud-tc { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
 .rage-title { font-family: var(--hd); font-size: 16px; color: var(--gold); text-shadow: 0 2px 0 #7a1a00, 0 0 10px #ff6a00;
   background: linear-gradient(#5a1208, #2a0804); border: 2px solid #c9a14a; border-bottom: 0; border-radius: 10px 10px 0 0; padding: 0 16px; }

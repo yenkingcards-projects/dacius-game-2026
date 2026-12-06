@@ -73,15 +73,15 @@ export class World {
   carveRooms(rng, cx, cy) {
     const { w: W, h: H, g, th } = this, rooms = (this.rooms = []);
     const names = th.rooms.slice().sort(() => rng() - 0.5);
-    for (let tries = 0; tries < 600 && rooms.length < 5; tries++) {
+    for (let tries = 0; tries < 900 && rooms.length < 4; tries++) {
       const rw = 10 + ((rng() * 5) | 0), rh = 8 + ((rng() * 3) | 0);
       let x0, y0;
-      if (!rooms.length) { const a = rng() * TAU, d = 17 + rng() * 5; x0 = Math.round(cx + Math.cos(a) * d * 1.4 - rw / 2); y0 = Math.round(cy + Math.sin(a) * d * 0.8 - rh / 2); }
+      if (!rooms.length) { const a = rng() * TAU, d = 21 + rng() * 5; x0 = Math.round(cx + Math.cos(a) * d * 1.4 - rw / 2); y0 = Math.round(cy + Math.sin(a) * d * 0.8 - rh / 2); }
       else { x0 = 4 + ((rng() * (W - rw - 8)) | 0); y0 = 4 + ((rng() * (H - rh - 8)) | 0); }
       if (x0 < 4 || y0 < 4 || x0 + rw > W - 4 || y0 + rh > H - 4) continue;
       const nx = clamp(cx, x0, x0 + rw), ny = clamp(cy, y0, y0 + rh);
-      if (Math.hypot(nx - cx, ny - cy) < 11) continue;
-      if (rooms.some((r) => x0 < r.x + r.w + 5 && x0 + rw + 5 > r.x && y0 < r.y + r.h + 5 && y0 + rh + 5 > r.y)) continue;
+      if (Math.hypot(nx - cx, ny - cy) < 14) continue;
+      if (rooms.some((r) => x0 < r.x + r.w + 16 && x0 + rw + 16 > r.x && y0 < r.y + r.h + 14 && y0 + rh + 14 > r.y)) continue;
       rooms.push({ x: x0, y: y0, w: rw, h: rh, name: names[rooms.length % names.length], found: false, a: 1 });
     }
     for (const r of rooms) {

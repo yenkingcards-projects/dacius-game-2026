@@ -1,0 +1,238 @@
+// Short talking cutscenes: entering hell, the first duck-thief brute, and the David C CD.
+// Each is skippable and drawn over the paused game, same as the 150-kill punch scene.
+import { spr, S } from './sprites.js';
+import { sfx } from './audio.js';
+import { consume } from './input.js';
+import { rand, pick, TAU, clamp, lerp } from './util.js';
+
+const ease = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+const HD = 'Bungee, Impact, sans-serif';
+
+class Scene {
+  constructor(dur) { this.t = 0; this.dur = dur; this.shake = 0; this.parts = []; this.W = 640; this.H = 360; }
+  update(dt) {
+    const prev = this.t; this.t += dt;
+    if (this.t > 0.6 && this.t < this.dur - 0.5 && (consume('act') || consume('dash'))) { this.t = this.dur - 0.5; this.skipped = true; }
+    this.tick(prev, this.t, dt);
+    this.shake = Math.max(0, this.shake - dt * 30);
+    for (const q of this.parts) { if (q.life <= 0) continue; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.g || 0) * dt; }
+    return this.t >= this.dur;
+  }
+  tick() {}
+  get sc() { return this.H >= 340 ? 4 : 3; }
+  get gy() { return Math.round(this.H * 0.8); }
+  K() { return Math.min(ease(this.t / 0.35), 1 - ease((this.t - (this.dur - 0.45)) / 0.45)); }
+  begin(ctx, W, H, bg, glow) {
+    this.W = W; this.H = H;
+    ctx.globalAlpha = this.K();
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2, this.gy - 70, 10, W / 2, this.gy - 70, W * 0.6);
+    g.addColorStop(0, glow); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  floor(ctx, a, b) { const { W, H, gy } = this; ctx.fillStyle = a; ctx.fillRect(0, gy, W, H - gy); ctx.fillStyle = b; ctx.fillRect(0, gy, W, 2); }
+  shaken(ctx) { ctx.save(); if (this.shake) ctx.translate(rand(-1, 1) * this.shake, rand(-1, 1) * this.shake); }
+  shadow(ctx, x, rx) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, this.gy, rx, rx * 0.28, 0, 0, TAU); ctx.fill(); }
+  sparks(ctx) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const q of this.parts) { if (q.life <= 0) continue; ctx.globalAlpha = this.K() * clamp(q.life / 0.5, 0, 1); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = this.K();
+  }
+  // speech bubble with typewriter text above (x, y); shakeAmt jitters each letter
+  bubble(ctx, x, y, text, t0, cps = 22, shakeAmt = 0, col = '#140404') {
+    if (this.t < t0) return;
+    const n = Math.min(text.length, Math.floor((this.t - t0) * cps) + 1), shown = text.slice(0, n);
+    const fs = Math.round(this.H / 17); ctx.font = `${fs}px ${HD}`;
+    const maxW = Math.min(this.W * 0.62, 420), lines = wrap(ctx, text, maxW);
+    const lw = Math.max(...lines.map((l) => ctx.measureText(l).width)), pad = fs * 0.6, lh = fs * 1.2;
+    const bw = lw + pad * 2, bh = lines.length * lh + pad * 1.4;
+    const bx = clamp(x - bw * 0.3, 10, this.W - bw - 10), by = y - bh - 14;
+    const pop = ease((this.t - t0) / 0.15), s = 0.6 + pop * 0.4;
+    ctx.save(); ctx.translate(bx + bw * 0.3, by + bh); ctx.scale(s, s); ctx.translate(-(bx + bw * 0.3), -(by + bh));
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#140404'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 12); ctx.moveTo(x - 8, by + bh - 1); ctx.lineTo(x - 2, y - 2); ctx.lineTo(x + 10, by + bh - 1);
+    ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 6, by + bh - 4, 14, 4);
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    let left = n;
+    lines.forEach((l, i) => {
+      const part = l.slice(0, Math.max(0, left)); left -= l.length + 1;
+      let cx = bx + pad;
+      for (const ch of part) {
+        const j = shakeAmt ? rand(-shakeAmt, shakeAmt) : 0;
+        ctx.fillText(ch, cx + j, by + pad * 0.7 + i * lh + j); cx += ctx.measureText(ch).width;
+      }
+    });
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+    return shown;
+  }
+  title(ctx, t0, big, small, col = '#ffcf4a') {
+    if (this.t < t0) return;
+    const k = ease((this.t - t0) / 0.35), { W, H } = this;
+    ctx.save(); ctx.translate(W / 2, H * 0.24); ctx.scale(0.6 + k * 0.4, 0.6 + k * 0.4); ctx.globalAlpha = this.K() * k; ctx.textAlign = 'center';
+    ctx.font = `${Math.round(H / 12)}px ${HD}`; ctx.lineWidth = 6; ctx.strokeStyle = '#140404'; ctx.strokeText(big, 0, 0); ctx.fillStyle = col; ctx.fillText(big, 0, 0);
+    if (small) { ctx.font = `bold ${Math.round(H / 26)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeText(small, 0, H / 16); ctx.fillStyle = '#fff'; ctx.fillText(small, 0, H / 16); }
+    ctx.restore();
+  }
+  end(ctx) {
+    const { W, H } = this, K = this.K(); ctx.globalAlpha = 1;
+    const bh = Math.round(H * 0.12 * K); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
+    if (bh > 10 && this.t > 0.6 && this.t < this.dur - 0.5) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
+  }
+  // Dacius with the head drawn separately so it can nod
+  dacius(ctx, x, y, sc, { frame = 0, flip = false, nod = 0, phones = false } = {}) {
+    const s = S.dacius, img = s.f[frame % s.f.length][flip ? 1 : 0], w = s.w * sc, h = s.h * sc, x0 = Math.round(x - w / 2), y0 = Math.round(y - h), cut = 18;
+    ctx.drawImage(img, 0, cut, s.w, s.h - cut, x0, y0 + cut * sc, w, (s.h - cut) * sc);
+    ctx.drawImage(img, 0, 0, s.w, cut, x0, y0 + nod, w, cut * sc);
+    if (phones) {
+      const hx = x, hy = y0 + nod + 10 * sc;
+      ctx.lineWidth = 2 * sc; ctx.strokeStyle = '#140404'; ctx.beginPath(); ctx.arc(hx, hy, 9 * sc, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.lineWidth = sc; ctx.strokeStyle = '#3a3a48'; ctx.stroke();
+      for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#140404'; ctx.fillRect(hx + sx * 8.5 * sc - 2.5 * sc, hy - 3 * sc, 5 * sc, 7 * sc);
+        ctx.fillStyle = '#2a7aff'; ctx.fillRect(hx + sx * 8.5 * sc - 1.5 * sc, hy - 2 * sc, 3 * sc, 5 * sc);
+        ctx.fillStyle = '#7ad8ff'; ctx.fillRect(hx + sx * 8.5 * sc - 1.5 * sc, hy - 2 * sc, 3 * sc, sc);
+      }
+    }
+  }
+  spark(x, y, c, vy = -60) { this.parts.push({ x, y, vx: rand(-20, 20), vy: vy * rand(0.6, 1.4), life: rand(0.6, 1.4), s: rand(1.5, 3.5), c }); }
+}
+function wrap(ctx, text, maxW) {
+  const out = []; let cur = '';
+  for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; }
+  if (cur) out.push(cur); return out;
+}
+
+// ── Entering hell: "Ah… ah… here we go again." ──
+export class HellCut extends Scene {
+  constructor() { super(5.6); this.stopX = 0; }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    if (at(0.05)) sfx.whoosh();
+    if (at(3.15)) { sfx.punch(); this.shake = 9; }
+    if (Math.random() < 0.5) this.spark(rand(this.W), this.gy + rand(0, 20), pick(['#ffcf4a', '#ff6a1a', '#ff3a1a']), -50);
+  }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(14,0,0,0.9)', 'rgba(255,70,10,0.55)');
+    const { t, sc, gy } = this;
+    // hellgate behind
+    const gx = W * 0.72, gw = 70 * sc / 4 * 2, gh = 110 * sc / 4 * 2;
+    ctx.fillStyle = '#2a0a06'; ctx.fillRect(gx - gw / 2 - 10, gy - gh - 10, gw + 20, gh + 10);
+    const pg = ctx.createLinearGradient(0, gy - gh, 0, gy); pg.addColorStop(0, '#ffcf4a'); pg.addColorStop(0.5, '#ff5a1a'); pg.addColorStop(1, '#6a0a04');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.moveTo(gx - gw / 2, gy); ctx.lineTo(gx - gw / 2, gy - gh + gw / 2); ctx.arc(gx, gy - gh + gw / 2, gw / 2, Math.PI, 0); ctx.lineTo(gx + gw / 2, gy); ctx.fill();
+    ctx.globalAlpha = this.K() * (0.5 + Math.sin(t * 8) * 0.2); ctx.fillStyle = '#fff2a0'; ctx.fillRect(gx - gw * 0.18, gy - gh * 0.7, gw * 0.36, gh * 0.7); ctx.globalAlpha = this.K();
+    ctx.font = `${Math.round(H / 22)}px ${HD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#140404'; ctx.fillText('HELL', gx, gy - gh - 18);
+    this.floor(ctx, '#2a0e08', '#5a2418');
+    this.sparks(ctx);
+    this.shaken(ctx);
+    // Dacius strolls out of the portal toward camera-left, then turns
+    const x1 = W * 0.36;
+    let x = x1, frame = 0, flip = true, nod = 0;
+    if (t < 1.6) { x = lerp(gx, x1, ease(t / 1.6)); frame = Math.floor(t / 0.13) % 2; }
+    else flip = false;
+    if (t > 1.7 && t < 3.0) nod = Math.round(Math.max(0, Math.sin((t - 1.7) * 5)) * sc * 1.5); // heavy sigh
+    const jump = t > 3.1 && t < 3.5 ? -Math.sin((t - 3.1) / 0.4 * Math.PI) * 10 * sc : 0;
+    this.shadow(ctx, x, 9 * sc);
+    this.dacius(ctx, x, gy + jump, sc, { frame, flip, nod });
+    if (t > 3.15 && t < 4.6) { // fists of fury
+      for (let i = 0; i < 2; i++) this.spark(x + rand(-12, 12) * sc / 2, gy - 28 * sc + jump, pick(['#ffcf4a', '#ff5a1a']), -120);
+      if (t < 3.4) { ctx.strokeStyle = `rgba(255,220,120,${1 - (t - 3.15) / 0.25})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, gy - 4, 20 + (t - 3.15) * 400, 8 + (t - 3.15) * 120, 0, 0, TAU); ctx.stroke(); }
+    }
+    ctx.restore();
+    const by = gy - 38 * sc;
+    if (t < 3.1) this.bubble(ctx, x + 4 * sc, by, 'Ahh… ahh… here we go again.', 1.75, 18);
+    else this.bubble(ctx, x + 4 * sc, by + jump, 'Time to punch some demons in the face.', 3.15, 26, 0.6, '#b8241a');
+    this.end(ctx);
+  }
+}
+
+// ── First duck-thief brute: "Ah shiiiiiiii—" ──
+export class BruteCut extends Scene {
+  constructor() { super(4.2); }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    for (const s of [0.5, 0.95, 1.4, 1.85]) if (at(s)) { sfx.smash(); this.shake = 6; }
+    if (at(3.15)) { sfx.roar(); this.shake = 16; }
+  }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(12,0,0,0.88)', 'rgba(255,40,10,0.35)');
+    const { t, sc, gy } = this, bsc = sc + 1;
+    this.floor(ctx, '#2a0e08', '#5a2418');
+    this.shaken(ctx);
+    // brute stomps in carrying 3 ducks
+    const bx = t < 2.0 ? lerp(W + 30 * bsc, W * 0.66, ease(t / 2.0)) : W * 0.66 + (t > 3.15 ? rand(-3, 3) : 0);
+    const step = t < 2.0 ? Math.floor(t / 0.45) % 2 : 0;
+    this.shadow(ctx, bx, 14 * bsc);
+    spr(ctx, 'brute', bx, gy, step, true, t > 3.15 && t < 3.25, bsc);
+    for (let k = 0; k < 3; k++) spr(ctx, 'duck', bx + (k - 1) * 9 * bsc / 2, gy - 33 * bsc - Math.abs(Math.sin(t * 6 + k)) * 6, 0, k === 1, false, sc - 1);
+    // dacius
+    const dx = W * 0.27, jolt = t > 1.25 && t < 1.55 ? -Math.sin((t - 1.25) / 0.3 * Math.PI) * 8 * sc : 0;
+    this.shadow(ctx, dx, 9 * sc);
+    this.dacius(ctx, dx + (t > 3.15 ? -(t - 3.15) * 30 : 0), gy + jolt, sc, {});
+    if (t > 1.25 && t < 2.0) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; ctx.fillText('!!', dx, gy - 40 * sc + jolt); }
+    ctx.restore();
+    if (t >= 1.7 && t < 3.15) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, 'Ah shiiiiiiiiiiii—', 1.7, 12, 1 + (t - 1.7) * 1.2);
+    if (t >= 3.15 && t < 3.22) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
+    this.title(ctx, 3.2, 'DUCK THIEF BRUTE', 'It has 3 of your golden ducks', '#ff5a3a');
+    this.end(ctx);
+  }
+}
+
+// ── David C CD: Dacius vibes, then the bass drop wipes the map ──
+export class CdCut extends Scene {
+  constructor() { super(6.0); this.beat = -1; }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    if (at(0.3)) sfx.groove();
+    if (at(4.6)) { sfx.boom(); sfx.chord(); this.shake = 18; }
+    if (b > 0.6 && b < 4.6 && Math.random() < 0.12) this.spark(this.W * 0.42 + rand(-40, 40), this.gy - 40 * this.sc, pick(['#7ad8ff', '#c08aff', '#ffcf4a']), -40);
+  }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(6,2,16,0.9)', 'rgba(120,80,255,0.45)');
+    const { t, sc, gy } = this;
+    // stage lights
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const a = Math.sin(t * 1.6 + i * 2.1) * 0.5, lx = W * (0.2 + i * 0.3);
+      ctx.fillStyle = ['rgba(255,60,160,0.12)', 'rgba(80,160,255,0.12)', 'rgba(255,200,60,0.12)'][i];
+      ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx + Math.tan(a) * gy - 50, gy); ctx.lineTo(lx + Math.tan(a) * gy + 50, gy); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = this.K();
+    this.floor(ctx, '#140a24', '#3a2a5a');
+    this.sparks(ctx);
+    this.shaken(ctx);
+    const beat = (t - 0.3) * 2.2, onBeat = t > 0.5 && t < 4.6;
+    const nod = onBeat ? Math.round(Math.pow(Math.abs(Math.sin(beat * Math.PI)), 3) * 2.5 * sc) : 0;
+    const dx = W * 0.4;
+    this.shadow(ctx, dx, 9 * sc);
+    this.dacius(ctx, dx, gy + (onBeat ? Math.round(nod * 0.25) : 0), sc, { nod, phones: true });
+    // floating notes
+    if (onBeat) { ctx.font = `bold ${6 * sc}px Rubik, sans-serif`; ctx.textAlign = 'center'; for (let i = 0; i < 4; i++) { const k = (t * 0.6 + i / 4) % 1; ctx.globalAlpha = this.K() * (1 - k); ctx.fillStyle = ['#7ad8ff', '#c08aff', '#ffcf4a', '#ff7ab0'][i]; ctx.fillText('♪♫♬♩'[i], dx + Math.sin(k * 6 + i) * 18 * sc / 2 + (i - 1.5) * 10, gy - 40 * sc - k * 50); } ctx.globalAlpha = this.K(); }
+    // the CD, spinning
+    const cx = W * 0.66, cy = gy - 26 * sc, r = 17 * sc;
+    const ps = ease(t / 0.6);
+    ctx.save(); ctx.translate(cx, cy + (1 - ps) * 40); ctx.rotate(t * 6);
+    const g = ctx.createConicGradient ? ctx.createConicGradient(0, 0, 0) : null;
+    if (g) { ['#d8d8e0', '#ff9ad0', '#9ae0ff', '#fff2a0', '#c0a0ff', '#d8d8e0'].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c)); ctx.fillStyle = g; } else ctx.fillStyle = '#d0d0e0';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#140404'; ctx.stroke();
+    ctx.fillStyle = '#140a24'; ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(r * 0.3)}px ${HD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('DAVID C', 0, -r * 0.27);
+    ctx.fillStyle = '#d8d8e0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, TAU); ctx.fill(); ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+    ctx.restore();
+    if (t > 3.0 && t < 4.6) this.bubble(ctx, dx + 4 * sc, gy - 40 * sc - nod, '…oh yeah. This one slaps.', 3.0, 20);
+    // bass drop shockwave
+    if (t >= 4.6) {
+      const k = (t - 4.6) / 0.9;
+      if (k < 0.12) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(0, 0, W, H); }
+      ctx.strokeStyle = `rgba(160,220,255,${Math.max(0, 1 - k)})`; ctx.lineWidth = 10 * (1 - Math.min(1, k)) + 1;
+      ctx.beginPath(); ctx.ellipse(dx, gy - 20 * sc, 20 + k * W, 10 + k * H * 0.6, 0, 0, TAU); ctx.stroke();
+    }
+    if (t > 0.6 && t < 4.6) { // now-playing tag under the disc
+      ctx.globalAlpha = this.K() * ease((t - 0.6) / 0.3); ctx.textAlign = 'center';
+      ctx.font = `bold ${Math.round(H / 30)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = '#140404';
+      ctx.strokeText('▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18); ctx.fillStyle = '#7ad8ff'; ctx.fillText('▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18);
+      ctx.globalAlpha = this.K();
+    }
+    this.title(ctx, 4.65, 'THE DROP', 'David C just hit every demon in hell', '#fff2a0');
+    this.end(ctx);
+  }
+}
