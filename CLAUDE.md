@@ -24,6 +24,8 @@ Debug keys (only with `?debug`, during a run):
 | `T` | teleport to a relic or sedan |
 | `E` | start a random event |
 | `X` | +10 scales |
+
+Player keys: WASD move, Space dash, F special, R ultimate, Q rage, M map.
 | `G` / `D` | teleport to the guitar / CD |
 
 Other debug tools:
@@ -39,13 +41,15 @@ There are no tests. Verify in the browser and check the console for errors.
 |---|---|
 | `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |
 | `js/game.js` | The run: player, enemies, bullets, bosses, the Golden demon, the sedan, pickups, drawing, minimap |
-| `js/world.js` | Procedural level: tiles, **heights (0–2) and stairs**, rooms with doors, flow field, collision, minimap fog |
+| `js/world.js` | Procedural level: tiles, **heights (0–2) and 3-wide stairs**, rooms with doors, flow field, collision (`step()` is the walk rule, `move()` substeps fast movers), minimap fog |
 | `js/levels.js` | **Data:** enemy types `ET`, dragon `BOSSES`, game `MODES` (Hell Run, Golden Chase, Dragon Gauntlet) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()` |
-| `js/flowers.js` | **Data:** Princess A's `FLOWERS` and how many ducks each needs |
+| `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
+| `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`) |
+| `js/kitchen.js` | **Data:** kitchen `INGREDIENTS` (rarity tiers), `RECIPES`, `rollIngredient()`. Ingredients persist in `save.pantry` |
 | `js/hub.js` | The garden: NPCs, kitchen, portal plaza, armour stand, fountain, garage, sedan |
 | `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |
 | `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
@@ -80,9 +84,13 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a boss.** Add it to `BOSSES` and give it a sprite. Recolour an existing one with `tint()` in `sprites.js`. Moves are `breath`, `volley`, `swoop`, `summon` and `meteor`.
 
+**Add a weapon.** Add it to `WEAPONS` in `weapons.js`, then handle its auto attack in `meleeAttack` (or the minigun branch), its `special()` and its `ultimate()` in `game.js`, and a draw case in `drawPlayer`.
+
+**Add a meal.** Add a `rar: 'meal'` card in `cards.js`, then a recipe in `RECIPES` in `kitchen.js`. Add ingredients to `INGREDIENTS`.
+
 **Add an upgrade or achievement.** Append to `UPGRADES` (then apply it in `applyMeta`) or to `DECREES` (`check(run, save)`) in `meta.js`.
 
-**Add a flower.** Append to `FLOWERS` in `flowers.js`.
+**Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
 
 ## Design rules the family cares about
 

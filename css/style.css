@@ -206,3 +206,40 @@ body:not(.touch) #btnRage { width: 62px; height: 62px; bottom: 24px; }
 .scr { font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive; font-weight: 400; font-size: 1.7em; line-height: 0; letter-spacing: 0; text-transform: none; color: #ffe08a; text-shadow: 0 0 6px #ff9a2a88; padding: 0 .08em; vertical-align: -0.08em; }
 .kills { color: #ffd0c0; }
 body.cut #hud, body.cut #controls, body.cut #toasts { opacity: 0; transition: opacity .25s; }
+
+/* ── weapons: ability HUD + touch buttons ── */
+.r-weapon { --rc: var(--tc); background: linear-gradient(160deg, #2a1a30, #0c0612); box-shadow: 0 0 0 3px var(--tc) inset, 0 6px 0 #000a; }
+.abil { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+.ab { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 3px solid #000; background: #2a1a1a; overflow: hidden; display: grid; place-items: center; box-shadow: 0 3px 0 #000a; }
+.ab span { font-size: 20px; position: relative; z-index: 1; }
+.ab b { position: absolute; right: -1px; bottom: -1px; z-index: 2; font-size: 9px; background: var(--gold); color: #000; border-radius: 5px; padding: 0 3px; }
+#abSpecCd { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: #000b; z-index: 1; }
+#abSpec.full { border-color: #ffe07a; }
+#abUltFill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: linear-gradient(#ffe14a, #ff8a1a); opacity: .8; }
+#abUlt.full { border-color: #fff; box-shadow: 0 0 0 2px #ffcf4a, 0 0 18px #ffcf4a; animation: pulse .5s infinite alternate; }
+body.touch .abil { display: none; }
+#btnSpec { right: max(108px, calc(env(safe-area-inset-right) + 86px)); bottom: 96px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#6a3a7a, #2a1434); filter: grayscale(.6) brightness(.7); }
+#btnSpec.full { filter: none; }
+#btnUlt { right: max(180px, calc(env(safe-area-inset-right) + 160px)); bottom: 30px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#ffd23a, #a05a08); filter: grayscale(.8) brightness(.6); }
+#btnUlt.full { filter: none; box-shadow: 0 0 0 3px #ffcf4a, 0 0 20px #ffcf4a; animation: pulse .5s infinite alternate; }
+body.touch.in-run #btnSpec, body.touch.in-run #btnUlt { display: block; }
+
+/* ── flower wishes + prestige ── */
+.frow .fwish { grid-column: 2 / -1; font-size: 11px; color: #fff9; text-align: left; }
+.frow .fwish span { float: right; color: #7affd8; font-weight: 700; }
+.frow .fwish.done { color: #ffe07a; } .frow .fwish.done span { color: #ffe07a; }
+.ptitle .stars { font-size: .7em; margin-left: 6px; }
+
+/* ── kitchen ── */
+.pantry { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 4px 0 8px; }
+.ing { --ic: #d8d8d8; display: inline-flex; gap: 3px; align-items: center; font-size: 12px; border: 2px solid var(--ic); border-radius: 8px; padding: 1px 6px; background: #0008; color: #fff; }
+.ing.r-rare { --ic: #4ab0ff; background: #0a1a2c; } .ing.r-epic { --ic: #c05aff; background: #1e0a2c; } .ing.r-legendary { --ic: #ffb02e; background: #2c1a04; }
+.ing.common, .ing.r-common { background: #0008; }
+.ing.none { opacity: .4; } .rneed .ing:not(.ok) { opacity: .55; border-style: dashed; }
+.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; text-align: left; }
+.recipe { --ic: #8a8a8a; display: flex; gap: 8px; align-items: center; background: #0008; border: 2px solid #3a2a2a; border-left: 5px solid var(--ic); border-radius: 12px; padding: 6px 8px; }
+.recipe.r-rare { --ic: #4ab0ff; } .recipe.r-epic { --ic: #c05aff; } .recipe.r-legendary { --ic: #ffb02e; }
+.recipe.ok { border-color: var(--ic); } .recipe:not(.ok) { opacity: .75; }
+.recipe .ri { font-size: 26px; } .recipe .rb { flex: 1; font-size: 12px; } .recipe .rb b { font-size: 13px; } .recipe .rb > span { display: block; color: #ffd9c0; }
+.recipe .rt { color: var(--ic); font-weight: 700; } .rneed { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.recipe .btn { font-size: 13px; padding: 5px 10px; white-space: nowrap; } .recipe .btn[disabled] { opacity: .5; }

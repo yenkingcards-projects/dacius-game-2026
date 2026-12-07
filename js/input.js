@@ -3,7 +3,9 @@ export const input = { mx: 0, my: 0, flags: {} };
 const keys = {};
 const MAP = {
   dash: ['Space', 'ShiftLeft', 'ShiftRight'],
-  rage: ['KeyQ', 'KeyR'],
+  rage: ['KeyQ'],
+  spec: ['KeyF'],
+  ult: ['KeyR'],
   act: ['KeyE', 'Enter', 'Space'],
   pause: ['Escape', 'KeyP'],
   map: ['KeyM'],
@@ -64,6 +66,6 @@ export function initTouch() {
     const b = document.getElementById(id);
     b.addEventListener('pointerdown', (e) => { input.flags[flag] = true; e.preventDefault(); e.stopPropagation(); });
   };
-  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act');
+  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnSpec', 'spec'); btn('btnUlt', 'ult');
   document.getElementById('btnPause').addEventListener('click', () => { input.flags.pause = true; });
 }

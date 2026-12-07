@@ -11,6 +11,10 @@ const DEF = {
   maxHeat: 0,           // highest Hell Tier unlocked
   bestGolden: 0,        // seconds survived in the Golden Chase
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
+  weapons: {},          // weapons bought early in the Armoury { fists: true }
+  pantry: { lettuce: 3, egg: 3, flour: 2, pepper: 2 }, // kitchen ingredients { id: count }
+  wishes: {},           // flower wishes granted this garden { flowerName: true }
+  gardenStars: 0,       // garden prestige: times the garden was replanted
 };
 let loaded = {};
 try { loaded = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { loaded = {}; }

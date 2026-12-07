@@ -74,6 +74,11 @@ export const CARDS = [
   { id: 'salad', rar: 'meal', max: 1, icon: '🥗', name: 'Garden Salad', desc: '+30 max HP this run', apply: (G, p) => { p.maxHp += 30; p.hp += 30; } },
   { id: 'pancakes', rar: 'meal', max: 1, icon: '🥞', name: 'Duck Pancakes', desc: '+30% pickup range, ducks appear 25% more often', apply: (G, p) => { p.pickup *= 1.3; G.mod.duckRate *= 1.25; } },
   { id: 'pizza', rar: 'meal', max: 1, icon: '🍕', name: 'Brick Oven Pizza', desc: '+10% move speed, +1 armor', apply: (G, p) => { p.speed *= 1.1; p.armor += 1; } },
+  { id: 'espresso', rar: 'meal', max: 1, icon: '☕', name: 'Lava Espresso', desc: '+15% attack speed, dash and special cooldowns −20%', apply: (G, p) => { p.fireRate *= 1.15; p.dashCd *= 0.8; p.specMul *= 0.8; } },
+  { id: 'platter', rar: 'meal', max: 1, icon: '🍖', name: 'Pitmaster Platter', desc: '+20% damage, +1 armor', apply: (G, p) => { p.dmgMul *= 1.2; p.armor += 1; } },
+  { id: 'honeycake', rar: 'meal', max: 1, icon: '🍰', name: 'Golden Honey Cake', desc: 'Ultimate charges 50% faster, +40% XP', apply: (G, p) => { p.ultGain *= 1.5; p.xpMul *= 1.4; } },
+  { id: 'dragondinner', rar: 'meal', max: 1, icon: '🥘', name: 'Dragon Steak Dinner', desc: '+25% damage, +40 max HP, +50% damage to dragons', apply: (G, p) => { p.dmgMul *= 1.25; p.maxHp += 40; p.hp += 40; p.dragonDmg *= 1.5; } },
+  { id: 'phoenixfeast', rar: 'meal', max: 1, icon: '🔥', name: 'Phoenix Feast', desc: 'Come back to life once at full HP. +30% damage. Start with a full ultimate.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.3; G.ult = 100; } },
 ];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
@@ -149,4 +154,3 @@ export function royalOffer(G, n = 3) {
   return res;
 }
 export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && !G.owned[c.id])).slice(0, n); }
-export function mealOffer(n = 3) { return shuffle(CARDS.filter((c) => c.rar === 'meal')).slice(0, n); }

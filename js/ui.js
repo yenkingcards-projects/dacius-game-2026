@@ -18,10 +18,10 @@ export function openPanel(html, cls = '') {
 }
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
-const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree' };
+const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 export function cardHTML(c, i, lv = 0) {
   const tree = c.tree ? TREES[c.tree] : null;
-  const tag = c.rar === 'tree' ? `<span class="tag" style="--tc:${c.color}">SKILL TREE</span>`
+  const tag = c.rar === 'tree' || c.rar === 'weapon' ? `<span class="tag" style="--tc:${c.color}">${c.rar === 'tree' ? 'SKILL TREE' : 'WEAPON'}</span>`
     : tree ? `<span class="tag" style="--tc:${tree.color}">${tree.icon} ${tree.name} · T${c.tier}</span>` : `<span class="tag">${RL[c.rar]}</span>`;
   return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${c.color ? `--tc:${c.color}` : ''}">
     <div class="ctop">${tag}</div>
@@ -137,13 +137,18 @@ export function addBuff(name, title) {
 }
 export function clearBuffs() { $('#hBuffs').innerHTML = ''; }
 export function bossBar(on, name = '') { $('#bossbar').classList.toggle('hidden', !on); if (name) $('#bossname').textContent = name; }
+export function setAbilities(W) {
+  $('#abSpecI').textContent = W.spec.icon; $('#abUltI').textContent = W.ult.icon;
+  $('#btnSpec').textContent = W.spec.icon; $('#btnUlt').textContent = W.ult.icon;
+  $('#abSpec').title = `${W.spec.name}: ${W.spec.desc}`; $('#abUlt').title = `${W.ult.name}: ${W.ult.desc}`;
+}
 export function infBadge(on) { $('#infBadge').classList.toggle('hidden', !on); }
 
 const hc = {};
 function set(id, prop, val) {
   if (hc[id + prop] === val) return; hc[id + prop] = val;
   const el = document.getElementById(id);
-  if (prop === 'w') el.style.width = val; else if (prop === 'c') el.classList.toggle('full', val); else if (prop === 'v') el.classList.toggle('hidden', !val); else el.textContent = val;
+  if (prop === 'w') el.style.width = val; else if (prop === 'h') el.style.height = val; else if (prop === 'c') el.classList.toggle('full', val); else if (prop === 'v') el.classList.toggle('hidden', !val); else el.textContent = val;
 }
 export function hud(G) {
   const p = G.p;
@@ -161,6 +166,9 @@ export function hud(G) {
   set('hScales', 't', `${G.scales}`);
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
   set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
+  const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0;
+  set('abSpecCd', 'h', (sp * 100).toFixed(0) + '%'); set('abSpec', 'c', sp <= 0); set('btnSpec', 'c', sp <= 0);
+  set('abUltFill', 'h', G.ult.toFixed(0) + '%'); set('abUlt', 'c', G.ult >= 100); set('btnUlt', 'c', G.ult >= 100);
   if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');
 }
 

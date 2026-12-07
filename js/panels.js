@@ -1,8 +1,11 @@
 // Garden menus: Princess A's flower book, Royal Armoury shop, Garage trophy shelf, Hall of Records.
 import { openPanel, closePanel, PRINCESS } from './ui.js';
-import { save } from './save.js';
-import { FLOWERS } from './flowers.js';
-import { UPGRADES, up, buyUpgrade, MASTERY, MASTERY_XP, masteryLevel, DECREES } from './meta.js';
+import { save, persist } from './save.js';
+import { FLOWERS, gardenDone } from './flowers.js';
+import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES } from './meta.js';
+import { WEAPONS, weaponOpen } from './weapons.js';
+import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook } from './kitchen.js';
+import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
 import { TREES } from './cards.js';
 import { sfx } from './audio.js';
@@ -12,18 +15,46 @@ const closeBtn = (pn, res, label = 'Close') => {
   const b = pn.querySelector('#pClose'); if (b) b.onclick = () => { closePanel(); res(); };
 };
 
+// resolves 'replant' if the player prestiged the garden
 export function flowerBook() {
   return new Promise((res) => {
-    const n = save.ducksDelivered, next = FLOWERS.find((f) => f.at > n);
+    const n = save.ducksDelivered, next = FLOWERS.find((f) => f.at > n), stars = save.gardenStars || 0;
     const rows = FLOWERS.map((f) => {
-      const got = n >= f.at, k = f.at ? Math.min(1, n / f.at) : 1;
+      const got = n >= f.at, k = f.at ? Math.min(1, n / f.at) : 1, w = save.wishes[f.n];
       return `<div class="frow ${got ? 'got' : ''}"><i class="fsw" style="--c:${f.c};--m:${f.m}"></i><b>${got ? f.n : '???'}</b>
-        <span class="fbar"><i style="width:${(k * 100).toFixed(0)}%"></i></span><em>${got ? '✔ blooming' : `${f.at - n} more 🐤`}</em><small>${f.at} ducks</small></div>`;
+        <span class="fbar"><i style="width:${(k * 100).toFixed(0)}%"></i></span><em>${got ? '✔ blooming' : `${f.at - n} more 🐤`}</em><small>${f.at} ducks</small>
+        <div class="fwish ${w ? 'done' : ''}">${got ? `${w ? '🌟' : '💭'} Wish: ${f.wish.desc} <span>${w ? 'granted' : `🐲 ${f.wish.reward}`}</span>` : '💭 Wish hidden until it blooms'}</div></div>`;
     }).join('');
-    const pn = openPanel(`<h2 class="ptitle">🌸 ${PRINCESS}'s Flower Book</h2>
-      <p class="psub">${n} golden ducks delivered. ${next ? `Next bloom: <b>${next.n}</b> at ${next.at} (${next.at - n} to go).` : 'Every flower is blooming. The garden is PERFECT.'}</p>
-      <div class="book">${rows}</div><div class="btns"><button class="btn" id="pClose">Lovely!</button></div>`, 'menu');
+    const done = gardenDone(n), wishes = FLOWERS.filter((f) => save.wishes[f.n]).length;
+    const pn = openPanel(`<h2 class="ptitle">🌸 ${PRINCESS}'s Flower Book ${stars ? `<span class="stars">${'⭐'.repeat(Math.min(stars, 5))}${stars > 5 ? '×' + stars : ''}</span>` : ''}</h2>
+      <p class="psub">${n} golden ducks delivered · ${wishes}/${FLOWERS.length} wishes granted. ${next ? `Next bloom: <b>${next.n}</b> at ${next.at} (${next.at - n} to go).` : 'Every flower is blooming. The garden is PERFECT.'}
+      ${stars ? `<br>⭐ ${stars} Garden Star${stars > 1 ? 's' : ''}: +${stars * 10}% golden ducks, +${stars * 5}% damage.` : ''}</p>
+      <div class="book">${rows}</div>
+      ${done ? `<p class="psub"><b>🌱 REPLANT THE GARDEN</b>: start the flowers over for a ⭐ Garden Star (+10% golden ducks, +5% damage, forever). Wishes come back too.</p>` : ''}
+      <div class="btns">${done ? '<button class="btn" id="pReplant">🌱 Replant for ⭐</button>' : ''}<button class="btn ${done ? 'alt' : ''}" id="pClose">Lovely!</button></div>`, 'menu');
     closeBtn(pn, res);
+    const rp = pn.querySelector('#pReplant');
+    if (rp) rp.onclick = () => { save.gardenStars = stars + 1; save.ducksDelivered = 0; save.wishes = {}; persist(); sfx.infinite(); closePanel(); res('replant'); };
+  });
+}
+
+// Garden Kitchen: cook one meal per run from pantry ingredients. Resolves the meal card or null.
+export function kitchen() {
+  return new Promise((res) => {
+    const ing = (id, n) => { const g = INGREDIENTS[id], have = save.pantry[id] || 0; return `<span class="ing r-${g.rar} ${have >= n ? 'ok' : ''}" title="${g.name} (${RARITY[g.rar].name})">${g.icon} ${have}/${n}</span>`; };
+    const pantry = Object.entries(INGREDIENTS).map(([id, g]) => `<span class="ing r-${g.rar} ${save.pantry[id] ? 'ok' : 'none'}" title="${RARITY[g.rar].name}">${g.icon} <b>${save.pantry[id] || 0}</b> ${g.name}</span>`).join('');
+    const rows = RECIPES.map((r, i) => {
+      const c = byId[r.meal], rar = recipeRar(r), ok = canCook(r);
+      return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span>${c.desc}</span>
+        <div class="rneed">${Object.entries(r.needs).map(([id, n]) => ing(id, n)).join('')}</div></div>
+        <button class="btn ${ok ? '' : 'alt'}" data-i="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Cook' : 'Need more'}</button></div>`;
+    }).join('');
+    const pn = openPanel(`<h2 class="ptitle">🍳 Garden Kitchen</h2>
+      <p class="psub">One meal per run. Ingredients drop in Hell: smash pots, slay elites, open chests and beat dragons. Rarer ingredients make stronger meals.</p>
+      <div class="pantry">${pantry}</div>
+      <div class="recipes">${rows}</div><div class="btns"><button class="btn alt" id="pClose">Not hungry</button></div>`, 'menu');
+    pn.querySelectorAll('.recipe .btn[data-i]').forEach((b) => b.addEventListener('click', () => { const r = RECIPES[+b.dataset.i]; if (cook(r)) { closePanel(); res(byId[r.meal]); } }));
+    const cb = pn.querySelector('#pClose'); cb.onclick = () => { closePanel(); res(null); };
   });
 }
 
@@ -36,9 +67,16 @@ export function armoury() {
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn ${can ? '' : 'alt'}" data-id="${u.id}" ${can ? '' : 'disabled'}>${max ? 'MAX' : `🐲 ${cost}`}</button></div>`;
       }).join('');
+      const rack = Object.entries(WEAPONS).filter(([, w]) => w.unlock).map(([id, w]) => {
+        const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
+        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '✔ Unlocked: pick it at any portal' : `🔒 Free when you: ${w.unlock.desc}`}</span></div>
+          <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${open ? 'OWNED' : `🐲 ${w.unlock.cost}`}</button></div>`;
+      }).join('');
       const pn = openPanel(`<h2 class="ptitle">⚔️ Royal Armoury</h2>
         <p class="psub">Spend <b>🐲 dragon scales</b> on permanent upgrades. You have <b class="big">🐲 ${save.scales}</b>. Scales drop from dragons, whelps, elites, events and exploring. Most come from the Dragon's Maw.</p>
-        <div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Done</button></div>`, 'menu');
+        <h3 class="ph3">🗡️ Weapon Rack</h3><div class="shop">${rack}</div>
+        <h3 class="ph3">🛡️ Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Done</button></div>`, 'menu');
+      pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
       closeBtn(pn, res);
     };

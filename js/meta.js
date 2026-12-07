@@ -2,6 +2,8 @@
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
 import { save, persist } from './save.js';
 import { RELICS, setDone } from './relics.js';
+import { FLOWERS } from './flowers.js';
+import { WEAPONS, weaponOpen } from './weapons.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
 export const UPGRADES = [
@@ -16,6 +18,11 @@ export const UPGRADES = [
   { id: 'scales', icon: '🐲', name: 'Dragon Tax', desc: '+20% dragon scales earned per rank', max: 3, cost: (r) => 10 + r * 10 },
 ];
 export const up = (id) => save.upgrades[id] || 0;
+export function buyWeapon(id) {
+  const w = WEAPONS[id];
+  if (!w || !w.unlock || weaponOpen(save, id) || save.scales < w.unlock.cost) return false;
+  save.scales -= w.unlock.cost; save.weapons[id] = true; persist(); return true;
+}
 export function buyUpgrade(id) {
   const u = UPGRADES.find((x) => x.id === id), r = up(id);
   if (!u || r >= u.max || save.scales < u.cost(r)) return false;
@@ -59,6 +66,8 @@ export function applyMeta(G) {
   if (m >= 3) { if (t === 'lead') p.projectiles++; if (t === 'wrath') p.rageDur += 2; if (t === 'fire') p.area *= 1.15; }
   if (m >= 4) G.tierDisc[t] = 1;
   if (m >= 5) G.queued.push(START_CARD[t][1]);
+  const st = save.gardenStars || 0; // garden prestige
+  if (st) { G.mod.duckRate *= 1 + 0.1 * st; p.dmgMul *= 1 + 0.05 * st; }
   const h = G.heat || 0;
   G.mod.hpMul *= 1 + 0.25 * h; G.heatDmg = 1 + 0.15 * Math.max(0, h - 1);
 }
@@ -85,7 +94,8 @@ export const DECREES = [
 
 // Fold a finished run into the save. Returns what to show on the results screen.
 export function settleRun(r) {
-  const out = { scales: 0, decrees: [], unlocks: [], mastery: null };
+  const out = { scales: 0, decrees: [], unlocks: [], mastery: null, wishes: [] };
+  const wasOpen = Object.keys(WEAPONS).filter((id) => weaponOpen(save, id));
   save.runs++; save.ducksHeld += r.ducks; save.totalKills += r.kills; save.dragonKills += r.dragons || 0;
   if (r.mode === 'hell') {
     if (r.result === 'win') save.wins++;
@@ -103,6 +113,9 @@ export function settleRun(r) {
   // scales
   out.scales = Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')));
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
+  // Princess A's flower wishes (only for flowers already blooming)
+  for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
+  for (const id of Object.keys(WEAPONS)) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   save.scales += out.scales;
   persist();
   return out;

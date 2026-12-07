@@ -9,6 +9,7 @@ import { Game } from './game.js';
 import { settleRun } from './meta.js';
 import { relicById, relicsFound, RELICS } from './relics.js';
 import { MODES } from './levels.js';
+import { INGREDIENTS } from './kitchen.js';
 
 buildSprites();
 const canvas = document.getElementById('game');
@@ -27,7 +28,7 @@ initTouch();
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
 let scene = null;
-let run = { blessing: null, meal: null };
+let run = { blessing: null, meal: null, mealRar: null };
 
 class TitleScene {
   constructor() { this.e = []; for (let i = 0; i < 70; i++) this.e.push(this.ember(true)); this.t = 0; }
@@ -75,6 +76,8 @@ async function showResults(r) {
   await UI.message(`<h2 class="ptitle">${title}</h2>
     <div class="stats"><div><b>${r.mode === 'golden' ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${r.mode === 'golden' ? 'survived' : 'level reached'}</span></div><div><b>${r.lvl}</b><span>hero level</span></div><div><b>${r.kills}</b><span>demons slain</span></div><div><b>${r.ducks}</b><span>golden ducks</span></div><div><b>🐲 ${st.scales}</b><span>scales earned</span></div><div><b>${Math.round(r.explore * 100)}%</b><span>best explored</span></div></div>
     ${r.relics.length ? `<p class="psub">Relics found: ${r.relics.map((id) => relicById[id].icon + ' ' + relicById[id].name).join(', ')}</p>` : ''}
+    ${r.ings && r.ings.length ? `<p class="psub">🧺 Ingredients: ${r.ings.map(([i, n]) => `${INGREDIENTS[i].icon}×${n}`).join(' ')}</p>` : ''}
+    ${st.wishes.length ? `<p class="psub">🌟 Wishes granted for ${UI.PRINCESS}: ${st.wishes.map((f) => `<b>${f.n}</b> (+🐲${f.wish.reward})`).join(', ')}</p>` : ''}
     ${st.decrees.length ? `<p class="psub">📜 New decrees: ${st.decrees.map((d) => `<b>${d.icon} ${d.name}</b> (+🐲${d.reward})`).join(', ')}</p>` : ''}
     <p class="psub">🎓 ${tree} mastery +${m.xp} XP${m.after > m.before ? ` · <b>MASTERY ${m.after} REACHED!</b>` : ''}</p>
     ${st.unlocks.map((u) => `<p class="psub"><b>${u}</b></p>`).join('')}
@@ -86,12 +89,12 @@ async function showResults(r) {
   if (scene.bake) scene.bake();
   scene.busy = false;
 }
-function startRun(tree, mode = 'hell', heat = 0) {
+function startRun(tree, mode = 'hell', heat = 0, weapon = 'minigun') {
   UI.setPrompt(null);
   const g = new Game({
-    tree, mode, heat, blessing: run.blessing, meal: run.meal, god: DEBUG && new URLSearchParams(location.search).has('god'),
+    tree, mode, heat, weapon, blessing: run.blessing, meal: run.meal, mealRar: run.mealRar, god: DEBUG && new URLSearchParams(location.search).has('god'),
     toggleMute: () => { setMuted(!save.muted); persist(); return save.muted; },
-    onEnd: (r) => { run = { blessing: null, meal: null }; persist(); toHub(r); },
+    onEnd: (r) => { run = { blessing: null, meal: null, mealRar: null }; persist(); toHub(r); },
   });
   scene = g; window.__game = DEBUG ? g : undefined;
   clearFlags(); UI.hudShow(true, 'run');

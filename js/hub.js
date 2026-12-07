@@ -2,8 +2,10 @@
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P } from './sprites.js';
-import { TREES, royalOffer, mealOffer, byId } from './cards.js';
-import { flowerBook, armoury, garage, records } from './panels.js';
+import { TREES, royalOffer, byId } from './cards.js';
+import { flowerBook, armoury, garage, records, kitchen } from './panels.js';
+import { RECIPES, recipeRar, canCook } from './kitchen.js';
+import { weaponCards } from './weapons.js';
 import { MASTERY, masteryLevel, HEAT, up, UPGRADES } from './meta.js';
 import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
 import { save, persist, tryCode } from './save.js';
@@ -62,7 +64,7 @@ export class Hub {
     this.inter = [
       { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to ${UI.PRINCESS}` : `Talk to ${UI.PRINCESS}`) },
       { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN}` : "Receive the Queen's blessing") },
-      { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : 'Cook a pre-run meal') },
+      { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : `Cook a pre-run meal (${RECIPES.filter(canCook).length} recipes ready)`) },
       { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
       { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
       { id: 'garage', x: 183, y: 120, r: 16, label: () => `Garage trophy shelf (${RELICS.filter((r) => save.relics[r.id]).length}/${RELICS.length} relics)` },
@@ -74,6 +76,12 @@ export class Hub {
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
   }
   dragonsOpen() { return save.wins > 0 || save.unlocked.dragons; }
+  async replant() {
+    this.bake();
+    for (let i = 0; i < 60; i++) this.fx.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), vx: rand(-10, 10), vy: rand(-40, -10), grav: 20, t: 0, max: 1.8, c: 'spark' });
+    UI.banner(`⭐ GARDEN STAR ${save.gardenStars}`, `+${save.gardenStars * 10}% golden ducks · +${save.gardenStars * 5}% damage`, 3000, 'win');
+    await UI.say('princess', 'A fresh garden! Now every flower will grow back with a little golden sparkle. And I have ALL new wishes!');
+  }
   bake() {
     const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
     const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7);
@@ -98,6 +106,7 @@ export class Hub {
       if (f.tall) { R(g, x, y - 8, 1, 6, '#2f7a24'); for (let k = 0; k < 4; k++) R(g, x - 1 + (k % 2) * 2, y - 9 + k, 1, 1, k % 2 ? f.m : f.c); }
       else if (f.big) { E(g, x, y - 5, 3, 3, f.c); E(g, x, y - 5, 1.3, 1.3, f.m); R(g, x - 2, y - 2, 2, 1, '#3a9a2a'); }
       else { R(g, x - 1, y - 5, 3, 1, f.c); R(g, x, y - 6, 1, 3, f.c); R(g, x, y - 5, 1, 1, f.m); }
+      if (save.gardenStars && rng() < 0.3) R(g, x + 1, y - 8, 1, 1, '#fff6a0'); // prestige sparkle
     }
     // hedges
     const hedge = (x, y, w, h) => { R(g, x, y, w, h, '#2f6a24'); for (let k = 0; k < (w * h) / 30; k++) E(g, x + rng() * w, y + rng() * h, 3, 2, rng() < 0.5 ? '#3a7e2c' : '#24561c'); R(g, x, y + h - 3, w, 3, '#1c4416'); };
@@ -184,16 +193,16 @@ export class Hub {
           for (let i = 0; i < 40; i++) this.fx.push({ x: 626 + rand(-30, 30), y: 120 + rand(-10, 10), vx: rand(-30, 30), vy: rand(-60, -20), grav: 40, t: 0, max: 1.4, c: pick(['heart', 'spark']) });
           const fl = unlockedFlowers(save.ducksDelivered), nw = fl.slice(before);
           await UI.say('princess', `${n} golden duck${n > 1 ? 's' : ''}! Quack-tastic! Watch the garden grow, Dacius!` + (nw.length ? ` <br><b>New flower${nw.length > 1 ? 's' : ''}: ${nw.map((f) => f.n).join(', ')}!</b>` : '') + ` <br><small>${save.ducksDelivered} ducks delivered so far.</small>`);
-          await flowerBook();
+          if (await flowerBook() === 'replant') await this.replant();
         } else {
           await UI.say('princess', pick([
             "The golden ducks belong in the garden, not in Hell! Bring me every one you find and I'll plant flowers for each.",
             'Mama says you only take your armor off here. I think the flowers make you less grumpy.',
             `We have ${unlockedFlowers(save.ducksDelivered).length} kinds of flowers now! I want ALL of them.`,
             'Did you know dragons hoard ducks? Neither did I. That is terrible news.',
-            'Here is my flower book! Every flower needs more ducks. Hint hint.',
+            'Every flower that blooms gives me a new WISH. Make my wishes come true and I will pay you in dragon scales!',
           ]));
-          await flowerBook();
+          if (await flowerBook() === 'replant') await this.replant();
         }
       } else if (id === 'queen') {
         if (!run.blessing) {
@@ -203,9 +212,9 @@ export class Hub {
         } else await UI.say('queen', pick(['Go. The garden will be here when you return. So will I.', 'Rage, champion. But wipe your boots before you come back.', `Your blessing, ${byId[run.blessing].name}, awaits.`]));
       } else if (id === 'kitchen') {
         if (!run.meal) {
-          await UI.say('casual', 'Nothing like a hot meal before a cold-blooded rampage. What are we cooking?');
-          const c = await UI.chooseCard({ title: 'Garden Kitchen', sub: 'One meal per run. Fresh from the garden.', cards: mealOffer(3) });
-          run.meal = c.id; sfx.grow(); UI.toast(`${c.icon} Ate ${c.name}`);
+          if (!save.seenKitchen) { await UI.say('casual', 'No ingredients, no dinner. Smash pots and bully elites in Hell, the rare stuff makes the best meals. Dragons carry steak.'); save.seenKitchen = true; persist(); }
+          const c = await kitchen();
+          if (c) { run.meal = c.id; run.mealRar = recipeRar(RECIPES.find((r) => r.meal === c.id)); sfx.grow(); UI.toast(`${c.icon} Ate ${c.name}`); }
         } else await UI.say('casual', 'Already ate. Any more and the armour won\'t close.');
       } else if (id === 'recipe') {
         const code = await UI.codeEntry();
@@ -241,8 +250,10 @@ export class Hub {
         const trees = Object.entries(TREES).map(([k, t]) => TREE_CARD(k, t));
         const modeSub = id === 'golden' ? 'Golden Chase: survive as long as you can. If the Golden Demon touches you, you land back in the garden.' : id === 'dragons' ? 'Dragon Gauntlet: three dragons, no mercy.' : `Hell Run${heat ? ` · Tier ${heat}` : ''}.`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `${modeSub} ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
+        const wc = weaponCards(save);
+        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', sub: 'F = special attack · R = ultimate (fills as you slay demons)', cards: wc })).id : 'minigun';
         this.busy = false; sfx.portal();
-        this.o.onPortal(c.id, id, heat);
+        this.o.onPortal(c.id, id, heat, wpn);
         return;
       }
     } finally { if (this.busy) this.busy = false; }
