@@ -1,8 +1,10 @@
 // The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
-import { spr, drawGun, R, E, P } from './sprites.js';
-import { TREES, royalOffer, byId } from './cards.js';
+import { spr, drawGun, R, E, P, S } from './sprites.js';
+import { royalOffer, byId, treeInfo, heroTrees } from './cards.js';
+import { CH, tr } from './characters.js';
+import { WEAPONS } from './weapons.js';
 import { flowerBook, armoury, garage, records, kitchen } from './panels.js';
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
@@ -39,6 +41,36 @@ const TREE_CARD = (k, t) => {
   return { id: k, rar: 'tree', icon: t.icon, name: t.name, color: t.color, max: 1,
     desc: `${t.desc}<br><b>${t.start}</b><br><small>🎓 Mastery ${m}/5${m ? ': ' + perks.slice(0, m).join(' · ') : ''}${m < 5 ? `<br>Next: ${perks[m]}` : ''}</small>` };
 };
+const HUBDEF = { grass: ['#5aa83a', '#62b240', '#56a036'], grassFx: ['#4a9030', '#78c450'], path: ['#cdb88c', '#b8a274', '#ddd0a8'], hedge: ['#2f6a24', '#3a7e2c', '#24561c', '#1c4416'], patio: ['#b0603a', '#8a4a2a'] };
+// Landmark in the top middle of each hero's hub (and its collision box).
+const LANDMARK = { hall: { x: 296, y: 20, w: 148, h: 74 }, castle: { x: 300, y: 24, w: 140, h: 70 }, beach: { x: 270, y: 16, w: 290, h: 40 }, swamp: { x: 360, y: 44, w: 84, h: 34 } };
+function decor(g, rng, st) {
+  if (st === 'swamp') {
+    E(g, 402, 62, 46, 20, '#1e3a2a'); E(g, 402, 60, 42, 17, '#2a5a44'); for (let k = 0; k < 7; k++) { const x = 368 + rng() * 68, y = 52 + rng() * 16; E(g, x, y, 4, 2.4, '#5aa040'); R(g, x, y - 1, 1, 2, '#2a5a44'); }
+    for (const [x, y] of [[300, 40], [520, 46], [460, 100]]) { R(g, x - 2, y, 4, 22, '#4a3a22'); E(g, x, y - 4, 16, 10, '#2a4a1a'); E(g, x - 6, y - 8, 9, 7, '#3a5e22'); for (let k = 0; k < 5; k++) R(g, x - 12 + k * 6, y + 2, 1, 6 + (k % 3) * 3, '#6a8a4a'); }
+    for (let k = 0; k < 9; k++) { const x = 360 + rng() * 90, y = 74 + rng() * 6; R(g, x, y - 10, 1, 10, '#5a7a3a'); R(g, x - 1, y - 13, 3, 5, '#6a4020'); }
+  } else if (st === 'beach') {
+    for (let y = 16; y < 56; y += 4) R(g, 270, y, 290, 4, ['#1a5a8a', '#2a6a9a', '#3a7aaa', '#4a8aba', '#5a9aca', '#6aaad6', '#7abae0', '#8ac8e8', '#a0d8f0', '#c0e8f8'][((y - 16) / 4) | 0]);
+    for (let x = 270; x < 560; x += 3) R(g, x, 54 + Math.round(Math.sin(x * 0.12) * 1.5), 3, 2, '#ffffff');
+    for (const [x, y] of [[296, 100], [540, 104]]) { for (let k = 0; k < 7; k++) R(g, x + Math.round(Math.sin(k * 0.5) * 3), y - k * 4, 3, 4, '#8a5a2a'); for (const a of [-2.6, -2.0, -1.2, -0.5]) { for (let k = 0; k < 6; k++) R(g, x + 1 + Math.cos(a) * k * 2.4, y - 28 + Math.sin(a) * k * 1.2 + k * k * 0.25, 3, 2, '#2a8a3a'); } }
+    E(g, 470, 96, 13, 5, '#ff5a5a'); R(g, 469, 96, 2, 14, '#ddd'); E(g, 470, 95, 13, 3, '#ffffff'); R(g, 420, 92, 4, 16, '#ff9a3a'); R(g, 420, 92, 4, 2, '#fff');
+  } else if (st === 'hall') {
+    R(g, 296, 34, 148, 60, '#a8442a'); for (let y = 36; y < 94; y += 3) R(g, 296, y, 148, 1, '#8a3420');
+    for (let x = 304; x < 440; x += 14) if (x < 356 || x > 382) { R(g, x, 44, 7, 10, '#f4f0e8'); R(g, x + 1, 45, 5, 8, '#3a4a5a'); R(g, x, 66, 7, 10, '#f4f0e8'); R(g, x + 1, 67, 5, 8, '#3a4a5a'); }
+    R(g, 296, 32, 148, 3, '#f4f0e8'); R(g, 360, 74, 20, 20, '#f4f0e8'); R(g, 364, 78, 12, 16, '#5a3020');
+    R(g, 358, 10, 24, 26, '#a8442a'); R(g, 358, 10, 24, 2, '#f4f0e8'); R(g, 362, 0, 16, 11, '#f4f0e8'); E(g, 370, 17, 5, 5, '#f4f0e8'); E(g, 370, 17, 3.5, 3.5, '#fff'); R(g, 370, 15, 1, 3, '#222'); R(g, 370, 17, 2, 1, '#222');
+    P(g, [362, 0, 370, -14, 378, 0], '#f4f0e8');
+    E(g, 486, 104, 9, 10, '#7a5a2a'); E(g, 486, 100, 7, 7, '#9a7a3a'); R(g, 477, 110, 18, 3, '#5a3a1a'); R(g, 484, 98, 1, 10, '#2a1a0a'); R(g, 478, 92, 16, 2, '#5a3a1a');
+  } else if (st === 'castle') {
+    const wall = '#eef0f8', sh = '#c8cce0', roof = '#4a7ad8', gold = '#ffcf3a';
+    R(g, 300, 50, 140, 44, wall); for (let x = 300; x < 440; x += 8) R(g, x, 46, 5, 5, wall); R(g, 300, 88, 140, 6, sh);
+    R(g, 356, 66, 28, 28, '#8a6ad0'); E(g, 370, 66, 14, 10, '#8a6ad0'); R(g, 360, 72, 20, 22, '#4a2a6a');
+    for (const [x, w, h] of [[302, 14, 60], [424, 14, 60], [336, 14, 74], [390, 14, 74], [362, 16, 90]]) {
+      R(g, x, 94 - h, w, h, wall); R(g, x + w - 3, 94 - h, 3, h, sh); P(g, [x - 2, 94 - h, x + w / 2, 94 - h - 22, x + w + 2, 94 - h], roof); R(g, x + w / 2 - 1, 94 - h - 26, 2, 5, gold); R(g, x + 4, 94 - h + 8, 3, 5, '#4a2a6a');
+    }
+    for (let k = 0; k < 900; k++) { const x = rng() * PW, y = rng() * PH; R(g, x, y, 1, 1, '#ffffff'); }
+  }
+}
 export function unlockedFlowers(n) { return FLOWERS.filter((f) => n >= f.at); }
 
 export class Hub {
@@ -57,7 +89,8 @@ export class Hub {
         this.spots.push({ x, y, h: rng() });
       }
     }
-    this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : []);
+    this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] ? [LANDMARK[CH.hub.style]] : []);
+    this.snow = CH.hub.style === 'castle';
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
     this.fx = [];
     this.bake();
@@ -71,7 +104,8 @@ export class Hub {
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
       { id: 'hell', x: 640, y: 384, r: 24, label: () => `🔥 HELL RUN${save.maxHeat ? ` · Hell Tiers unlocked: ${save.maxHeat}` : ''}` },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
-      { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? '🐉 DRAGON GAUNTLET · three dragons in a row' : '🔒 Dragon Gauntlet · slay Scorchmaw or pay 🐲 40') },
+      { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
+      { id: 'hero', x: 301, y: 392, r: 16, label: () => `🔄 Switch hero (playing ${CH.name})` },
     ];
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
   }
@@ -84,20 +118,20 @@ export class Hub {
   }
   bake() {
     const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
-    const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7);
+    const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7), H = { ...HUBDEF, ...CH.hub };
     // grass
     for (let y = 0; y < PH; y += 16) for (let x = 0; x < PW; x += 16) {
-      R(g, x, y, 16, 16, ['#5aa83a', '#62b240', '#56a036'][(rng() * 3) | 0]);
-      for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? '#4a9030' : '#78c450');
+      R(g, x, y, 16, 16, H.grass[(rng() * 3) | 0]);
+      for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? H.grassFx[0] : H.grassFx[1]);
     }
     // patio
-    R(g, 22, 30, 240, 120, '#b0603a');
-    for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, '#8a4a2a'); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) R(g, x, y, 1, 6, '#8a4a2a'); }
+    R(g, 22, 30, 240, 120, H.patio[0]);
+    for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, H.patio[1]); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) R(g, x, y, 1, 6, H.patio[1]); }
     // paths
     for (const [x0, y0, x1, y1, w] of PATHS) {
       const x = Math.min(x0, x1) - w / 2, y = Math.min(y0, y1) - w / 2, ww = Math.abs(x1 - x0) + w, hh = Math.abs(y1 - y0) + w;
-      R(g, x, y, ww, hh, '#cdb88c');
-      for (let k = 0; k < (ww * hh) / 60; k++) { const sx = x + rng() * ww, sy = y + rng() * hh; R(g, sx, sy, 4, 3, '#b8a274'); R(g, sx, sy, 4, 1, '#ddd0a8'); }
+      R(g, x, y, ww, hh, H.path[0]);
+      for (let k = 0; k < (ww * hh) / 60; k++) { const sx = x + rng() * ww, sy = y + rng() * hh; R(g, sx, sy, 4, 3, H.path[1]); R(g, sx, sy, 4, 1, H.path[2]); }
     }
     // flowers
     for (let i = 0; i < count; i++) {
@@ -109,7 +143,8 @@ export class Hub {
       if (save.gardenStars && rng() < 0.3) R(g, x + 1, y - 8, 1, 1, '#fff6a0'); // prestige sparkle
     }
     // hedges
-    const hedge = (x, y, w, h) => { R(g, x, y, w, h, '#2f6a24'); for (let k = 0; k < (w * h) / 30; k++) E(g, x + rng() * w, y + rng() * h, 3, 2, rng() < 0.5 ? '#3a7e2c' : '#24561c'); R(g, x, y + h - 3, w, 3, '#1c4416'); };
+    decor(g, rng, H.style);
+    const hedge = (x, y, w, h) => { R(g, x, y, w, h, H.hedge[0]); for (let k = 0; k < (w * h) / 30; k++) E(g, x + rng() * w, y + rng() * h, 3, 2, rng() < 0.5 ? H.hedge[1] : H.hedge[2]); R(g, x, y + h - 3, w, 3, H.hedge[3]); };
     hedge(0, 0, PW, 16); hedge(0, PH - 14, PW, 14); hedge(0, 0, 14, PH); hedge(PW - 14, 0, 14, PH);
     // kitchen
     R(g, 36, 50, 136, 22, '#8a5a3a'); R(g, 36, 50, 136, 6, '#d8d0c0'); R(g, 36, 70, 136, 2, '#5a3a20');
@@ -123,7 +158,7 @@ export class Hub {
     E(g, 110, 108, 4, 2, '#f0e0a0'); E(g, 124, 110, 3, 2, '#7ad050');
     R(g, 28, 22, 3, 30, '#5a3a20'); R(g, 252, 22, 3, 30, '#5a3a20');
     // armour stand + minigun leaning
-    drawGun(g, 268, 96, -1.2, false);
+    const w0 = WEAPONS[CH.weapons[0]]; if (w0.draw === 'gun') drawGun(g, 268, 96, -1.2, false, w0.gun);
     // fountain
     E(g, FOUNT.x, FOUNT.y + 6, 32, 18, '#8a8a90'); E(g, FOUNT.x, FOUNT.y + 4, 28, 15, '#4aa0e0'); E(g, FOUNT.x, FOUNT.y + 2, 24, 12, '#6ac0f8');
     R(g, FOUNT.x - 4, FOUNT.y - 12, 8, 14, '#9a9aa0'); E(g, FOUNT.x, FOUNT.y - 14, 8, 6, '#ffcc2a'); E(g, FOUNT.x + 6, FOUNT.y - 21, 5, 5, '#ffcc2a'); R(g, FOUNT.x + 10, FOUNT.y - 22, 5, 3, '#ff7a1a'); R(g, FOUNT.x + 7, FOUNT.y - 23, 1, 1, '#111');
@@ -233,6 +268,8 @@ export class Hub {
         await records();
       } else if (id === 'sedan') {
         sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
+      } else if (id === 'hero') {
+        this.busy = false; this.o.onSwitch(); return;
       } else if (id === 'hell' || id === 'golden' || id === 'dragons') {
         let heat = 0;
         if (id === 'dragons' && !this.dragonsOpen()) {
@@ -247,11 +284,11 @@ export class Hub {
             HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
           heat = +v;
         }
-        const trees = Object.entries(TREES).map(([k, t]) => TREE_CARD(k, t));
+        const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
         const modeSub = id === 'golden' ? 'Golden Chase: survive as long as you can. If the Golden Demon touches you, you land back in the garden.' : id === 'dragons' ? 'Dragon Gauntlet: three dragons, no mercy.' : `Hell Run${heat ? ` · Tier ${heat}` : ''}.`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `${modeSub} ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
         const wc = weaponCards(save);
-        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', sub: 'F = special attack · R = ultimate (fills as you slay demons)', cards: wc })).id : 'minigun';
+        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', sub: 'F = special attack · R = ultimate (fills as you slay demons)', cards: wc })).id : wc[0].id;
         this.busy = false; sfx.portal();
         this.o.onPortal(c.id, id, heat, wpn);
         return;
@@ -281,7 +318,8 @@ export class Hub {
       ctx.fillStyle = open ? q.sw[0] : '#1a1a22'; ctx.fillRect(x - 20, PY - 34, 40, 66);
       if (open) for (let i = 0; i < 6; i++) { ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, t * (2.4 + i * 0.4) + i, t * (2.4 + i * 0.4) + i + 3.8); ctx.stroke(); }
       ctx.restore();
-      ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(q.label, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; ctx.fillText(q.label, x, 280);
+      const lb = CH.modes[q.id].toUpperCase();
+      ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; ctx.fillText(lb, x, 280);
       if (!open) { ctx.fillStyle = '#c9c9d4'; ctx.fillRect(x - 5, PY - 6, 10, 8); ctx.strokeStyle = '#c9c9d4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, PY - 7, 3.5, Math.PI, 0); ctx.stroke(); }
     }
     // trophy shelf contents + parked sedan
@@ -290,8 +328,9 @@ export class Hub {
     if (save.relics.sedan) drawSedan(ctx, 471, 200, -1);
     // hub currency readout
     ctx.restore(); ctx.save();
-    ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, 178, 16);
-    ctx.fillStyle = '#fff'; ctx.fillText(`🐲 ${save.scales} scales · 🐤 ${save.ducksHeld} to deliver`, 10, 18);
+    const wd = CH.words, ro = `${wd.currency.icon} ${save.scales} ${wd.currency.many} · ${wd.collect.icon} ${save.ducksHeld} to deliver`;
+    ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, ctx.measureText(ro).width + 10, 16);
+    ctx.fillStyle = '#fff'; ctx.fillText(ro, 10, 18);
     ctx.translate(-cx, -cy);
     // actors (y-sorted)
     const p = this.p;
@@ -299,6 +338,7 @@ export class Hub {
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
+      ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),
       { y: p.y, d: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, TAU); ctx.fill(); spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
     ];
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());
@@ -314,6 +354,7 @@ export class Hub {
       if (f.bee) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(f.x, f.y, 3, 2); ctx.fillStyle = '#222'; ctx.fillRect(f.x + 1, f.y, 1, 2); ctx.fillStyle = '#fff'; if (flap) ctx.fillRect(f.x + 1, f.y - 1, 1, 1); }
       else { ctx.fillStyle = f.c; ctx.fillRect(f.x - (flap ? 2 : 1), f.y, flap ? 2 : 1, 2); ctx.fillRect(f.x + 1, f.y, flap ? 2 : 1, 2); }
     }
+    if (this.snow) { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 80; i++) { const sx = (i * 97.3 + Math.sin(t + i) * 10) % PW, sy = (i * 53.1 + t * (12 + (i % 5) * 4)) % PH; ctx.fillRect(sx, sy, i % 3 ? 1 : 2, i % 3 ? 1 : 2); } }
     for (const f of this.fx) {
       const k = f.t / f.max;
       if (f.c === 'smoke') { ctx.globalAlpha = 0.35 * (1 - k); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(f.x, f.y, 2 + k * 5, 0, TAU); ctx.fill(); }

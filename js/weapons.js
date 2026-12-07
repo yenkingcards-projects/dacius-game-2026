@@ -1,37 +1,134 @@
 // Main weapons. Picked at the portal after the skill tree. Each has an auto attack, a special (F)
-// and an ultimate (R) that charges from kills. The behaviour lives in game.js (search "weapon").
-// Fields: name, icon, desc, base(p) stat changes, spec { name, icon, cd }, ult { name, icon },
-// unlock: { desc, cost (🐲 scales to buy early), auto(save) true when earned for free }.
+// and an ultimate (R) that charges from kills. Each hero lists which weapons they can use (characters.js).
+// Fields: name, icon, desc, color, base(p) stat changes, unlock: { desc, cost, auto(save) },
+//   kind: gun | fists | hammer | saber  (the auto attack in game.js)
+//   draw: gun | gun2 | fists | scissors | hammer | saber | toss  (how it's held, drawPlayer)
+//   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball, col, bounce }
+//   fists/scissors: rate, cone, dmg. saber: blade colour, red: upgrades to a red blade at hero level 12
+//   spec { name, icon, cd, desc, kind: buckshot|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
+//   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce, drop: sprite for rain }
+import { CH } from './characters.js';
+
 export const WEAPONS = {
   minigun: {
-    name: 'Gerald the Minigun', icon: '🔫', color: '#ffb02e',
+    name: 'Gerald the Minigun', icon: '🔫', color: '#ffb02e', kind: 'gun', draw: 'gun',
     desc: 'Long range. Aims itself. Every bullet card makes it scarier.',
     base: () => {},
-    spec: { name: 'Buckshot Blast', icon: '💥', cd: 5, desc: 'A wide shotgun cone of heavy pellets' },
-    ult: { name: 'Duck Airstrike', icon: '🦆', desc: 'Explosive rubber ducks rain on every demon nearby' },
+    spec: { name: 'Buckshot Blast', icon: '💥', cd: 5, kind: 'buckshot', desc: 'A wide shotgun cone of heavy pellets' },
+    ult: { name: 'Duck Airstrike', icon: '🦆', kind: 'rain', desc: 'Explosive rubber ducks rain on every demon nearby' },
   },
   fists: {
-    name: 'Gatling Gauntlets', icon: '🥊', color: '#ff4a4a',
+    name: 'Gatling Gauntlets', icon: '🥊', color: '#ff4a4a', kind: 'fists', draw: 'fists', rate: 1.7, cone: 0.9, dmg: 1.15,
     desc: 'Melee. Rapid-fire punches hit everything in front of you. Tougher armour. Bullet cards = more punch damage.',
     base: (p) => { p.maxHp += 25; p.hp += 25; p.armor += 1; p.speed *= 1.06; },
-    spec: { name: 'Rocket Uppercut', icon: '🚀', cd: 5, desc: 'Rocket forward and uppercut a crowd into orbit' },
-    ult: { name: 'Thousand Fist Fury', icon: '👊', desc: '3 seconds of untouchable punching frenzy' },
+    spec: { name: 'Rocket Uppercut', icon: '🚀', cd: 5, kind: 'uppercut', desc: 'Rocket forward and uppercut a crowd into orbit' },
+    ult: { name: 'Thousand Fist Fury', icon: '👊', kind: 'fury', desc: '3 seconds of untouchable punching frenzy' },
     unlock: { desc: 'Clear level 1 of a Hell Run', cost: 15, auto: (s) => s.bestLevel >= 1 },
   },
   hammer: {
-    name: 'Hellhammer', icon: '🔨', color: '#c08aff',
+    name: 'Hellhammer', icon: '🔨', color: '#c08aff', kind: 'hammer', draw: 'hammer',
     desc: 'Melee AoE. Slow, huge smashes that flatten whole crowds. Heaviest armour. Area cards make it bigger.',
     base: (p) => { p.maxHp += 40; p.hp += 40; p.armor += 2; p.speed *= 0.95; },
-    spec: { name: 'Leap Slam', icon: '🌋', cd: 7, desc: 'Leap at the demons and crater the ground' },
-    ult: { name: 'Earthquake', icon: '🌍', desc: 'Six rolling shockwaves knock everything flying' },
+    spec: { name: 'Leap Slam', icon: '🌋', cd: 7, kind: 'leap', desc: 'Leap at the demons and crater the ground' },
+    ult: { name: 'Earthquake', icon: '🌍', kind: 'quake', desc: 'Six rolling shockwaves knock everything flying' },
     unlock: { desc: 'Slay any dragon', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  // ── Wherescuba ──
+  mp5k: {
+    name: 'MP5K', icon: '🔫', color: '#9a9aa8', kind: 'gun', draw: 'gun', gun: { len: 0.8, body: '#26262c', band: '#9a9aa8' }, bullet: { col: '#e8e8ff' },
+    desc: 'Compact SMG. Shreds up close, crits often. Short range, tiny bullets, huge fire rate.',
+    base: (p) => { p.fireRate *= 1.8; p.baseDmg *= 0.55; p.range *= 0.8; p.spread = 0.12; p.crit += 0.08; },
+    spec: { name: '360 No Scope', icon: '🌀', cd: 6, kind: 'noscope', desc: 'Spin and fire a full circle of guaranteed crits' },
+    ult: { name: 'Goon Missiles', icon: '🚀', kind: 'missiles', desc: 'A swarm of homing missiles hunts every bot nearby' },
+  },
+  cards: {
+    name: 'Throwing Cards', icon: '🃏', color: '#ff5a6a', kind: 'gun', draw: 'toss', bullet: { look: 'card' },
+    desc: 'Razor-edged trading cards. Slower, but every card slices through several enemies.',
+    base: (p) => { p.fireRate *= 0.7; p.baseDmg *= 1.35; p.pierce += 2; p.spread = 0.1; },
+    spec: { name: '52 Card Pickup', icon: '🎴', cd: 6, kind: 'nova', desc: 'Fling the whole deck in every direction' },
+    ult: { name: 'Royal Flush', icon: '👑', kind: 'rain', drop: 'drop_card', desc: 'Giant cards rain down and explode' },
+    unlock: { desc: 'Clear level 1 of a run', cost: 15, auto: (s) => s.bestLevel >= 1 },
+  },
+  shotguns: {
+    name: 'Dual Shotguns', icon: '💥', color: '#ff9a3a', kind: 'gun', draw: 'gun2', pellets: 4, gun: { len: 0.9, body: '#3a2a1a', band: '#8a5a2a' },
+    desc: 'One in each hand. Huge pellet spreads at close range. Tankier.',
+    base: (p) => { p.fireRate *= 0.3; p.range *= 0.62; p.baseDmg *= 0.95; p.spread = 0.2; p.maxHp += 20; p.hp += 20; p.armor += 1; },
+    spec: { name: 'Trick Shot', icon: '🎯', cd: 5, kind: 'trick', desc: 'Six slugs that ricochet between enemies' },
+    ult: { name: 'Ladder Stall', icon: '🪜', kind: 'stall', desc: 'Untouchable for 3.5s and fire three times as fast' },
+    unlock: { desc: 'Defeat any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  warhammer: {
+    name: 'Warhammer', icon: '⚒️', color: '#c8ccd4', kind: 'hammer', draw: 'hammer',
+    desc: 'Melee AoE. Slow, huge smashes that flatten whole crowds. Heaviest armour.',
+    base: (p) => { p.maxHp += 40; p.hp += 40; p.armor += 2; p.speed *= 0.95; },
+    spec: { name: 'Leap Slam', icon: '🌋', cd: 7, kind: 'leap', desc: 'Leap in and crater the ground' },
+    ult: { name: 'Earthquake', icon: '🌍', kind: 'quake', desc: 'Six rolling shockwaves knock everything flying' },
+    unlock: { desc: 'Win a Warzone Drop', cost: 40, auto: (s) => s.wins >= 1 },
+  },
+  sword: {
+    name: 'Katana', icon: '🗡️', color: '#e8eef8', kind: 'saber', draw: 'saber', blade: '#e8eef8', steel: true,
+    desc: 'Fast melee arcs. Spin to win.',
+    base: (p) => { p.maxHp += 15; p.hp += 15; p.armor += 1; p.speed *= 1.04; },
+    spec: { name: 'Spin to Win', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle slash' },
+    ult: { name: 'Sweet Laughs', icon: '😂', kind: 'dance', desc: 'Laugh so hard you spin-slash everything for 3 seconds' },
+    unlock: { desc: 'Win a Boss Rush', cost: 45, auto: (s) => s.gauntletWins >= 1 },
+  },
+  // ── Barnold ──
+  saber: {
+    name: 'Laser Sword', icon: '⚔️', color: '#4aff5a', kind: 'saber', draw: 'saber', blade: '#5aff6a', red: true,
+    desc: 'Fast glowing arcs. Burns from green to RED at hero level 12 (+35% damage).',
+    base: (p) => { p.maxHp += 15; p.hp += 15; p.armor += 1; p.speed *= 1.04; },
+    spec: { name: 'Force Spin', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle laser slash' },
+    ult: { name: 'Dance Party', icon: '🕺', kind: 'dance', desc: 'Dance for 3 seconds: untouchable, slicing everything around you' },
+  },
+  blaster: {
+    name: 'Blaster', icon: '🔫', color: '#5aff6a', kind: 'gun', draw: 'gun', gun: { len: 0.7, body: '#d8d8e0', band: '#3ad84a' }, bullet: { col: '#5aff6a', w: 3 },
+    desc: 'Slow, heavy laser bolts that punch through lines of goblins.',
+    base: (p) => { p.fireRate *= 0.42; p.baseDmg *= 2.4; p.pierce += 2; p.range *= 1.1; },
+    spec: { name: 'Charged Shot', icon: '⚡', cd: 5, kind: 'beam', desc: 'A long piercing beam' },
+    ult: { name: 'Netflix & Chill', icon: '🧊', kind: 'freeze', desc: 'Everything freezes for 4 seconds while you heal 30%' },
+    unlock: { desc: 'Clear level 1 of a run', cost: 15, auto: (s) => s.bestLevel >= 1 },
+  },
+  rifle: {
+    name: 'Assault Rifle', icon: '🪖', color: '#a0a060', kind: 'gun', draw: 'gun', gun: { len: 1.05, body: '#3a3a2a', band: '#7a7a4a' },
+    desc: 'Reliable, long range, steady damage. An underbarrel grenade for crowds.',
+    base: (p) => { p.fireRate *= 1.1; p.range *= 1.15; p.maxHp += 10; p.hp += 10; },
+    spec: { name: 'Underbarrel Grenade', icon: '💣', cd: 5, kind: 'grenade', desc: 'Lob three grenades into the crowd' },
+    ult: { name: 'Air Support', icon: '✈️', kind: 'missiles', desc: 'Call in a missile barrage' },
+    unlock: { desc: 'Defeat any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  // ── Thrillhouse ──
+  books: {
+    name: 'Throwing Books', icon: '📚', color: '#c8603a', kind: 'gun', draw: 'toss', bullet: { look: 'book' },
+    desc: 'Hardcovers. Slow, heavy, and they knock zombies back a full chapter.',
+    base: (p) => { p.fireRate *= 0.55; p.baseDmg *= 1.9; p.range *= 0.9; p.kbMul = 3; },
+    spec: { name: 'Pop Quiz', icon: '📝', cd: 7, kind: 'stun', desc: 'Everything nearby freezes in panic for 2.5s' },
+    ult: { name: 'Library Avalanche', icon: '📚', kind: 'rain', drop: 'drop_book', desc: 'Books rain from the sky' },
+  },
+  scissors: {
+    name: 'Big Scissors', icon: '✂️', color: '#5ad8ff', kind: 'fists', draw: 'scissors', rate: 1.0, cone: 1.25, dmg: 2.0,
+    desc: 'Melee. Huge snips in a wide arc. Tougher armour.',
+    base: (p) => { p.maxHp += 25; p.hp += 25; p.armor += 1; },
+    spec: { name: 'Snip Dash', icon: '💨', cd: 5, kind: 'uppercut', desc: 'Dash forward snipping everything, then a big final cut' },
+    ult: { name: 'Paper Cut Frenzy', icon: '✂️', kind: 'fury', desc: '3 seconds of untouchable snipping' },
+    unlock: { desc: 'Clear level 1 of a run', cost: 15, auto: (s) => s.bestLevel >= 1 },
+  },
+  basketball: {
+    name: 'Basketballs', icon: '🏀', color: '#ff8a2a', kind: 'gun', draw: 'toss', bullet: { look: 'ball', bounce: 3 },
+    desc: 'Every ball bounces to three more zombies. Nothing but net.',
+    base: (p) => { p.fireRate *= 0.5; p.baseDmg *= 1.5; },
+    spec: { name: 'Alley-Oop', icon: '🦘', cd: 7, kind: 'leap', desc: 'Jump in and slam dunk the ground' },
+    ult: { name: 'Full-Court Press', icon: '🏀', kind: 'bounce', desc: 'Three waves of bouncing balls in every direction' },
+    unlock: { desc: 'Defeat any villain', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
 };
 export const weaponOpen = (save, id) => !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
+export const heroWeapons = () => CH.weapons.filter((id) => WEAPONS[id]);
 // cards for the portal picker
 export function weaponCards(save) {
-  return Object.entries(WEAPONS).filter(([id]) => weaponOpen(save, id)).map(([id, w]) => ({
-    id, rar: 'weapon', icon: w.icon, name: w.name, color: w.color, max: 1,
-    desc: `${w.desc}<br><small>${w.spec.icon} <b>F</b> ${w.spec.name} · ${w.ult.icon} <b>R</b> ${w.ult.name}</small>`,
-  }));
+  return heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
+    const w = WEAPONS[id];
+    return { id, rar: 'weapon', icon: w.icon, name: w.name, color: w.color, max: 1,
+      desc: `${w.desc}<br><small>${w.spec.icon} <b>F</b> ${w.spec.name} · ${w.ult.icon} <b>R</b> ${w.ult.name}</small>` };
+  });
 }

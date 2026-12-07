@@ -6,14 +6,14 @@
 import { save } from './save.js';
 import { TS } from './world.js';
 
-export const RELIC_SETS = {
+const BASE_SETS = {
   pedal: { name: 'Pedalboard', icon: '🎛️', desc: 'Start every run holding the Black Telecaster. Power chords hit 50% harder.' },
   bbq: { name: 'Pitmaster', icon: '🍖', desc: 'Your pre-run meal counts twice.' },
   coffee: { name: 'Caffeinated', icon: '☕', desc: '+10% move speed and −15% dash cooldown, forever.' },
   car: { name: 'Road Warrior', icon: '🚗', desc: 'The Silver Sedan is parked in every level.' },
 };
 
-export const RELICS = [
+const BASE_RELICS = [
   { id: 'od_pedal', cat: 'pedal', icon: '🟢', color: '#3ab84a', name: 'Overdrive Pedal', desc: '+10% damage this run', apply: (G, p) => { p.dmgMul *= 1.1; } },
   { id: 'fuzz_pedal', cat: 'pedal', icon: '🔴', color: '#d0402a', name: 'Fuzz Pedal', desc: '+12% fire rate this run', apply: (G, p) => { p.fireRate *= 1.12; } },
   { id: 'delay_pedal', cat: 'pedal', icon: '🔵', color: '#3a7ad8', name: 'Delay Pedal', desc: 'Bullets pierce +1 demon', apply: (G, p) => { p.pierce++; } },
@@ -29,8 +29,15 @@ export const RELICS = [
   { id: 'frenchpress', cat: 'coffee', icon: '🫖', name: 'French Press', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
   { id: 'sedan', cat: 'car', icon: '🚗', name: 'Silver Sedan', desc: 'Hop in and ram demons for 10 seconds', apply: () => {} },
 ];
-export const relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]));
-export const setDone = (cat) => RELICS.filter((r) => r.cat === cat).every((r) => save.relics[r.id]);
+// Each hero can bring their own relics (characters.js `relics`). Dacius uses the lists above.
+export let RELICS = BASE_RELICS, RELIC_SETS = BASE_SETS, relicById = {};
+const BASE_IDS = new Set(BASE_RELICS.map((r) => r.id));
+export function setRelicSkin(ch) {
+  RELICS = ch.relics ? ch.relics.list : BASE_RELICS; RELIC_SETS = ch.relics ? ch.relics.sets : BASE_SETS;
+  relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+}
+setRelicSkin({});
+export const setDone = (cat) => { const l = RELICS.filter((r) => r.cat === cat); return l.length > 0 && l.every((r) => save.relics[r.id]); };
 export const relicsFound = () => RELICS.filter((r) => save.relics[r.id]).length;
 
 // Hide relics: summits (height 2) first, then plateaus, then room corners. Unfound relics are favoured.
@@ -77,7 +84,8 @@ const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x),
 export function drawRelic(c, id, x, y, scale = 1) {
   const r = relicById[id];
   c.save(); c.translate(Math.round(x), Math.round(y)); if (scale !== 1) c.scale(scale, scale);
-  if (r.cat === 'pedal') {
+  if (!BASE_IDS.has(id)) { c.font = '13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(r.icon, 0, -1); }
+  else if (r.cat === 'pedal') {
     R(c, -6, -13, 12, 13, '#111'); R(c, -5, -12, 10, 11, r.color); R(c, -5, -12, 10, 2, '#ffffff55');
     R(c, -4, -10, 2, 2, '#ddd'); R(c, 2, -10, 2, 2, '#ddd'); R(c, -1, -10, 2, 2, '#ddd');
     R(c, -1, -7, 2, 1, '#ff2a2a'); R(c, -2, -5, 4, 3, '#999'); R(c, -1, -4, 2, 1, '#eee');

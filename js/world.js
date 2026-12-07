@@ -31,7 +31,7 @@ const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Ma
 
 export class World {
   constructor(themeIdx, seed) {
-    const th = (this.th = THEMES[themeIdx]);
+    const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
     const W = (this.w = 104), H = (this.h = 70);
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
     const rng = mulberry32(seed);

@@ -1,9 +1,11 @@
 // Meta progression between runs: Royal Armoury upgrades (bought with 🐲 dragon scales),
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
-import { save, persist } from './save.js';
-import { RELICS, setDone } from './relics.js';
+import { save, persist, peekProfile } from './save.js';
+import { RELICS, RELIC_SETS, setDone } from './relics.js';
+import { TREES, byId, heroTrees } from './cards.js';
+import { CH, fellowship } from './characters.js';
 import { FLOWERS } from './flowers.js';
-import { WEAPONS, weaponOpen } from './weapons.js';
+import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
 export const UPGRADES = [
@@ -37,6 +39,8 @@ export const MASTERY = {
   fire: ['+4 burn damage', 'Start with Incendiary Rounds', '+15% explosion area', 'Hellfire tiers need 1 fewer pick', 'Start with Frag Grenades'],
 };
 const START_CARD = { lead: ['hollow', 'rockets'], wrath: ['gut', 'spikes'], fire: ['incend', 'grenade'] };
+// hero trees get a generic mastery ladder built from their `open` cards
+for (const [k, t] of Object.entries(TREES)) if (!MASTERY[k]) MASTERY[k] = ['+6% damage', `Start with ${byId[t.open[0]].name}`, '+15 max HP', `${t.name} tiers need 1 fewer pick`, `Start with ${byId[t.open[1]].name}`];
 export function masteryLevel(tree) { const xp = save.mastery[tree] || 0; let l = 0; while (l < 5 && xp >= MASTERY_XP[l + 1]) l++; return l; }
 
 // ── Hell Tiers: win a Hell Run on tier N to unlock N+1. ──
@@ -61,11 +65,21 @@ export function applyMeta(G) {
   if (setDone('pedal')) G.pedalboard = true;
   if (setDone('bbq') && G.o.meal) G.queued.push(G.o.meal);
   const m = masteryLevel(G.tree), t = G.tree;
+  if (!START_CARD[t]) { // hero tree
+    if (m >= 1) p.dmgMul *= 1.06;
+    if (m >= 2) G.queued.push(TREES[t].open[0]);
+    if (m >= 3) { p.maxHp += 15; p.hp += 15; }
+    if (m >= 4) G.tierDisc[t] = 1;
+    if (m >= 5) G.queued.push(TREES[t].open[1]);
+  } else {
   if (m >= 1) { if (t === 'lead') p.fireRate *= 1.1; if (t === 'wrath') { p.maxHp += 20; p.hp += 20; } if (t === 'fire') p.burn += 4; }
   if (m >= 2) G.queued.push(START_CARD[t][0]);
   if (m >= 3) { if (t === 'lead') p.projectiles++; if (t === 'wrath') p.rageDur += 2; if (t === 'fire') p.area *= 1.15; }
   if (m >= 4) G.tierDisc[t] = 1;
   if (m >= 5) G.queued.push(START_CARD[t][1]);
+  }
+  for (const [k, st] of Object.entries(RELIC_SETS)) if (st.apply && setDone(k)) st.apply(G, p); // hero relic sets
+  const fs = fellowship(peekProfile); if (fs) p.dmgMul *= 1 + 0.04 * fs; // other heroes who slew a boss
   const st = save.gardenStars || 0; // garden prestige
   if (st) { G.mod.duckRate *= 1 + 0.1 * st; p.dmgMul *= 1 + 0.05 * st; }
   const h = G.heat || 0;
@@ -89,7 +103,7 @@ export const DECREES = [
   { id: 'gauntlet', icon: '🐲', name: 'Dragon Gauntlet', desc: 'Win the All-Dragon Run', reward: 25, check: (r) => r.mode === 'dragons' && r.result === 'win' },
   { id: 'infinite', icon: '∞', name: 'Math Is Broken', desc: 'Trigger an infinite combo', reward: 3, check: (r) => r.infinite },
   { id: 'heat3', icon: '🌡️', name: 'Hotter Than Hell', desc: 'Win a Hell Run on Tier 3+', reward: 15, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 3 },
-  { id: 'mastery5', icon: '🎓', name: 'Grandmaster', desc: 'Reach mastery 5 in any tree', reward: 10, check: () => ['lead', 'wrath', 'fire'].some((t) => masteryLevel(t) >= 5) },
+  { id: 'mastery5', icon: '🎓', name: 'Grandmaster', desc: 'Reach mastery 5 in any tree', reward: 10, check: () => heroTrees().some((t) => masteryLevel(t) >= 5) },
 ];
 
 // Fold a finished run into the save. Returns what to show on the results screen.
@@ -115,7 +129,7 @@ export function settleRun(r) {
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
-  for (const id of Object.keys(WEAPONS)) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
+  for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   save.scales += out.scales;
   persist();
   return out;

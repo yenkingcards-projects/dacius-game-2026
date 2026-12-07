@@ -1,17 +1,25 @@
 import { isTouch, rand, pick, TAU } from './util.js';
-import { save, persist, tryCode } from './save.js';
+import { save, persist, tryCode, meta, loadProfile, peekProfile } from './save.js';
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
-import { buildSprites } from './sprites.js';
+import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
+import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship } from './characters.js';
+import { WEAPONS } from './weapons.js';
+import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
 import { settleRun } from './meta.js';
-import { relicById, relicsFound, RELICS } from './relics.js';
+import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
 import { INGREDIENTS } from './kitchen.js';
 
 buildSprites();
+// Swap the whole game over to a hero: their save profile, sprites, words, relics and HUD.
+function setHero(id) {
+  loadProfile(id); selectCH(id); buildWords(); applyHeroSprites(CH); setRelicSkin(CH); UI.applyHeroUI(); setMuted(save.muted);
+}
+setHero(meta.hero);
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 let W = 640, H = 360;
@@ -27,6 +35,7 @@ if (isTouch) document.body.classList.add('touch');
 initTouch();
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
+if (DEBUG) window.__hero = (id) => { setHero(id); run = { blessing: null, meal: null, mealRar: null }; toHub(); }; // jump to a hero's hub
 let scene = null;
 let run = { blessing: null, meal: null, mealRar: null };
 
@@ -45,19 +54,47 @@ function showTitle() {
   scene = new TitleScene();
   UI.hudShow(false, 'title');
   document.getElementById('title').classList.remove('hidden');
-  document.getElementById('tStats').textContent = save.runs ? `🐤 ${save.ducksDelivered + save.ducksHeld} ducks · 🐉 ${save.dragonKills} dragons · 🐲 ${save.scales} scales · 🎸 ${relicsFound()}/${RELICS.length} relics` : '';
+  document.getElementById('tStats').textContent = save.runs ? `${CH.icon} ${CH.name} · 🐤 ${save.ducksDelivered + save.ducksHeld} ducks · 🐉 ${save.dragonKills} dragons · 🐲 ${save.scales} scales · 🎸 ${relicsFound()}/${RELICS.length} relics` : '';
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
+}
+// Hero select: every hero has their own save, Fellowship bonus comes from the others.
+function heroSelect() {
+  return new Promise((res) => {
+    const cards = ORDER.map((id, i) => {
+      const c = CHARACTERS[id], pf = peekProfile(id);
+      const wp = c.weapons.map((w) => `<span title="${WEAPONS[w].name}">${WEAPONS[w].icon}</span>`).join('');
+      return `<button class="hero ${id === CH.id ? 'cur' : ''}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
+        <div class="hport"></div><div class="hname">${c.icon} ${c.name}</div><div class="htag">${c.tagline}</div>
+        <div class="hrow"><b>Q · ${c.power.icon} ${c.power.name}</b> ${c.power.desc}</div>
+        <div class="hrow"><b>${c.perk.icon} ${c.perk.name}</b> ${c.perk.desc}</div>
+        <div class="hrow hw">${wp} <small>${c.trees.length} skill paths</small></div>
+        <div class="hstat">${pf.runs ? `${pf.runs} runs · ${pf.dragonKills || 0} bosses · ${c.words.currency.icon} ${pf.scales || 0}` : 'New hero'}</div></button>`;
+    }).join('');
+    const pn = UI.openPanel(`<h2 class="ptitle">Choose Your Hero</h2><p class="psub">Every hero has their own home, family, weapons, skill paths and save. 🤝 <b>Fellowship:</b> each other hero who has beaten a boss gives everyone +4% damage.</p><div class="heroes">${cards}</div>`, 'choose heroes-panel');
+    pn.querySelectorAll('.hero').forEach((b) => {
+      b.querySelector('.hport').appendChild(heroPortrait(CHARACTERS[b.dataset.id].look, 3));
+      b.addEventListener('click', () => { UI.closePanel(); sfx.card(); res(b.dataset.id); });
+    });
+  });
+}
+async function pickHero() {
+  if (scene) scene.busy = true;
+  const id = await heroSelect();
+  setHero(id); run = { blessing: null, meal: null, mealRar: null };
+  toHub();
+  const f = fellowship(peekProfile); if (f) UI.toast(`🤝 Fellowship: +${f * 4}% damage from ${f} other hero${f > 1 ? 'es' : ''}`);
 }
 function toHub(result) {
   document.getElementById('title').classList.add('hidden');
   UI.hudShow(false, 'hub'); UI.bossBar(false); UI.infBadge(false);
-  scene = new Hub({ run, onPortal: startRun });
+  scene = new Hub({ run, onPortal: startRun, onSwitch: pickHero });
   clearFlags(); playMusic('hub');
   if (result) showResults(result);
   else if (!save.seenIntro) intro();
 }
 async function intro() {
   scene.busy = true;
+  if (CH.story.intro) { await UI.sayAll(CH.story.intro); save.seenIntro = true; persist(); scene.busy = false; return; }
   await UI.sayAll([
     ['queen', 'Dacius Rage. Champion of the Garden. The demons of the Underworld have stolen our <b>golden ducks</b>.'],
     ['princess', 'ALL of them! Bring them back and I\'ll plant a new flower for every single duck. The garden will be HUGE.'],
@@ -71,7 +108,7 @@ async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
   const title = r.mode === 'golden' ? `👹 Caught after ${Math.floor(r.time)}s` : r.result === 'win' ? (r.mode === 'dragons' ? '🐲 GAUNTLET CONQUERED!' : '🐉 DRAGON SLAIN!') : r.result === 'quit' ? 'Retreated to the Garden' : '💀 Dacius Has Fallen';
-  const m = st.mastery, tree = { lead: 'Lead Hymn', wrath: 'Wrath', fire: 'Hellfire' }[m.tree];
+  const m = st.mastery, tree = treeInfo(m.tree).name;
   const tease = r.mode === 'hell' && r.result !== 'win' ? (r.level < 3 ? '<p class="psub tease">🐉 The Dragon\'s Maw pays the most scales, and it\'s where the ∞ combo pieces hide. Push deeper next time!</p>' : '<p class="psub tease">🐉 So close! Slay Scorchmaw to open the Dragon Gauntlet portal.</p>') : '';
   await UI.message(`<h2 class="ptitle">${title}</h2>
     <div class="stats"><div><b>${r.mode === 'golden' ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${r.mode === 'golden' ? 'survived' : 'level reached'}</span></div><div><b>${r.lvl}</b><span>hero level</span></div><div><b>${r.kills}</b><span>demons slain</span></div><div><b>${r.ducks}</b><span>golden ducks</span></div><div><b>🐲 ${st.scales}</b><span>scales earned</span></div><div><b>${Math.round(r.explore * 100)}%</b><span>best explored</span></div></div>
@@ -84,12 +121,15 @@ async function showResults(r) {
     ${r.infinite ? '<p class="psub">∞ You found an infinite combo. The math department is crying.</p>' : ''}
     ${tease}
     <p class="psub">${r.ducks ? `Bring the ducks to <b>${UI.PRINCESS}</b> to grow the garden! Spend scales at the <b>Royal Armoury</b>.` : 'No ducks this time. The princess still believes in you.'}</p>`, [['Back to the garden', 'ok']]);
-  if (r.result === 'win' && r.mode === 'hell') await UI.sayAll([['queen', 'You slew Scorchmaw. The kingdom owes you a feast. And look: the Dragon Gauntlet portal has opened.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
+  const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
+  if (lose) await UI.sayAll(lose);
+  if (r.result === 'win' && sw[r.mode]) await UI.sayAll(sw[r.mode]);
+  else if (r.result === 'win' && r.mode === 'hell') await UI.sayAll([['queen', 'You slew Scorchmaw. The kingdom owes you a feast. And look: the Dragon Gauntlet portal has opened.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
   if (r.result === 'win' && r.mode === 'dragons') await UI.sayAll([['princess', 'THREE DRAGONS?! You are the best champion in the whole entire world.'], ['queen', 'Legendary. Truly.']]);
   if (scene.bake) scene.bake();
   scene.busy = false;
 }
-function startRun(tree, mode = 'hell', heat = 0, weapon = 'minigun') {
+function startRun(tree, mode = 'hell', heat = 0, weapon = CH.weapons[0]) {
   UI.setPrompt(null);
   const g = new Game({
     tree, mode, heat, weapon, blessing: run.blessing, meal: run.meal, mealRar: run.mealRar, god: DEBUG && new URLSearchParams(location.search).has('god'),
@@ -103,7 +143,7 @@ function startRun(tree, mode = 'hell', heat = 0, weapon = 'minigun') {
 }
 
 // ---- title buttons ----
-document.getElementById('tPlay').addEventListener('click', () => { initAudio(); toHub(); });
+document.getElementById('tPlay').addEventListener('click', () => { initAudio(); document.getElementById('title').classList.add('hidden'); pickHero(); });
 document.getElementById('tCode').addEventListener('click', async () => {
   initAudio();
   const c = await UI.codeEntry();

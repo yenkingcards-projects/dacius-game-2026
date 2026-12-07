@@ -1,6 +1,7 @@
 // DOM overlay: HUD, card picks, dialogs, banners. Crisp text on top of the pixel canvas.
 import { portrait } from './sprites.js';
-import { TREES, CARDS, COMBOS, TREE_BONUS, treeCount, tierNeed } from './cards.js';
+import { CARDS, COMBOS, TREE_BONUS, treeCount, tierNeed, treeInfo, heroTrees } from './cards.js';
+import { CH, tr } from './characters.js';
 import { isTouch, fmtTime } from './util.js';
 import { EVENTS } from './events.js';
 import { relicById } from './relics.js';
@@ -12,7 +13,7 @@ export const isPanelOpen = () => panelOpen;
 
 export function openPanel(html, cls = '') {
   const pn = $('#panel');
-  pn.className = cls; pn.innerHTML = html;
+  pn.className = cls; pn.innerHTML = tr(html);
   $('#overlay').classList.remove('hidden'); panelOpen = true;
   return pn;
 }
@@ -20,7 +21,7 @@ export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel'
 
 const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 export function cardHTML(c, i, lv = 0) {
-  const tree = c.tree ? TREES[c.tree] : null;
+  const tree = c.tree ? treeInfo(c.tree) : null;
   const tag = c.rar === 'tree' || c.rar === 'weapon' ? `<span class="tag" style="--tc:${c.color}">${c.rar === 'tree' ? 'SKILL TREE' : 'WEAPON'}</span>`
     : tree ? `<span class="tag" style="--tc:${tree.color}">${tree.icon} ${tree.name} · T${c.tier}</span>` : `<span class="tag">${RL[c.rar]}</span>`;
   return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${c.color ? `--tc:${c.color}` : ''}">
@@ -53,9 +54,23 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null 
     addEventListener('keydown', kh);
   });
 }
-export const QUEEN = 'Queen <span class="scr">L</span>', PRINCESS = 'Princess <span class="scr">A</span>';
-const NAMES = { queen: QUEEN, princess: PRINCESS, casual: 'Dacius', dacius: 'DACIUS RAGE' };
+export let QUEEN = 'Queen <span class="scr">L</span>', PRINCESS = 'Princess <span class="scr">A</span>';
+let NAMES = {};
+// Point names, HUD labels and icons at the current hero.
+export function applyHeroUI() {
+  const r = CH.royals, ps = r.princesses;
+  QUEEN = r.queen.name; PRINCESS = ps.length ? ps.map((x) => x.name).join(' & ') : r.queen.name;
+  NAMES = { queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
+  $('#hud .name').textContent = CH.name.toUpperCase();
+  $('.rage-title').textContent = CH.power.name;
+  const face = CH.id === 'dacius' ? '' : `#222 url(${portrait('dacius', 4).toDataURL()}) 50% 18% / 150% auto no-repeat`;
+  document.querySelectorAll('.face').forEach((el) => { el.style.background = face; });
+  document.querySelectorAll('#hud .duck-ico')[0].textContent = CH.words.collect.icon;
+  document.querySelectorAll('#hud .duck-ico')[1].textContent = CH.words.currency.icon;
+  document.documentElement.style.setProperty('--hero', CH.color);
+}
 export function say(who, text) {
+  if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
   return new Promise((res) => {
     const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
       <div class="dtext">${text}</div><div class="dnext">▶ ${isTouch ? 'tap' : 'click / any key'}</div></div></div>`, 'dialog');
@@ -111,12 +126,12 @@ export function infinite(combo) {
 let bannerT = 0;
 export function banner(t1, t2 = '', ms = 2400, cls = '') {
   const b = $('#banner');
-  b.className = cls; b.querySelector('.b1').textContent = t1; b.querySelector('.b2').textContent = t2;
+  b.className = cls; b.querySelector('.b1').textContent = tr(t1); b.querySelector('.b2').textContent = tr(t2);
   void b.offsetWidth; b.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), ms);
 }
 export function toast(t) {
-  const el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = tr(t);
   const box = $('#toasts'); box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => el.remove(), 2200);
@@ -124,7 +139,7 @@ export function toast(t) {
 let promptText = null;
 export function setPrompt(t) {
   if (t === promptText) return; promptText = t;
-  const el = $('#prompt'); if (!t) el.classList.add('hidden'); else { el.classList.remove('hidden'); el.innerHTML = t; }
+  const el = $('#prompt'); if (!t) el.classList.add('hidden'); else { el.classList.remove('hidden'); el.innerHTML = tr(t); }
 }
 export function hudShow(on, mode = 'run') {
   $('#hud').classList.toggle('hidden', !on);
@@ -161,7 +176,7 @@ export function hud(G) {
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
   set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY THE DRAGON`);
-  set('hLevel', 't', G.L.golden ? 'Golden Chase' : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
+  set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
@@ -175,9 +190,9 @@ export function hud(G) {
 export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
   const owned = Object.keys(G.owned).filter((k) => G.owned[k] > 0);
   const card = (id) => { const c = CARDS.find((x) => x.id === id); return `<span class="mini r-${c.rar}" title="${c.desc}">${c.icon} ${c.name}${G.owned[id] > 1 ? ' ×' + G.owned[id] : ''}</span>`; };
-  const trees = Object.entries(TREES).map(([k, t]) => {
+  const trees = heroTrees().map((k) => { const t = treeInfo(k);
     const n = treeCount(G, k);
-    const tiers = [1, 2, 3, 4].map((tier) => {
+    const tiers = [1, 2, 3, 4].filter((tier) => CARDS.some((c) => c.tree === k && c.tier === tier)).map((tier) => {
       const cs = CARDS.filter((c) => c.tree === k && c.tier === tier);
       const need = tierNeed(tier, G, k), open = n >= need;
       return `<div class="tier ${open ? 'open' : ''}"><b>T${tier}</b>${cs.map((c) => `<span class="node ${G.owned[c.id] ? 'got' : ''}" title="${c.name}: ${c.desc}">${c.icon}</span>`).join('')}${open ? '' : `<i>${need} picks</i>`}</div>`;

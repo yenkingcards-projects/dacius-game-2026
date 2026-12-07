@@ -30,6 +30,7 @@ Player keys: WASD move, Space dash, F special, R ultimate, Q rage, M map.
 
 Other debug tools:
 - `?debug&god` makes you invulnerable.
+- `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse).
 - Code `SCALES` (debug only) gives +100 scales.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
 
@@ -54,7 +55,9 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |
 | `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
 | `js/scenes.js`, `js/cutscene.js` | Story scenes |
-| `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours |
+| `js/characters.js` | **Data:** the 5 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
+| `js/foes.js` | Hand-drawn pixel art for each hero's enemies and bosses (`FOES[name] = [w, h, draw]`). Point a hero's `foes`/`bosses` at them with `art: 'name'` |
+| `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art |
 | `js/audio.js` | WebAudio sfx and music (synthesised; no files) |
 | `js/save.js` | Save defaults, `persist()`, secret codes |
 

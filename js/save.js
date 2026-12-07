@@ -16,10 +16,20 @@ const DEF = {
   wishes: {},           // flower wishes granted this garden { flowerName: true }
   gardenStars: 0,       // garden prestige: times the garden was replanted
 };
-let loaded = {};
-try { loaded = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { loaded = {}; }
-export const save = Object.assign(JSON.parse(JSON.stringify(DEF)), loaded);
-export function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+// Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
+const MKEY = KEY + ':meta';
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
+export const profileKey = (id) => (id === 'dacius' ? KEY : `${KEY}:${id}`);
+export const meta = Object.assign({ hero: 'dacius' }, read(MKEY));
+export const save = {};
+export function peekProfile(id) { return read(profileKey(id)); }
+export function loadProfile(id) {
+  for (const k of Object.keys(save)) delete save[k];
+  Object.assign(save, JSON.parse(JSON.stringify(DEF)), read(profileKey(id)));
+  meta.hero = id; try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ }
+}
+loadProfile(meta.hero);
+export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
 
 export function tryCode(s) {
   const c = String(s || '').trim().toUpperCase();

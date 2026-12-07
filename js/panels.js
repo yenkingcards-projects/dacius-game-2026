@@ -3,11 +3,11 @@ import { openPanel, closePanel, PRINCESS } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
 import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES } from './meta.js';
-import { WEAPONS, weaponOpen } from './weapons.js';
+import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
 import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook } from './kitchen.js';
 import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
-import { TREES } from './cards.js';
+import { treeInfo, heroTrees } from './cards.js';
 import { sfx } from './audio.js';
 import { cv } from './util.js';
 
@@ -67,7 +67,7 @@ export function armoury() {
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn ${can ? '' : 'alt'}" data-id="${u.id}" ${can ? '' : 'disabled'}>${max ? 'MAX' : `🐲 ${cost}`}</button></div>`;
       }).join('');
-      const rack = Object.entries(WEAPONS).filter(([, w]) => w.unlock).map(([id, w]) => {
+      const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock).map(([id, w]) => {
         const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
         return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '✔ Unlocked: pick it at any portal' : `🔒 Free when you: ${w.unlock.desc}`}</span></div>
           <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${open ? 'OWNED' : `🐲 ${w.unlock.cost}`}</button></div>`;
@@ -110,7 +110,7 @@ export function garage() {
 export function records() {
   return new Promise((res) => {
     const stats = [['Runs', save.runs], ['Dragons slain', save.dragonKills], ['Scorchmaw kills', save.wins], ['Ducks delivered', save.ducksDelivered], ['Demons slain', save.totalKills], ['Golden Chase best', `${save.bestGolden}s`], ['Gauntlet wins', save.gauntletWins], ['Hell Tier', save.maxHeat]];
-    const mast = Object.entries(TREES).map(([k, t]) => {
+    const mast = heroTrees().map((k) => { const t = treeInfo(k);
       const l = masteryLevel(k), xp = save.mastery[k] || 0, nx = MASTERY_XP[Math.min(5, l + 1)], pv = MASTERY_XP[l];
       const pct = l >= 5 ? 100 : ((xp - pv) / (nx - pv)) * 100;
       return `<div class="mtree" style="--tc:${t.color}"><b>${t.icon} ${t.name} · Mastery ${l}</b><span class="fbar"><i style="width:${pct.toFixed(0)}%"></i></span>

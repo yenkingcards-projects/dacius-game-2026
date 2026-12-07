@@ -243,3 +243,19 @@ body.touch.in-run #btnSpec, body.touch.in-run #btnUlt { display: block; }
 .recipe .ri { font-size: 26px; } .recipe .rb { flex: 1; font-size: 12px; } .recipe .rb b { font-size: 13px; } .recipe .rb > span { display: block; color: #ffd9c0; }
 .recipe .rt { color: var(--ic); font-weight: 700; } .rneed { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .recipe .btn { font-size: 13px; padding: 5px 10px; white-space: nowrap; } .recipe .btn[disabled] { opacity: .5; }
+
+/* ── hero select ── */
+.heroes { display: flex; gap: clamp(6px, 1vw, 12px); justify-content: center; flex-wrap: wrap; }
+.hero { position: relative; width: min(18.5vw, 184px); padding: 8px 8px 10px; border-radius: 16px; border: 3px solid #000; color: #fff; cursor: pointer; font: inherit; text-align: left;
+  background: linear-gradient(160deg, #3a2a2a, #140c0c); display: flex; flex-direction: column; gap: 4px;
+  box-shadow: 0 0 0 2px var(--tc) inset, 0 6px 0 #000a; animation: dealin .35s var(--d) backwards; transition: transform .12s; }
+.hero:hover, .hero:focus-visible { transform: translateY(-6px) scale(1.03); outline: none; box-shadow: 0 0 0 3px var(--tc) inset, 0 0 18px var(--tc), 0 6px 0 #000a; }
+.hero.cur::after { content: 'LAST PLAYED'; position: absolute; top: 6px; right: 6px; font-size: 8px; font-weight: 900; background: var(--tc); color: #000; border-radius: 6px; padding: 1px 5px; }
+.hport { display: flex; justify-content: center; background: radial-gradient(circle, color-mix(in srgb, var(--tc) 35%, transparent), transparent 70%); border-radius: 10px; }
+.hport canvas { image-rendering: pixelated; height: min(15vh, 108px); width: auto; }
+.hname { font-family: var(--hd); font-size: clamp(12px, 2.6vh, 16px); color: var(--tc); text-align: center; text-shadow: 0 2px 0 #000; }
+.htag { font-size: 10px; color: #ffe9d0; line-height: 1.25; }
+.hrow { font-size: 9.5px; line-height: 1.25; color: #ddd; }
+.hrow b { color: #fff; display: block; font-size: 10px; }
+.hw { font-size: 15px; } .hw small { font-size: 9px; color: #aaa; }
+.hstat { margin-top: auto; font-size: 9px; color: #9a9; font-weight: 700; }
