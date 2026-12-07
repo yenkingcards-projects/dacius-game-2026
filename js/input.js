@@ -1,5 +1,7 @@
 // Keyboard + touch joystick + on-screen buttons, merged into one input state.
 export const input = { mx: 0, my: 0, flags: {} };
+export const mouse = { x: 0, y: 0, t: -1e9 }; // last mouse position (client px) and when it moved
+addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
 const keys = {};
 const MAP = {
   dash: ['Space', 'ShiftLeft', 'ShiftRight'],

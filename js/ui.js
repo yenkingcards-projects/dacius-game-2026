@@ -11,9 +11,10 @@ const $ = (s) => document.querySelector(s);
 let panelOpen = false;
 export const isPanelOpen = () => panelOpen;
 
-export function openPanel(html, cls = '') {
+// raw: skip the hero word-swap (the hero picker lists every hero by their real name).
+export function openPanel(html, cls = '', raw = false) {
   const pn = $('#panel');
-  pn.className = cls; pn.innerHTML = tr(html);
+  pn.className = cls; pn.innerHTML = raw ? html : tr(html);
   $('#overlay').classList.remove('hidden'); panelOpen = true;
   return pn;
 }
@@ -62,6 +63,7 @@ export function applyHeroUI() {
   QUEEN = r.queen.name; PRINCESS = ps.length ? ps.map((x) => x.name).join(' & ') : r.queen.name;
   NAMES = { queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
   $('#hud .name').textContent = CH.name.toUpperCase();
+  promptText = null; // the same label reads differently for the new hero
   $('.rage-title').textContent = CH.power.name;
   const face = CH.id === 'dacius' ? '' : `#222 url(${portrait('dacius', 4).toDataURL()}) 50% 18% / 150% auto no-repeat`;
   document.querySelectorAll('.face').forEach((el) => { el.style.background = face; });

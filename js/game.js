@@ -14,7 +14,7 @@ import { updateEvents, EVENTS } from './events.js';
 import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
-import { input, consume, clearFlags } from './input.js';
+import { input, consume, clearFlags, mouse } from './input.js';
 import { WEAPONS } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 
@@ -22,27 +22,39 @@ const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 const need = (l) => Math.floor(4 + l * 3 + Math.pow(l, 1.5));
 
 // An armoured arm from shoulder (sx,sy) to hand (hx,hy): outline, plate, highlight, gold elbow.
-function drawArm(ctx, sx, sy, hx, hy) {
-  const lk = CH.look, mx = (sx + hx) / 2, my = (sy + hy) / 2 + 1.5;
+// Two-bone IK: upper and forearm are a fixed length, so the elbow bends when the hand pulls in and locks straight on a full punch.
+const ARM = 7.5;
+function drawArm(ctx, sx, sy, hx, hy, bend) {
+  const lk = CH.look, dx = hx - sx, dy = hy - sy, d = Math.hypot(dx, dy) || 1, b = bend || (dx >= 0 ? 1 : -1);
+  const h = d < ARM * 2 ? Math.sqrt(ARM * ARM - d * d / 4) : 0, mx = (sx + hx) / 2 - dy / d * h * b, my = (sy + hy) / 2 + dx / d * h * b + 0.5;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const [c, w] of [['#140404', 5], [lk.aLo, 3.4], [lk.a, 2]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(mx, my); ctx.lineTo(hx, hy); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(mx, my); ctx.lineTo(hx, hy); // one path, stroked three times
+  ctx.strokeStyle = '#140404'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = lk.aLo; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = lk.a; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#140404'; ctx.beginPath(); ctx.arc(mx, my, 2.2, 0, TAU); ctx.fill(); ctx.fillStyle = lk.t; ctx.beginPath(); ctx.arc(mx, my, 1.3, 0, TAU); ctx.fill();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 // Gatling Gauntlet: a rounded steel fist (curled fingers, thumb, gold knuckle studs, glowing core) on an armoured cuff.
 // k = punch power 0..1 (adds speed lines and a hot core)
+// The fist is ~20 path fills, so it is drawn once per hero (cold and hot core) into a 2× bitmap and blitted rotated.
+const fistCache = {};
 function drawFist(ctx, x, y, a, k) {
-  const lk = CH.look, rr = (x0, y0, w, h, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x0, y0, w, h, r); ctx.fill(); };
+  const hot = k > 0.3, key = CH.id + hot;
+  let img = fistCache[key];
+  if (!img) { img = fistCache[key] = cv(40, 26); const c = img.getContext('2d'); c.scale(2, 2); c.translate(8, 6.5); paintFist(c, hot); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  if (k > 0.3) { ctx.fillStyle = `rgba(255,240,200,${0.55 * k})`; for (const o of [-3.5, 0, 3.5]) ctx.fillRect(-16 - 6 * k, o - 0.5, 9 + 6 * k, 1); }
+  if (hot) { ctx.fillStyle = `rgba(255,240,200,${0.55 * k})`; for (const o of [-3.5, 0, 3.5]) ctx.fillRect(-16 - 6 * k, o - 0.5, 9 + 6 * k, 1); }
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(img, -8, -6.5, 20, 13); ctx.imageSmoothingEnabled = false;
+  ctx.restore();
+}
+function paintFist(ctx, hot) {
+  const lk = CH.look, rr = (x0, y0, w, h, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x0, y0, w, h, r); ctx.fill(); };
   rr(-7, -4.5, 7, 9, 1, '#140404'); rr(-6, -3.5, 5, 7, 1, lk.aLo); ctx.fillStyle = lk.t; ctx.fillRect(-2.5, -3.5, 1.5, 7);
   rr(-1.5, -5.5, 11.5, 11, 3.5, '#140404'); rr(-0.5, -4.5, 9.5, 9, 2.5, '#6a6a7c');
   ctx.fillStyle = '#a8a8bc'; for (let i = 0; i < 4; i++) ctx.fillRect(4.5, -4.3 + i * 2.2, 4, 1.7);
   ctx.fillStyle = '#e0e0f0'; for (let i = 0; i < 4; i++) ctx.fillRect(7.5, -4.3 + i * 2.2, 1, 1.7);
   rr(0.5, 1.8, 5.5, 2.8, 1.2, '#140404'); rr(1, 2.2, 4.5, 1.8, 0.8, '#c8c8dc');
   ctx.fillStyle = lk.t; for (let i = 0; i < 4; i++) ctx.fillRect(9.3, -4 + i * 2.2, 1.4, 1.2);
-  ctx.fillStyle = k > 0.3 ? '#ffffff' : lk.core || '#ffb03a'; ctx.fillRect(1, -2.5, 2.5, 2.5);
-  ctx.restore();
+  ctx.fillStyle = hot ? '#ffffff' : lk.core || '#ffb03a'; ctx.fillRect(1, -2.5, 2.5, 2.5);
 }
 // Laser sword: silver hilt with grip rings and emitter, a long glowing blade with a white core. len = blade length
 function drawSaber(ctx, x, y, a, col, len, trail, steel) {
@@ -72,13 +84,16 @@ function drawSaber(ctx, x, y, a, col, len, trail, steel) {
   ctx.lineCap = 'butt';
   ctx.strokeStyle = '#140404'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + c * h1 - s * 3, y + s * h1 + c * 3); ctx.lineTo(x + c * h1 + s * 3, y + s * h1 - c * 3); ctx.stroke();
 }
+let hammerImg = null;
 function drawHammer(ctx, x, y, a) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  if (!hammerImg) { hammerImg = cv(32, 20); const c = hammerImg.getContext('2d'); c.translate(3, 10); paintHammer(c); }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(hammerImg, -3, -10); ctx.restore();
+}
+function paintHammer(ctx) {
   ctx.fillStyle = '#140404'; ctx.fillRect(-2, -2, 24, 4); ctx.fillRect(16, -9, 12, 18);
   ctx.fillStyle = '#6a4228'; ctx.fillRect(-1, -1, 22, 2);
   ctx.fillStyle = '#5a5a6a'; ctx.fillRect(17, -8, 10, 16); ctx.fillStyle = '#9a9ab0'; ctx.fillRect(17, -8, 10, 3); ctx.fillStyle = '#3a3a48'; ctx.fillRect(17, 5, 10, 3);
   ctx.fillStyle = '#c08aff'; ctx.fillRect(21, -3, 2, 6);
-  ctx.restore();
 }
 
 let vignette = null;
@@ -100,12 +115,14 @@ export class Game {
     this.levels = MODES[this.mode].levels.map((L, i) => ({ ...L, name: ((CH.levelNames || {})[this.mode] || [])[i] || L.name }));
     this.owned = {}; this.w = { ducks: 0, flamers: 0, pound: 0, rockets: 0, grenade: 0, aura: 0, lightning: 0, laugh: 0, noscope: 0, cards: 0 };
     this.mod = { dmgDealt: 1, dmgTaken: 1, spawnMul: 1, xpMul: 1, duckRate: 1, eliteMul: 1, haste: 1, hpMul: 1, meteor: false, chests: false };
-    this.slow = 1; this.extraDucks = 0; this.duckBonus = 0;
+    this.slow = 1; this.extraDucks = 0; this.duckBonus = 0; this.orbs = [];
+    this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,
       range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 2.4, area: 1, burn: 0, explode: 0,
       lavaImmune: false, thorns: 0, rageDur: 7, baseDmg: 6, inv: 0, dashT: 0, dashCdT: 0, dvx: 0, dvy: 0, face: 1, aim: 0, fireT: 0, volleys: 0,
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
+      combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
       specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
     };
     this.weapon = WEAPONS[o.weapon] && CH.weapons.includes(o.weapon) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
@@ -390,6 +407,8 @@ export class Game {
       if (this.endTimer <= 0) { this.busy = true; this.levelResolve(this.endResult); }
       return;
     }
+    if (this.hitstop > 0) { this.hitstop -= dt; return; } // freeze frame on heavy hits
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; } // perfect-dodge slow motion
     this.t += dt;
     this.updatePlayer(dt);
     this.world.flow(p.x, p.y);
@@ -414,6 +433,7 @@ export class Game {
     const p = this.p, hs = this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
     const mx = input.mx, my = input.my;
     this.zHint = p.zs;
+    this.mAim = this.mouseAim();
     if (consume('map')) this.hideMap = !this.hideMap;
     if (consume('dash') && p.dashCdT <= 0 && !p.mv) {
       const l = Math.hypot(mx, my);
@@ -429,6 +449,7 @@ export class Game {
       if (m.t <= 0) { p.mv = null; p.hop = 0; m.end(); }
     } else if (p.dashT > 0) {
       p.dashT -= dt; this.world.move(p, p.dvx * 300 * dt, p.dvy * 300 * dt);
+      if (p.perfDash !== p.dashId) this.checkPerfect();
       this.spark(p.x, p.y - 10, 1, '#ff8a4a', 0, 0.25, 3, true);
       if (this.bonus('wrath', 3)) this.near(p.x, p.y, 20, (e) => {
         if (e.dashHit === p.dashId || e.golden || Math.hypot(e.x - p.x, e.y - p.y) > e.r + 10) return;
@@ -436,6 +457,7 @@ export class Game {
       });
     } else this.world.move(p, mx * p.speed * hs * dt, my * p.speed * hs * dt);
     p.dashCdT -= dt; p.inv -= dt; p.muzzle -= dt; p.specCdT -= dt; p.punch -= dt; p.swing -= dt;
+    if (p.windT > 0) { p.windT -= dt; if (p.windT <= 0) this.hammerSmash(); }
     if (consume('spec') && p.specCdT <= 0 && !p.mv && p.car <= 0) this.special();
     if (consume('ult') && this.ult >= 100 && !this.ultFx) this.ultimate();
     this.updateUlt(dt);
@@ -489,6 +511,24 @@ export class Game {
       this.grid[cy * gw + cx].push(e);
     }
   }
+  // Desktop: if the mouse moved in the last 2.5s, it steers your attacks (aim assist picks demons near the cursor's direction).
+  mouseAim() {
+    if (isTouch || !this.vw || performance.now() - mouse.t > 2500) return null;
+    const c = this.cvs || (this.cvs = document.getElementById('game')), b = c.getBoundingClientRect(), p = this.p;
+    const wx = this.cam.x - this.vw / 2 + (mouse.x - b.left) / b.width * this.vw, wy = this.cam.y - this.vh / 2 + (mouse.y - b.top) / b.height * this.vh;
+    return Math.atan2(wy - (p.y - 11 - p.zs), wx - p.x);
+  }
+  // freeze the game for a few frames so heavy hits land (rate-limited so fists don't stutter)
+  stop(s) { if (this.time - this.lastStop < 0.35) return; this.lastStop = this.time; this.hitstop = Math.min(0.09, Math.max(this.hitstop, s)); }
+  // Dashing through a lunging demon or a fireball: slow motion, +50% damage for 1.5s, dash refund.
+  checkPerfect() {
+    const p = this.p; let hit = false;
+    this.near(p.x, p.y, 40, (e) => { if ((e.wind > 0 || e.lt > 0) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + 16) { hit = true; return true; } });
+    if (!hit) for (const b of this.ebullets) if (Math.abs(b.x - p.x) < 14 && Math.abs(b.y - (p.y - 8)) < 16) { hit = true; break; }
+    if (!hit) return;
+    p.perfDash = p.dashId; p.perfectT = this.time + 1.5; p.dashCdT *= 0.3; this.slowT = 0.35;
+    this.text(p.x, p.y - 36, 0, '#7affe0', true, '✨ PERFECT!'); this.ring(p.x, p.y, 30, '#7affe0'); sfx.level();
+  }
   near(x, y, r, fn) {
     const gw = this.gw, gh = this.gh;
     const x0 = clamp(((x - r) / CELL) | 0, 0, gw - 1), x1 = clamp(((x + r) / CELL) | 0, 0, gw - 1);
@@ -499,7 +539,9 @@ export class Game {
     }
   }
   // ───────── spawning ─────────
-  hpMul() { return (this.L.hpm || 1) * (1 + Math.min(this.t, 300) / 300 * 1.2) * this.mod.hpMul; }
+  // Enemy HP climbs over the level (×3 at 6 min) and with your hero level (+4% per level), so a strong build still has to fight.
+  hpMul() { return (this.L.hpm || 1) * (1 + Math.min(this.t, 360) / 180) * (1 + 0.04 * (this.lvl - 1)) * this.mod.hpMul; }
+  ramp() { return Math.min(this.t, 300) / 300; } // 0 → 1 over the first 5 minutes of a level
   spawnPos(fly) {
     const p = this.p, W = this.world;
     for (let k = 0; k < 10; k++) {
@@ -515,9 +557,10 @@ export class Game {
     const d = ET[type], hm = this.hpMul() * (elite ? 8 : 1);
     const sc = elite ? 1.4 : 1;
     const e = {
-      id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12),
-      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.3) * (elite ? 1.5 : 1) * this.heatDmg, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
+      id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12) * (1 + 0.3 * this.ramp()),
+      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.35) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
       kx: 0, ky: 0, flash: 0, hitCd: 0, burnT: 0, burnDps: 0, burnTick: 0, dk: 0, shoot: d.shoot || 0, shootT: d.shoot ? rand(1, d.shoot) : 0, ducks: 0,
+      lunge: d.lunge || (elite && !d.fly ? 1 : 0), lungeCd: rand(0.5, 2), wind: 0, lt: 0, la: 0, stag: 0,
     };
     e.hy = S[d.spr].h * sc * 0.45 + e.fly;
     e.lv = this.world.hAt(x, y); e.zs = this.world.zAt(x, y, e.lv);
@@ -526,7 +569,7 @@ export class Game {
   }
   updateSpawns(dt) {
     const L = this.L, t = this.t;
-    let rate = L.rate(t) * this.mod.spawnMul;
+    let rate = L.rate(t) * this.mod.spawnMul * (1 + 0.5 * this.ramp());
     if (this.boss) rate *= 0.45;
     this.spawnAcc += rate * dt;
     const table = L.spawns(t).filter((s) => s[1] > 0);
@@ -540,7 +583,7 @@ export class Game {
     // elites
     this.eliteT -= dt * this.mod.eliteMul;
     if (this.eliteT <= 0) {
-      this.eliteT = 45;
+      this.eliteT = Math.max(16, 40 - t * 0.08); // elites come faster as the level goes on
       const type = pick(table)[0], pos = this.spawnPos(!!ET[type].fly);
       if (pos) { const e = this.spawnEnemy(type, pos[0], pos[1], true); e.ducks = 1; }
     }
@@ -634,22 +677,30 @@ export class Game {
 
   // ───────── enemies ─────────
   updateEnemies(dt) {
-    const p = this.p, W = this.world, sl = this.slow * this.mod.haste;
+    const p = this.p, W = this.world, sl = this.slow * this.mod.haste, kd = Math.exp(-dt * 9), now = this.time;
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.flash -= dt;
       if (e.boss) { this.updateDragon(e, dt); continue; }
       if (e.golden) { this.updateGolden(e, dt); continue; }
       if (e.rift) { this.updateRift(e, dt); continue; }
-      if (e.frz > this.time) { e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= 0.86; e.ky *= 0.86; if (!e.fly) W.collide(e); continue; }
+      if (e.frz > now) { e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= kd; e.ky *= kd; if (!e.fly) W.collide(e); continue; }
       let dx = p.x - e.x, dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       let vx, vy;
       const fi = e.fly ? -1 : W.flowAt(e.x, e.y);
       if (fi >= 0 && d > 20) { vx = W.fx[fi]; vy = W.fy[fi]; } else { vx = dx / d; vy = dy / d; }
-      const s = e.spd * sl;
+      let s = e.spd * sl;
+      // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
+      if (e.lunge) {
+        e.lungeCd -= dt;
+        if (e.lt > 0) { e.lt -= dt; vx = Math.cos(e.la); vy = Math.sin(e.la); s = 250 * sl; if (Math.random() < 0.5) this.spark(e.x, e.y - 4, 1, '#ff6a4a', 10, 0.25, 2, true); }
+        else if (e.wind > 0) { e.wind -= dt; s = 0; if (e.wind <= 0) { e.lt = 0.2; e.hitCd = 0; } }
+        else if (e.lungeCd <= 0 && d < 56 + e.r && Math.abs(e.zs - p.zs) < 8 && e.stag < now) { e.wind = e.type === 'brute' ? 0.6 : 0.42; e.la = Math.atan2(dy, dx); e.lungeCd = rand(2.4, 3.4); }
+      }
+      if (e.stag > now) { s = 0; e.hitCd = Math.max(e.hitCd, 0.1); } // staggered: no chasing, no biting
       e.x += (vx * s + e.kx) * dt; e.y += (vy * s + e.ky) * dt;
-      e.kx *= 0.86; e.ky *= 0.86;
+      e.kx *= kd; e.ky *= kd;
       // separation (cheap: only own cell)
       const cx = clamp((e.x / CELL) | 0, 0, this.gw - 1), cy = clamp((e.y / CELL) | 0, 0, this.gh - 1);
       const arr = this.grid[cy * this.gw + cx];
@@ -663,7 +714,7 @@ export class Game {
       // contact (ground demons can't bite you across a cliff)
       e.hitCd -= dt;
       if (d < e.r + p.r + 2 && (e.fly || Math.abs(e.zs - p.zs) < 8)) {
-        if (e.hitCd <= 0) { this.damagePlayer(e.dmg); e.hitCd = 0.6; }
+        if (e.hitCd <= 0) { this.damagePlayer(e.dmg * (e.lt > 0 ? 1.6 : 1)); e.hitCd = 0.6; }
         if (p.thorns) this.hurt(e, p.thorns * dt, { noText: true, raw: true });
       }
       // burn
@@ -789,6 +840,7 @@ export class Game {
       if (e.burnT > 0) d *= 1 + p.burnBonus + (this.bonus('fire', 3) ? 0.25 : 0);
       if (e.boss || e.type.startsWith('whelp')) d *= p.dragonDmg;
       if (this.bonus('wrath', 9) && p.hp < p.maxHp * 0.35) d *= 1.6;
+      if (p.perfectT > this.time) d *= 1.5;
       const hacked = e.hacked > this.time;
       if (hacked) d *= 1.5;
       if (o.canCrit && (o.forceCrit || Math.random() < p.crit + (hacked ? 0.25 : 0))) { d *= p.critMul; crit = true; }
@@ -796,7 +848,12 @@ export class Game {
     if (this.infinite) d = Infinity;
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
-    if (o.kb && !e.boss) { const a = o.kbA !== undefined ? o.kbA : Math.atan2(e.y - this.p.y, e.x - this.p.x); e.kx += Math.cos(a) * o.kb; e.ky += Math.sin(a) * o.kb; }
+    if (o.kb && !e.boss) {
+      const a = o.kbA !== undefined ? o.kbA : Math.atan2(e.y - this.p.y, e.x - this.p.x), kb = o.kb * (e.elite ? 0.4 : 1); // elites have poise
+      e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb;
+      if (o.kb >= 60 && (!e.elite || o.kb >= 150)) e.stag = Math.max(e.stag || 0, this.time + Math.min(0.4, 0.08 + o.kb / 800));
+      if (o.kb >= 150 && e.wind > 0) { e.wind = 0; e.lungeCd = 1.5; this.text(e.x, e.y - e.hy - 14, 0, '#9ae0ff', false, 'INTERRUPT!'); }
+    }
     if (!o.noText && (crit || this.infinite || Math.random() < 0.35 || e.boss)) this.text(e.x + rand(-4, 4), e.y - e.hy - 8, d, crit ? '#ffe23a' : o.color || '#fff', crit);
     if (!o.echo && this.has('mirror') && Math.random() < 0.15) this.hurt(e, dmg, { ...o, echo: true });
     if (e.hp <= 0) this.kill(e);
@@ -897,9 +954,11 @@ export class Game {
   findTarget() {
     const p = this.p, rr = p.range * (p.lv > 0 ? 1.2 : 1); let best = null, bd = rr * rr;
     const g = this.golden; if (g && !g.dead && Math.hypot(g.x - p.x, g.y - p.y) < 150) return g;
+    const ma = this.mAim;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      const dx = e.x - p.x, dy = e.y - e.hy - p.y + 11, d2 = dx * dx + dy * dy;
+      const dx = e.x - p.x, dy = e.y - e.hy - p.y + 11; let d2 = dx * dx + dy * dy;
+      if (ma !== null) { const off = Math.abs(angDiff(Math.atan2(dy, dx), ma)); if (off > 0.75 && d2 > 1600) continue; d2 *= 1 + off * 2.5; } // stay near the cursor's direction
       if (d2 < bd) { bd = d2; best = e; }
     }
     return best;
@@ -919,13 +978,23 @@ export class Game {
         this.volley();
       }
     } else if (tg) this.meleeAttack(tg, hs);
-    else { p.fireT = Math.max(p.fireT, 0); if (input.mx || input.my) p.aim = Math.atan2(input.my, input.mx); }
+    else { p.fireT = Math.max(p.fireT, 0); if (p.windT <= 0) { if (this.mAim !== null) p.aim = this.mAim; else if (input.mx || input.my) p.aim = Math.atan2(input.my, input.mx); } }
     // orbiting ducks
-    const nd = w.ducks + this.extraDucks;
+    // Up to 6 per ring; extra ducks start a wider ring that spins the other way. A new duck eases into place
+    // instead of every duck teleporting to a new slot (that was the glitchy swarm).
+    const nd = w.ducks + this.extraDucks, orbs = this.orbs;
+    while (orbs.length < nd) orbs.push({ off: null, x: p.x, y: p.y, f: false });
+    orbs.length = nd;
+    for (let i = 0; i < nd; i++) {
+      const ring = (i / 6) | 0, inRing = Math.min(6, nd - ring * 6), dir = ring % 2 ? -1 : 1, o = orbs[i], slot = ((i % 6) / inRing) * TAU;
+      o.off = o.off === null ? slot : o.off + angDiff(slot, o.off) * Math.min(1, dt * 5);
+      const a = this.time * (2.6 / (1 + ring * 0.4)) * dir + o.off;
+      o.x = p.x + Math.cos(a) * (34 + ring * 16); o.y = p.y + Math.sin(a) * (24 + ring * 11); o.f = Math.cos(a + 1.57 * dir) < 0;
+    }
     if (nd > 0) {
       const dmg = (7 + w.ducks * 2) * (this.has('egg') ? 1 + 0.25 * nd : 1);
       for (let i = 0; i < nd; i++) {
-        const a = this.time * 2.6 + (i / nd) * TAU, x = p.x + Math.cos(a) * 34, y = p.y - 6 + Math.sin(a) * 24;
+        const x = orbs[i].x, y = orbs[i].y - 6;
         this.near(x, y, 16, (e) => {
           if (e.dk > this.time || Math.hypot(e.x - x, e.y - y) > e.r + 7) return;
           e.dk = this.time + 0.4; this.hurt(e, dmg, { kb: 70 });
@@ -1044,35 +1113,49 @@ export class Game {
     for (let i = this.bolts.length - 1; i >= 0; i--) { this.bolts[i].t -= dt; if (this.bolts[i].t <= 0) this.bolts.splice(i, 1); }
     for (let i = this.rings.length - 1; i >= 0; i--) { this.rings[i].t += dt; if (this.rings[i].t > 0.35) this.rings.splice(i, 1); }
   }
-  // Gatling Gauntlets: a stream of punches into a cone. Hellhammer: slow smashes with a big radius.
-  // Bullet cards still count: extra projectiles/pierce = more damage (and reach for the hammer).
+  // Melee is a 3-hit string: hit, hit, FINISHER (bigger, wider, knocks back, staggers, interrupts lunges, freeze-frame).
+  // Stop attacking for 0.8s and the string resets. Finishers take a little longer to recover from: commit to them.
+  // Gauntlets: two jabs then a two-fist haymaker. Sword: two slashes then a wide sweep. Hammer: wind-up, then smash; every 3rd cracks the ground.
+  // Bullet cards still count: extra projectiles/pierce = more damage (and reach).
   meleeAttack(tg, hs) {
     const p = this.p, W = this.wpn, fists = W.kind === 'fists', saber = W.kind === 'saber';
+    if (p.windT > 0) return;
     p.aim = Math.atan2(tg.y - p.y, tg.x - p.x);
     const reach = fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1));
     const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6);
     if (p.fireT > 0 || d > reach + (fists ? 8 : saber ? 12 : 20)) { p.fireT = Math.max(p.fireT, 0); return; }
-    p.fireT += 1 / (p.fireRate * (fists ? W.rate : saber ? 0.55 : 0.16) * (this.rageOn ? 1.5 : 1) * hs);
+    if (this.time - p.lastHit > 0.8) p.combo = 0;
+    const fin = p.combo === 2; p.combo = (p.combo + 1) % 3; p.lastHit = this.time; p.fin = fin;
+    p.fireT += (fin ? 1.4 : 1) / (p.fireRate * (fists ? W.rate : saber ? 0.55 : 0.16) * (this.rageOn ? 1.5 : 1) * hs);
     p.shots++; p.volleys++;
     const crit = this.bonus('lead', 3) && p.shots % 6 === 0, pm = 1 + 0.25 * (p.projectiles - 1) + 0.15 * p.pierce;
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
     if (saber) {
       if (W.red && !this.redSaber && this.lvl >= 12) { this.redSaber = true; p.dmgMul *= 1.35; UI.banner('🔴 RED LASER SWORD', 'It burns red now. +35% damage.', 2400, 'rage'); sfx.infinite(); }
-      p.swing = 0.18; p.punchSide = -p.punchSide;
-      const n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach, p.baseDmg * 2.3 * pm, 70, { cone: 1.3, a: p.aim, crit, quiet: true });
-      if (n) sfx.hit();
+      p.swing = p.swingT0 = fin ? 0.26 : 0.16; p.punchSide = -p.punchSide;
+      const n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach * (fin ? 1.3 : 1), p.baseDmg * 2.3 * pm * (fin ? 2.2 : 1), fin ? 160 : 70, { cone: fin ? 2.3 : 1.3, a: p.aim, crit: crit || fin, quiet: !fin });
+      if (n) { sfx.hit(); if (fin) { this.stop(0.05); this.shake = Math.max(this.shake, 3); } }
     } else if (fists) {
-      p.punch = 0.07; p.punchSide = -p.punchSide;
-      const n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, reach, p.baseDmg * W.dmg * pm, 45, { cone: W.cone, a: p.aim, crit, quiet: true });
-      this.spark(p.x + ca * (reach - 4), p.y + sa * (reach - 4) - 10, n ? 3 : 1, n ? '#ffe7a0' : '#ffffff', 50, 0.18, 2, true);
-      if (n) sfx.hit();
+      p.punch = p.punchT0 = fin ? 0.14 : 0.07; p.punchSide = -p.punchSide;
+      const r2 = reach + (fin ? 7 : 0), n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, r2, p.baseDmg * W.dmg * pm * (fin ? 2.6 : 1), fin ? 170 : 45, { cone: W.cone + (fin ? 0.4 : 0), a: p.aim, crit, quiet: !fin });
+      this.spark(p.x + ca * (r2 - 4), p.y + sa * (r2 - 4) - 10, n ? (fin ? 8 : 3) : 1, n ? '#ffe7a0' : '#ffffff', fin ? 110 : 50, 0.18, 2, true, 0, ca * 60, sa * 60);
+      if (n) { sfx.hit(); if (fin) { this.stop(0.03); this.shake = Math.max(this.shake, 3); sfx.smash(); } }
     } else {
-      p.swing = 0.25;
-      const cx = p.x + ca * 16, cy = p.y + sa * 16;
-      this.meleeHit(cx, cy, reach, p.baseDmg * 6 * pm, 170, { crit });
-      this.ring(cx, cy, reach, '#c08aff'); this.burst(cx, cy, 10, '#c9a07a', 90, 0.4); this.shake = Math.max(this.shake, 2.5); sfx.smash();
+      p.windT = 0.14; p.pend = { fin, crit, pm, reach }; // the smash lands when the wind-up ends (hammerSmash)
     }
     if (p.psalm && p.volleys % 20 === 0) for (let k = 0; k < 16; k++) this.bullet(p.x, p.y - 11, (k / 16) * TAU, 1.5, p.zs);
+  }
+  hammerSmash() {
+    const p = this.p, s = p.pend; p.pend = null; if (!s) return;
+    p.swing = 0.25;
+    const ca = Math.cos(p.aim), sa = Math.sin(p.aim), R = s.reach * (s.fin ? 1.45 : 1), cx = p.x + ca * 16, cy = p.y + sa * 16;
+    const n = this.meleeHit(cx, cy, R, p.baseDmg * 6 * s.pm * (s.fin ? 1.8 : 1), s.fin ? 240 : 170, { crit: s.crit });
+    this.ring(cx, cy, R, '#c08aff'); this.burst(cx, cy, s.fin ? 18 : 10, '#c9a07a', s.fin ? 130 : 90, 0.4);
+    if (s.fin) { // ground crack: a short stun around the impact
+      this.ring(cx, cy, R * 0.6, '#ffffff');
+      this.near(cx, cy, R + 12, (e) => { if (!e.boss && !e.golden && Math.hypot(e.x - cx, e.y - cy) < R + e.r) e.frz = Math.max(e.frz || 0, this.time + 0.5); });
+    }
+    this.shake = Math.max(this.shake, s.fin ? 6 : 3); if (n) this.stop(s.fin ? 0.07 : 0.035); sfx.smash();
   }
   // hit every demon in a circle (optionally a cone). ids: a Set so a sweep hits each demon once. Returns hits.
   meleeHit(x, y, r, dmg, kb, o = {}) {
@@ -1090,7 +1173,7 @@ export class Game {
     if (this.boss && !this.boss.dead) hit(this.boss);
     return n;
   }
-  aimAngle() { const p = this.p, tg = this.target; return tg && !tg.dead ? Math.atan2(tg.y - p.y, tg.x - p.x) : input.mx || input.my ? Math.atan2(input.my, input.mx) : p.face > 0 ? 0 : Math.PI; }
+  aimAngle() { const p = this.p, tg = this.target; return tg && !tg.dead ? Math.atan2(tg.y - p.y, tg.x - p.x) : this.mAim !== null ? this.mAim : input.mx || input.my ? Math.atan2(input.my, input.mx) : p.face > 0 ? 0 : Math.PI; }
   bladeCol() { return this.redSaber ? '#ff3a3a' : this.wpn.blade || '#5aff6a'; }
   // stun pulse used by claps, laughs, dances and pop quizzes
   clap(r, dmg, frz, quiet) {
@@ -1116,7 +1199,7 @@ export class Game {
   powerTick(dt) {
     const p = this.p, k = this.power;
     this.wt.pw = (this.wt.pw || 0) - dt;
-    if (k === 'clap' && this.wt.pw <= 0) { this.wt.pw = 0.5; this.clap(70 * p.area, 14 + this.lvl, 0.8); p.punch = 0.08; }
+    if (k === 'clap' && this.wt.pw <= 0) { this.wt.pw = 0.5; this.clap(70 * p.area, 14 + this.lvl, 0.8); p.punch = p.punchT0 = 0.08; p.fin = true; }
     else if (k === 'hack' && Math.random() < 0.4) this.spark(p.x + rand(-8, 8), p.y - 22, 1, '#5aff8a', 30, 0.4, 2, true, -60);
     else if (k === 'prayer') {
       this.heal(p.maxHp * 0.07 * dt, true);
@@ -1190,7 +1273,7 @@ export class Game {
         if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < 110) tg.push(this.boss);
         tg.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
         for (const e of tg.slice(0, 3)) { this.hurt(e, p.baseDmg * 3, { canCrit: true, kb: 60, noText: Math.random() < 0.7 }); this.spark(e.x + rand(-5, 5), e.y - e.hy, 3, pick(['#ffe07a', '#ff6a3a', '#fff']), 70, 0.2, 3, true); }
-        p.punch = 0.04; p.punchSide = -p.punchSide; if (tg.length) sfx.hit();
+        p.punch = p.punchT0 = 0.05; p.fin = false; p.punchSide = -p.punchSide; if (tg.length) sfx.hit();
         if (tg[0]) p.aim = Math.atan2(tg[0].y - p.y, tg[0].x - p.x);
       } else if (f.k === 'missiles' && f.acc <= 0) {
         f.acc = 0.08; const e = pick(this.enemies.filter((x) => !x.dead)) || this.boss;
@@ -1329,7 +1412,8 @@ export class Game {
     T.z = this.world ? this.world.hAt(x, y + 20) * LH : 0;
   }
   updateParticles(dt) {
-    for (const P of this.particles) { if (P.life <= 0) continue; P.life -= dt; P.x += P.vx * dt; P.y += P.vy * dt; P.vy += P.grav * dt; P.vx *= 0.97; P.vy *= 0.97; }
+    const f = Math.exp(-dt * 1.83);
+    for (const P of this.particles) { if (P.life <= 0) continue; P.life -= dt; P.x += P.vx * dt; P.y += P.vy * dt; P.vy += P.grav * dt; P.vx *= f; P.vy *= f; }
     for (const T of this.texts) if (T.life > 0) { T.life -= dt; T.y -= 22 * dt; }
   }
 
@@ -1338,7 +1422,7 @@ export class Game {
   draw(ctx, W, H) {
     if (!this.world) { ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, W, H); return; }
     const p = this.p, Wd = this.world;
-    this.viewR = Math.hypot(W, H) / 2;
+    this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
     const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0;
     const cx = Math.round(this.cam.x - W / 2 + sx), cy = Math.round(this.cam.y - H / 2 + sy);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + H + m + 40;
@@ -1447,8 +1531,7 @@ export class Game {
     ctx.globalAlpha = 1;
     for (const al of this.allies) { const a = t * 1.8 + al.a; spr(ctx, 'friend', p.x + Math.cos(a) * 46, py + Math.sin(a) * 30, Math.floor(t * 8) % 2, Math.cos(a + 1.57) < 0); }
     // orbit ducks
-    const nd = this.w.ducks + this.extraDucks;
-    for (let i = 0; i < nd; i++) { const a = t * 2.6 + (i / nd) * TAU; spr(ctx, 'orbit', p.x + Math.cos(a) * 34, py - 2 + Math.sin(a) * 24, 0, Math.cos(a + 1.57) < 0); }
+    for (const o of this.orbs) spr(ctx, 'orbit', o.x, o.y - p.zs - 2, 0, o.f);
     // additive projectiles
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = this.infinite ? '#ff9ad0' : '#ffd25a'; ctx.lineWidth = 2; ctx.beginPath();
@@ -1543,12 +1626,16 @@ export class Game {
   drawPlayer(ctx) {
     const p = this.p, y = p.y - p.zs;
     if (p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0) return;
-    const flip = this.target ? Math.cos(p.aim) < 0 : p.face < 0;
+    const flip = this.target || this.mAim !== null ? Math.cos(p.aim) < 0 : p.face < 0;
     if (p.car > 0) { drawSedan(ctx, p.x, y + 1, p.face, true); drawGun(ctx, p.x + 2, y - 15, p.aim, p.muzzle > 0); return; }
     const moving = input.mx || input.my, hy = y - p.hop;
     if (this.power === 'prayer' && this.rageOn) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,170,0.25)'; ctx.beginPath(); ctx.arc(p.x, hy - 16, 26, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, hy - 40, 7, 2.5, 0, 0, TAU); ctx.stroke(); }
     const body = () => spr(ctx, 'dacius', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, p.spin > 0 ? Math.floor(p.spin * 30) % 2 === 0 : flip, p.dashT > 0 || !!p.mv);
-    const dw = this.wpn.draw, aimA = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, behind = Math.sin(aimA) < -0.35 && p.spin <= 0;
+    if (this.mAim !== null && this.wpn.kind !== 'gun') { // where your next swing will land
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, hy - 4, 30, p.aim - 0.6, p.aim + 0.6); ctx.stroke();
+    }
+    if (p.perfectT > this.time) { ctx.strokeStyle = '#7affe0'; ctx.globalAlpha = 0.5 + Math.sin(this.time * 20) * 0.3; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, y, 11, 4.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+    const dw = this.wpn.draw, aimA = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, behind = Math.sin(aimA) < -0.35 && p.spin <= 0;
     if (!behind) body();
     this.drawWeapon(ctx, p, hy, flip, moving, dw);
     if (behind) body();
@@ -1556,13 +1643,13 @@ export class Game {
   drawWeapon(ctx, p, hy, flip, moving, dw) {
     const fs = flip ? -1 : 1, shY = hy - 13, sway = moving ? Math.sin(p.walk * Math.PI) * 1.5 : Math.sin(this.time * 3) * 0.6;
     if (dw === 'saber') {
-      const base = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, k = clamp(p.swing / 0.18, 0, 1);
-      const rest = flip ? Math.PI + 0.9 : -0.9, from = base - 1.1 * p.punchSide, to = base + 1.1 * p.punchSide;
+      const base = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, k = clamp(p.swing / p.swingT0, 0, 1), arc = p.fin ? 1.9 : 1.1;
+      const rest = flip ? Math.PI + 0.9 : -0.9, from = base - arc * p.punchSide, to = base + arc * p.punchSide;
       const a = p.spin > 0 ? this.time * 30 : k > 0 ? lerp(to, from, k) : lerp(rest, base, 0.35);
       const sx = p.x + 8 * fs, reachK = k > 0 ? 1 : 0.55, hx = sx + Math.cos(a) * 9 * reachK, hy2 = shY + 3 + Math.sin(a) * 6 * reachK + sway;
       drawArm(ctx, p.x - 8 * fs, shY, p.x - 4 * fs, shY + 8 + sway);
       drawArm(ctx, sx, shY, hx, hy2);
-      drawSaber(ctx, hx, hy2, a, this.bladeCol(), 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
+      drawSaber(ctx, hx, hy2, a, this.bladeCol(), p.fin && k > 0 ? 36 : 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
     } else if (dw === 'scissors') {
       const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 10 : 6;
       const sx = p.x + 8 * fs, hx = sx + Math.cos(a) * ext, hy2 = shY + 4 + Math.sin(a) * 4 + sway;
@@ -1579,20 +1666,22 @@ export class Game {
     } else if (dw === 'gun2') {
       for (const s2 of [-1, 1]) drawGun(ctx, p.x + s2 * 6, hy - 11 + s2, p.aim, p.muzzle > 0, this.wpn.gun);
     } else if (dw === 'fists') {
-      const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, fury = this.ultFx && this.ultFx.k === 'fury', ca = Math.cos(a), sa = Math.sin(a);
+      const a = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, fury = this.ultFx && this.ultFx.k === 'fury', ca = Math.cos(a), sa = Math.sin(a);
       // the arm further from the camera (the one punching less) is drawn first
       const sides = [p.punchSide === 1 ? -1 : 1, p.punchSide];
       for (const side of sides) {
-        const punching = p.punch > 0 && side === p.punchSide, k = punching ? Math.sin(Math.PI * clamp(1 - p.punch / 0.07, 0, 1) * 0.5 + Math.PI * 0.5) : 0;
+        // a punch snaps out in the first 30% and eases back; the haymaker throws both fists
+        const punching = p.punch > 0 && (side === p.punchSide || p.fin), u = clamp(1 - p.punch / p.punchT0, 0, 1), k = punching ? (u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7 * 0.8) : 0;
         const sx = p.x - Math.sin(a) * side * 7, sy = shY + Math.cos(a) * side * 2;
-        const ext = punching ? (fury ? 22 : 19) * (0.55 + 0.45 * k) : 8 + (side === 1 ? sway : -sway);
+        const ext = punching ? (fury ? 22 : p.fin ? 23 : 19) * (0.45 + 0.55 * k) : 8 + (side === 1 ? sway : -sway);
         const hx = sx + ca * ext - sa * side * (punching ? 1 : 3), hy2 = sy + 4 + sa * ext * 0.7 + ca * side * (punching ? 0 : 1);
         drawArm(ctx, sx, sy, hx - ca * 4, hy2 - sa * 3);
         drawFist(ctx, hx, hy2, a, punching ? k : 0);
       }
     } else if (dw === 'hammer') {
       const idle = flip ? -Math.PI / 2 - 0.7 : -Math.PI / 2 + 0.7, k = clamp(p.swing / 0.25, 0, 1);
-      const ha = p.mv ? (flip ? -2.4 : -0.7) : lerp(idle, p.aim, k), hx = p.x + 6 * fs, hy2 = hy - 12 + sway * 0.5;
+      const raised = flip ? -Math.PI / 2 + 0.9 : -Math.PI / 2 - 0.9, wk = 1 - clamp(p.windT / 0.14, 0, 1); // wind-up: hammer pulled back overhead
+      const ha = p.mv ? (flip ? -2.4 : -0.7) : p.windT > 0 ? lerp(idle, raised, wk) : lerp(idle, p.aim, k), hx = p.x + 6 * fs, hy2 = hy - 12 + sway * 0.5;
       drawArm(ctx, p.x - 8 * fs, shY, hx - Math.cos(ha) * 3, hy2 - Math.sin(ha) * 3);
       drawArm(ctx, p.x + 8 * fs, shY, hx, hy2);
       drawHammer(ctx, hx, hy2, ha);
@@ -1625,9 +1714,14 @@ export class Game {
       else if (e.slowT > 0) { ctx.fillStyle = '#9ae0ff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLOWED', e.x, y - 42); }
       return;
     } else {
+      if (e.wind > 0) { // lunge telegraph: red wedge on the ground and a "!"
+        const r0 = 30 + e.r * 2, k = 1 - e.wind / (e.type === 'brute' ? 0.6 : 0.42);
+        ctx.globalAlpha = 0.18 + 0.3 * k; ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(e.x, y); ctx.arc(e.x, y, r0 * (0.5 + 0.5 * k), e.la - 0.45, e.la + 0.45); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ff3a2a'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', e.x, y - e.fly - S[e.spr].h * e.scale - 6);
+      }
       if (e.elite) { ctx.strokeStyle = `hsl(${(t * 200) % 360},100%,60%)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(e.x, y, e.r + 3, (e.r + 3) * 0.45, 0, 0, TAU); ctx.stroke(); }
       const frz = e.frz > t0;
-      spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0, e.scale);
+      spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale);
       if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
       if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
     }

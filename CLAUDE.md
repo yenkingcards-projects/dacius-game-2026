@@ -101,6 +101,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - **Infinite combos** in normal play only appear on stage 3, the boss level. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
 - The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden.
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
+- **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 
 ## Code conventions

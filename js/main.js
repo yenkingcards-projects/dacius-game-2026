@@ -70,7 +70,7 @@ function heroSelect() {
         <div class="hrow hw">${wp} <small>${c.trees.length} skill paths</small></div>
         <div class="hstat">${pf.runs ? `${pf.runs} runs · ${pf.dragonKills || 0} bosses · ${c.words.currency.icon} ${pf.scales || 0}` : 'New hero'}</div></button>`;
     }).join('');
-    const pn = UI.openPanel(`<h2 class="ptitle">Choose Your Hero</h2><p class="psub">Every hero has their own home, family, weapons, skill paths and save. 🤝 <b>Fellowship:</b> each other hero who has beaten a boss gives everyone +4% damage.</p><div class="heroes">${cards}</div>`, 'choose heroes-panel');
+    const pn = UI.openPanel(`<h2 class="ptitle">Choose Your Hero</h2><p class="psub">Every hero has their own home, family, weapons, skill paths and save. 🤝 <b>Fellowship:</b> each other hero who has beaten a boss gives everyone +4% damage.</p><div class="heroes">${cards}</div>`, 'choose heroes-panel', true);
     pn.querySelectorAll('.hero').forEach((b) => {
       b.querySelector('.hport').appendChild(heroPortrait(CHARACTERS[b.dataset.id].look, 3));
       b.addEventListener('click', () => { UI.closePanel(); sfx.card(); res(b.dataset.id); });
