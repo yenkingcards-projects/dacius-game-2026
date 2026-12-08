@@ -4,7 +4,10 @@
 //
 // Tile types (this.g): 0 ground, 1 lava, 2 wall/rock, 3 room floor.
 // this.hgt = height level, this.st = stair dir (0 none, 1 = climb going north, 2 = climb going south).
-// A tile is walkable from level L if lo[i] <= L <= hi[i] (stairs span two levels).
+// Stairs are 3 wide and 2 tiles deep (this.sk: 0 = low segment, 1 = high segment), railed on both
+// sides: you can only get on or off at the two ends. Every stair tile has hgt = the top level.
+// Movement is tile-based: step(i, j) is the one walk rule (flow field and collision both use it),
+// so anything that fits through a 3-wide stair can always climb it.
 import { mulberry32, cv, clamp, TAU } from './util.js';
 import { R, E, P } from './sprites.js';
 
@@ -76,7 +79,9 @@ export class World {
       }
     }
     this.lava = []; this.walkable = 0;
-    for (let i = 0; i < W * H; i++) { if (!seen[i]) { g[i] = 2; this.st[i] = 0; lo[i] = hi[i] = hgt[i]; } if (g[i] === 1) this.lava.push(i); if (g[i] !== 2) this.walkable++; }
+    for (let i = 0; i < W * H; i++) { if (!seen[i]) { g[i] = 2; this.st[i] = 0; this.sk[i] = 0; lo[i] = hi[i] = hgt[i]; } if (g[i] === 1) this.lava.push(i); if (g[i] !== 2) this.walkable++; }
+    this.stairs = []; // top-left tile of each staircase
+    for (let i = 0; i < W * H; i++) if (this.st[i] && this.sk[i] && !(this.st[i - 1] && this.sk[i - 1])) this.stairs.push(i);
     // drop any room that got cut off (its tiles are rock now)
     this.rooms = this.rooms.filter((r) => {
       if (seen[(r.y + 2) * W + r.x + 2]) return true;
@@ -90,19 +95,29 @@ export class World {
     this.render(mulberry32(seed + 99));
     this.buildMini();
   }
-  // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except through a stair's
-  // two ends: its low end (the tile in front of it) and its high end (plateau behind or beside it).
+  // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:
+  // its low end meets the ground one level down, its high end the plateau. Stair sides are railed.
   step(i, j) {
-    const g = this.g, st = this.st, h = this.hgt, W = this.w;
+    const g = this.g, st = this.st, sk = this.sk, h = this.hgt, W = this.w;
     if (g[i] === 2 || g[j] === 2) return false;
     const si = st[i], sj = st[j];
     if (!si && !sj) return h[i] === h[j];
     const d = j - i, horiz = d === 1 || d === -1, vert = d === W || d === -W;
-    if (si && sj) return horiz && si === sj && h[i] === h[j];
-    const s = si ? i : j, o = si ? j : i;
-    if (horiz) return h[o] === h[s];
-    if (!vert) return false;
-    return o === (st[s] === 1 ? s + W : s - W) ? h[o] === h[s] - 1 : h[o] === h[s];
+    if (!horiz && !vert) return false;
+    if (si && sj) return si === sj && h[i] === h[j] && (horiz ? sk[i] === sk[j] : sk[i] !== sk[j]);
+    if (horiz) return false;
+    const s = si ? i : j, o = si ? j : i, up = st[s] === 1 ? -W : W;
+    return sk[s] ? o === s + up && h[o] === h[s] : o === s - up && h[o] === h[s] - 1;
+  }
+  // can a mover standing on tile c overlap tile j? (neighbours only; diagonals need a 2-step path)
+  open(c, j) {
+    if (j < 0 || j >= this.g.length || this.g[j] === 2) return false;
+    if (j === c) return true;
+    const W = this.w, dx = (j % W) - (c % W), dy = ((j / W) | 0) - ((c / W) | 0);
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
+    if (!dx || !dy) return this.step(c, j);
+    const a = c + dx, b = c + dy * W;
+    return (this.step(c, a) && this.step(a, j)) || (this.step(c, b) && this.step(b, j));
   }
   // cellular-automaton smoothing of a 0/1 mask (kills noise specks and 1-tile spurs)
   smooth(m, passes) {
@@ -188,10 +203,11 @@ export class World {
       for (let n = 0; n < 220 && (x !== cx || y !== cy); n++) { dig(x, y); if (x !== cx && (n % 2 || y === cy)) x += Math.sign(cx - x); else y += Math.sign(cy - y); }
     }
   }
-  // Every plateau gets 3-wide staircases with a clear landing at both ends. South-facing stairs
+  // Every plateau gets 3-wide, 2-deep staircases with a clear landing at both ends: the high step is
+  // the plateau's edge row, the low step is cut into the ground in front of it. South-facing stairs
   // (you see them head-on) are preferred; a plateau no stair can reach is flattened, not orphaned.
   placeStairs(rng) {
-    const { w: W, h: H, g, hgt } = this, st = (this.st = new Uint8Array(W * H));
+    const { w: W, h: H, g, hgt } = this, st = (this.st = new Uint8Array(W * H)), sk = (this.sk = new Uint8Array(W * H));
     const walk = (i) => i >= 0 && i < W * H && g[i] !== 2;
     for (const h of [1, 2, 1]) { // level 1 first so level-2 stairs land on real level-1 ground; then mop up
       const comp = new Int32Array(W * H).fill(-1), q = new Int32Array(W * H);
@@ -206,30 +222,30 @@ export class World {
         if (tiles.some((t) => st[t])) continue; // already has stairs (second pass)
         if (tiles.length < (h === 2 ? 16 : 24)) { for (const t of tiles) hgt[t] = h - 1; continue; } // too small to bother climbing
         const top = (j) => comp[j] === s && g[j] !== 1 && !st[j];
-        const low = (j) => walk(j) && hgt[j] === h - 1 && g[j] !== 1 && !st[j];
+        const low = (j) => j >= 0 && j < W * H && g[j] === 0 && hgt[j] === h - 1 && !st[j];
         const cands = [];
         for (const t of tiles) {
           const y = (t / W) | 0;
-          if (y < 4 || y > H - 5) continue;
+          if (y < 5 || y > H - 6) continue;
           const row = [t, t + 1, t + 2];
           if (!row.every(top)) continue;
           // st 1: low ground south (in front), landing north. st 2: the reverse.
-          if (row.every((k) => low(k + W) && low(k + 2 * W) && top(k - W))) cands.push([t, 1]);
-          else if (row.every((k) => low(k - W) && low(k - 2 * W) && top(k + W))) cands.push([t, 2]);
+          if (row.every((k) => top(k - W) && low(k + W) && low(k + 2 * W) && low(k + 3 * W))) cands.push([t, 1]);
+          else if (row.every((k) => top(k + W) && low(k - W) && low(k - 2 * W) && low(k - 3 * W))) cands.push([t, 2]);
         }
         const want = Math.min(4, 1 + Math.floor(tiles.length / 90)), chosen = [];
         cands.sort((a, b) => (a[1] - b[1]) || rng() - 0.5);
         for (const [t, d] of cands) {
           if (chosen.length >= want) break;
-          const x = t % W, y = (t / W) | 0;
+          const x = t % W, y = (t / W) | 0, lowRow = d === 1 ? W : -W;
           if (chosen.some((c) => Math.abs(c % W - x) + Math.abs(((c / W) | 0) - y) < 12)) continue;
-          chosen.push(t); st[t] = st[t + 1] = st[t + 2] = d;
+          if (![t, t + 1, t + 2].every((k) => low(k + lowRow) && low(k + 2 * lowRow))) continue; // a neighbour took it
+          chosen.push(t);
+          for (const k of [t, t + 1, t + 2]) { st[k] = d; sk[k] = 1; st[k + lowRow] = d; sk[k + lowRow] = 0; hgt[k + lowRow] = h; }
         }
         if (!chosen.length) for (const t of tiles) hgt[t] = h - 1; // unreachable: flatten
       }
     }
-    this.stairs = [];
-    for (let i = 0; i < W * H; i++) if (st[i] && !st[i - 1]) this.stairs.push(i);
   }
   roomAt(x, y) {
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
@@ -281,15 +297,14 @@ export class World {
   tileAt(x, y) { return this.tile(Math.floor(x / TS), Math.floor(y / TS)); }
   solid(tx, ty) { return this.tile(tx, ty) === 2; }
   hAt(x, y) { const i = this.idx(x, y); return i < 0 ? 0 : this.hgt[i]; }
-  // visual height (px) of something standing at x,y on level lv; stairs interpolate smoothly
+  // visual height (px) of something standing at x,y on level lv; stairs ramp smoothly over both tiles
   zAt(x, y, lv = this.hAt(x, y)) {
     const i = this.idx(x, y);
-    if (i >= 0 && this.st[i] && lv >= this.lo[i] && lv <= this.hi[i]) {
-      const fy = (y / TS) % 1, h = this.hgt[i];
-      return (this.st[i] === 1 ? h - fy : h - 1 + fy) * LH;
-    }
+    if (i >= 0 && this.st[i]) return (this.hgt[i] - 1 + this.climb(i, y)) * LH;
     return lv * LH;
   }
+  // 0 at a stair's bottom edge, 1 at its top edge
+  climb(i, y) { const fy = (y / TS) % 1; return ((this.st[i] === 1 ? 1 - fy : fy) + this.sk[i]) / 2; }
 
   render(rng) {
     const { w: W, h: H, th, hgt, st } = this;
@@ -322,28 +337,7 @@ export class World {
         }
         continue;
       }
-      if (st[i]) { // staircase: st 1 faces the camera (climb north), st 2 is a recess going down to the north
-        const mid = st[i - 1] && st[i + 1];
-        if (st[i] === 1) {
-          const len = TS + LH, n = 6;
-          for (let k = 0; k < n; k++) {
-            const yy = y + (k * len) / n;
-            R(g, x, yy, TS, Math.ceil(len / n), k % 2 ? th.stair[0] : th.stair[1]);
-            R(g, x, yy, TS, 1, '#ffffff40');
-          }
-          if (!st[i - 1]) R(g, x - 1, y - 4, 3, len + 4, '#c9a14a');
-          if (!st[i + 1]) R(g, x + TS - 2, y - 4, 3, len + 4, '#c9a14a');
-          if (mid) for (let k = 0; k < 2; k++) { const cy = y + 6 + k * 8; R(g, x + 7, cy, 2, 1, '#fff6'); R(g, x + 5, cy + 1, 2, 1, '#fff6'); R(g, x + 9, cy + 1, 2, 1, '#fff6'); }
-        } else {
-          const y0 = y + LH, len = TS - LH, n = 3;
-          R(g, x, y, TS, LH, '#00000040');
-          for (let k = 0; k < n; k++) { const yy = y0 + (k * len) / n; R(g, x, yy, TS, Math.ceil(len / n), k % 2 ? th.stair[0] : th.stair[1]); R(g, x, yy, TS, 1, '#00000050'); }
-          if (!st[i - 1]) R(g, x - 1, y, 3, TS, '#c9a14a');
-          if (!st[i + 1]) R(g, x + TS - 2, y, 3, TS, '#c9a14a');
-          if (mid) { R(g, x + 7, y + 4, 2, 1, '#fff6'); R(g, x + 5, y + 3, 2, 1, '#fff6'); R(g, x + 9, y + 3, 2, 1, '#fff6'); }
-        }
-        continue;
-      }
+      if (st[i]) { this.drawStair(g, i, tx, ty); continue; }
       if (t === 3) {
         R(g, x, y, TS, TS, th.floor[(tx + ty) % 2]);
         R(g, x, y, TS, 1, th.floor[2]); R(g, x, y, 1, TS, th.floor[2]);
@@ -356,7 +350,7 @@ export class World {
         R(g, x, y, TS, TS, th.ground[(rng() * th.ground.length) | 0]);
         for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 15) | 0), 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? th.ground[2] : th.rock[0]);
         if (rng() < 0.12) { g.strokeStyle = th.rock[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + rng() * 16); g.lineTo(x + 8, y + rng() * 16); g.lineTo(x + 14, y + rng() * 16); g.stroke(); }
-        if (hgt[i]) R(g, x, y, TS, TS, `rgba(255,225,190,${0.1 * hgt[i]})`);
+        if (hgt[i]) R(g, x, y, TS, TS, `rgba(255,225,190,${0.15 * hgt[i]})`);
         g.fillStyle = 'rgba(255,110,20,0.35)';
         if (this.tile(tx - 1, ty) === 1) g.fillRect(x, y, 4, TS);
         if (this.tile(tx + 1, ty) === 1) g.fillRect(x + TS - 4, y, 4, TS);
@@ -365,6 +359,8 @@ export class World {
         // decorations
         if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
       }
+      // shadow cast by the cliff just north of this tile
+      if (ty > 0 && zOf(tx, ty - 1) > z && !st[i - W] && !this.solid(tx, ty - 1)) { R(g, x, y, TS, 5, '#00000045'); R(g, x, y, TS, 2, '#00000040'); }
       // ledge edges on plateaus
       if (hgt[i]) {
         if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) R(g, x, y, TS, 1, '#ffffff40');
@@ -384,6 +380,45 @@ export class World {
     for (const r of this.rooms) for (const d of r.doors) for (const [dx, dy] of d.tiles) {
       const x = dx * TS, y = dy * TS;
       R(g, x, y, TS, TS, '#4a3420'); for (let k = 0; k < TS; k += 4) R(g, x, y + k, TS, 1, '#33220f'); R(g, x + 3, y + 1, 1, TS - 2, '#5a4028');
+    }
+  }
+  // One stair tile. Head-on stairs (st 1) show light treads, bright nosings and dark risers; stairs
+  // going down away from the camera (st 2) show treads stepping darker. Gold handrails on posts mark
+  // the railed sides, and a chevron on the middle column points uphill.
+  drawStair(g, i, tx, ty) {
+    const { st, sk, hgt, th, w: W } = this, d = st[i], h = hgt[i], x = tx * TS;
+    const zN = (h - 1 + (d === 1 ? 1 + sk[i] : sk[i]) / 2) * LH, zS = (h - 1 + (d === 1 ? sk[i] : 1 + sk[i]) / 2) * LH;
+    const top = ty * TS - zN, len = TS - zS + zN, n = 3, step = len / n;
+    const same = (j) => st[j] === d && sk[j] === sk[i];
+    const L = !same(i - 1), Rt = !same(i + 1);
+    for (let k = 0; k < n; k++) {
+      const yy = top + k * step;
+      if (d === 1) {
+        R(g, x, yy, TS, step, th.stair[0]);
+        R(g, x, yy + step * 0.55, TS, Math.ceil(step * 0.45), th.stair[1]); R(g, x, yy + step * 0.55, TS, Math.ceil(step * 0.45), '#00000045'); // riser
+        R(g, x, yy + step * 0.55, TS, 1, '#ffffff70'); // nosing
+        R(g, x, yy + step - 1, TS, 1, '#00000040');
+      } else {
+        const dark = (sk[i] ? 2 - k : 5 - k) * 0.07; // lower = darker
+        R(g, x, yy, TS, Math.ceil(step), th.stair[0]);
+        R(g, x, yy, TS, Math.ceil(step), `rgba(0,0,0,${dark})`);
+        R(g, x, yy, TS, 1, '#00000080'); // drop-off edge
+        R(g, x, yy + 1, TS, 1, '#ffffff30');
+      }
+    }
+    if (d === 1 && !sk[i]) R(g, x, top + len - 1, TS, 1, '#00000070'); // where the bottom step meets the ground
+    if (d === 2 && sk[i]) R(g, x, top + len - 1, TS, 1, '#ffffff40'); // top lip
+    const rail = (rx) => {
+      R(g, rx, top, 2, len, '#00000060');
+      R(g, rx, top - 6, 2, len, '#e0b84a'); R(g, rx, top - 6, 2, 1, '#fff2b0');
+      for (let yy = top - 5; yy < top + len - 4; yy += 7) R(g, rx, yy, 1, 6, '#8a6420');
+    };
+    if (L) rail(x);
+    if (Rt) rail(x + TS - 2);
+    if (!L && !Rt && !sk[i] === (d === 1)) { // chevron on the middle column of the bottom tile (st 1) / top tile (st 2)
+      const cx = x + 8, cy = top + len / 2, up = d === 1 ? -1 : 1;
+      g.fillStyle = '#ffe9a0aa';
+      for (let k = 0; k < 4; k++) { const yy = Math.round(cy + up * (2 - k)); g.fillRect(cx - 1 - k, yy, 2, 1); g.fillRect(cx - 1 + k, yy, 2, 1); }
     }
   }
   deco(g, rng, x, y) {
@@ -499,30 +534,28 @@ export class World {
     const i = ty * this.w + tx;
     return this.dist[i] === 65535 || this.dist[i] === 0 ? -1 : i;
   }
-  // circle-vs-tile push-out. o.lv is the level the mover stands on: only tiles at that level
-  // (or a stair spanning it) are open, so cliffs and the sides of stairs block like walls.
-  fits(j, lv) { return j >= 0 && this.g[j] !== 2 && (this.st[j] ? this.lo[j] <= lv && lv <= this.hi[j] : this.hgt[j] === lv); }
+  // circle-vs-tile push-out. o.ti is the tile the mover stands on; it may only overlap tiles that
+  // open() allows from there, so cliffs and stair railings block like walls. o.lv (its level) follows.
   collide(o) {
-    if (o.lv === undefined) o.lv = this.hAt(o.x, o.y);
     let c = this.idx(o.x, o.y);
-    // shoved inside a wall or cliff? go back to the last spot that was fine
-    if (!this.fits(c, o.lv) && o.sx !== undefined) { o.x = o.sx; o.y = o.sy; c = this.idx(o.x, o.y); }
-    const lv = o.lv, r = o.r, x0 = Math.floor((o.x - r) / TS), x1 = Math.floor((o.x + r) / TS), y0 = Math.floor((o.y - r) / TS), y1 = Math.floor((o.y + r) / TS);
+    if (o.ti === undefined || o.ti < 0 || !this.open(o.ti, o.ti) || !this.near(o.ti, c)) o.ti = c; // new or teleported
+    // shoved somewhere it can't step to? go back to the last spot that was fine
+    if (c !== o.ti && !this.open(o.ti, c)) { if (o.sx !== undefined) { o.x = o.sx; o.y = o.sy; } c = o.ti; }
+    const r = o.r, x0 = Math.floor((o.x - r) / TS), x1 = Math.floor((o.x + r) / TS), y0 = Math.floor((o.y - r) / TS), y1 = Math.floor((o.y + r) / TS);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const out = tx < 0 || ty < 0 || tx >= this.w || ty >= this.h, j = ty * this.w + tx;
-      if (!out && (j === c || this.fits(j, lv))) continue;
+      if (!out && this.open(c, j)) continue;
       const rx = tx * TS, ry = ty * TS, nx = clamp(o.x, rx, rx + TS), ny = clamp(o.y, ry, ry + TS);
       const dx = o.x - nx, dy = o.y - ny, d2 = dx * dx + dy * dy;
       if (d2 < r * r && d2 > 0.0001) { const d = Math.sqrt(d2); o.x += (dx / d) * (r - d); o.y += (dy / d) * (r - d); }
     }
-    // update standing level
     const n = this.idx(o.x, o.y);
-    if (this.fits(n, lv)) {
-      if (this.st[n]) { const fy = (o.y / TS) % 1, up = this.st[n] === 1 ? fy < 0.5 : fy > 0.5; o.lv = up ? this.hi[n] : this.lo[n]; }
-      else o.lv = this.hgt[n];
+    if (n >= 0 && this.open(c, n)) {
+      o.ti = n; o.lv = this.st[n] ? (this.sk[n] ? this.hi[n] : this.lo[n]) : this.hgt[n];
       o.sx = o.x; o.sy = o.y;
     } else if (o.sx !== undefined) { o.x = o.sx; o.y = o.sy; }
   }
+  near(a, b) { const W = this.w; return b >= 0 && Math.abs((a % W) - (b % W)) <= 1 && Math.abs(((a / W) | 0) - ((b / W) | 0)) <= 1; }
   // move in small steps so fast things (dashes, leaps) can't tunnel through 1-tile walls
   move(o, dx, dy) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));

@@ -175,7 +175,7 @@ export class Game {
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
-    this.ultFx = null; p.mv = null; p.hop = 0; p.sx = undefined;
+    this.ultFx = null; p.mv = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.target = null; this.targetT = 0;
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
@@ -633,15 +633,19 @@ export class Game {
       }
     }
   }
-  spawnGolden() {
-    const W = this.world, p = this.p; let pos = null;
-    for (let k = 0; k < 60 && !pos; k++) {
-      const a = rand(TAU), d = rand(240, 330), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, i = W.idx(x, y);
-      if (i >= 0 && W.dist[i] !== 65535 && W.g[i] === 0) pos = [x, y];
+  // a reachable ground spot (not a stair) min..max px from the player
+  goldenSpot(min, max) {
+    const W = this.world, p = this.p;
+    for (let k = 0; k < 80; k++) {
+      const a = rand(TAU), d = rand(min, max), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, i = W.idx(x, y);
+      if (i >= 0 && W.dist[i] !== 65535 && W.g[i] === 0 && !W.st[i]) return [x, (Math.floor(y / 16) + 0.5) * 16];
     }
-    pos = pos || this.spawnPos(false); if (!pos) return;
+    return null;
+  }
+  spawnGolden() {
+    const pos = this.goldenSpot(240, 330) || this.spawnPos(false); if (!pos) return;
     const e = this.spawnEnemy('brute', pos[0], pos[1]);
-    Object.assign(e, { golden: true, spr: 'golden', hp: 1e15, maxHp: 1e15, xp: 0, r: 9, dmg: 0, stun: 0, slowT: 0, wake: 1.6, ducks: 0 });
+    Object.assign(e, { golden: true, spr: 'golden', hp: 1e15, maxHp: 1e15, xp: 0, r: 9, dmg: 0, stun: 0, slowT: 0, wake: 1.6, ducks: 0, ax: e.x, ay: e.y, stuckT: 0 });
     this.golden = e; sfx.roar(); this.shake = 6;
     UI.banner('THE GOLDEN DEMON HUNTS YOU', '1.4× your speed · bullets slow it · stomps & rage stun it · dash through it', 3200, 'dragon');
   }
@@ -650,6 +654,9 @@ export class Game {
     e.stun -= dt; e.slowT -= dt; e.wake -= dt;
     e.zs = lerp(e.zs, W.zAt(e.x, e.y, e.lv), Math.min(1, dt * 18));
     if (e.stun > 0 || e.wake > 0) { if (Math.random() < 0.3) this.spark(e.x + rand(-8, 8), e.y - 22, 1, '#ffe07a', 20, 0.5, 2, true, -30); return; }
+    // stuck for 10s (hasn't left a 24px circle)? it reappears further away
+    if (Math.hypot(e.x - e.ax, e.y - e.ay) > 24) { e.ax = e.x; e.ay = e.y; e.stuckT = 0; }
+    else if ((e.stuckT += dt) >= 10) { this.relocateGolden(e); return; }
     const ps = p.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
     const s = ps * 1.4 * (e.slowT > 0 ? 0.5 : 1);
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, fi = W.flowAt(e.x, e.y);
@@ -658,6 +665,14 @@ export class Game {
     e.x += vx * s * dt; e.y += vy * s * dt; W.collide(e);
     if (Math.random() < 0.4) this.spark(e.x + rand(-6, 6), e.y - rand(4, 24), 1, '#ffd23a', 15, 0.5, 2, true, -20);
     if (d < e.r + p.r + 1 && Math.abs(e.zs - p.zs) < 8 && p.dashT <= 0 && !p.mv && !this.o.god && this.endTimer <= 0) this.endLevel('caught');
+  }
+  relocateGolden(e) {
+    const pos = this.goldenSpot(380, 520) || this.goldenSpot(260, 380); e.stuckT = 0;
+    if (!pos) return;
+    this.burst(e.x, e.y - 10, 30, '#ffd23a', 120, 0.8);
+    e.x = e.ax = pos[0]; e.y = e.ay = pos[1]; e.ti = e.sx = undefined; e.lv = this.world.hAt(e.x, e.y); e.zs = this.world.zAt(e.x, e.y, e.lv); e.wake = 1.2;
+    this.burst(e.x, e.y - 10, 30, '#ffd23a', 120, 0.8); sfx.roar();
+    UI.toast('👹 The Golden Demon got lost… it reappears somewhere else!');
   }
   updateRift(e, dt) {
     e.spawnT -= dt;

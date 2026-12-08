@@ -42,7 +42,7 @@ There are no tests. Verify in the browser and check the console for errors.
 |---|---|
 | `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |
 | `js/game.js` | The run: player, enemies, bullets, bosses, the Golden demon, the sedan, pickups, drawing, minimap |
-| `js/world.js` | Procedural level: tiles, **heights (0–2) and 3-wide stairs**, rooms with doors, flow field, collision (`step()` is the walk rule, `move()` substeps fast movers), minimap fog |
+| `js/world.js` | Procedural level: tiles, **heights (0–2) and 3-wide, 2-deep railed stairs**, rooms with doors, flow field, collision (`step()` is the one walk rule for both pathing and collision; `move()` substeps fast movers), minimap fog |
 | `js/levels.js` | **Data:** enemy types `ET`, enemy `VARIANTS` (big/swift/armoured/huge, own tint + health-bar colour), `BOSSES` (dragons + the six swamp bosses), game `MODES` (Hell Run = 6 levels, each with a swamp boss) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
@@ -102,7 +102,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 - **Lava Boots** stay `tier: 3, rar: 'epic'`, the purple tier.
 - **Infinite combos** in normal play only appear on the last level of a run (stage 6 of the Hell Run), and rarely. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
-- The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden.
+- The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden. If it stays within 24px for 10s (not counting stuns), it reappears 380–520px away (`relocateGolden`).
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
