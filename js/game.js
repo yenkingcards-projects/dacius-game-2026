@@ -3,9 +3,9 @@ import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
 import { HellCut, BruteCut, CdCut } from './scenes.js';
-import { spr, drawGun, S } from './sprites.js';
+import { spr, drawGun, S, tint } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES } from './cards.js';
-import { ET, BOSSES as BASE_BOSSES, MODES } from './levels.js';
+import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
 import { THEMES } from './world.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
@@ -15,11 +15,11 @@ import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
 import { input, consume, clearFlags, mouse } from './input.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
-const need = (l) => Math.floor(4 + l * 3 + Math.pow(l, 1.5));
+const need = (l) => 3 * Math.floor(4 + l * 3 + Math.pow(l, 1.5)); // ×3: a card every third as often
 
 // An armoured arm from shoulder (sx,sy) to hand (hx,hy): outline, plate, highlight, gold elbow.
 // Two-bone IK: upper and forearm are a fixed length, so the elbow bends when the hand pulls in and locks straight on a full punch.
@@ -119,13 +119,13 @@ export class Game {
     this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,
-      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 2.4, area: 1, burn: 0, explode: 0,
+      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 1.6, burstCd: 1, burstCdT: 0, area: 1, burn: 0, explode: 0,
       lavaImmune: false, thorns: 0, rageDur: 7, baseDmg: 6, inv: 0, dashT: 0, dashCdT: 0, dvx: 0, dvy: 0, face: 1, aim: 0, fireT: 0, volleys: 0,
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
       specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
     };
-    this.weapon = WEAPONS[o.weapon] && CH.weapons.includes(o.weapon) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
+    this.weapon = WEAPONS[o.weapon] && heroWeapons().includes(o.weapon) && weaponOpen(save, o.weapon) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
     this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
     this.lvl = 1; this.xp = 0; this.xpNeed = need(1); this.rage = 0; this.rageOn = false; this.rageT = 0;
     this.kills = 0; this.ducksRun = 0; this.levelDucks = 0; this.levelIdx = 0; this.infinite = false;
@@ -199,14 +199,16 @@ export class Game {
     rooms.forEach((r, n) => {
       const used = new Set(), cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS + 4;
       used.add(Math.floor(cx / TS) + ',' + Math.floor(cy / TS));
-      const pots = 3 + ((Math.random() * 3) | 0);
+      const pots = 5 + ((Math.random() * 4) | 0);
       for (let k = 0; k < pots; k++) { const [x, y] = spot(r, used); this.props.push({ k: 'pot', x, y }); }
       if (i === 0 && n === 0 && !this.guitar && CH.id === 'dacius') { this.props.push({ k: 'guitar', x: cx, y: cy }); r.guitar = true; return; }
       if (i === 1 && n === 0 && this.mode === 'hell' && CH.id === 'dacius') { this.props.push({ k: 'cd', x: cx, y: cy }); return; }
-      const roll = Math.random();
-      if (roll < 0.4) this.pickups.push({ k: 'chest', x: cx, y: cy, v: 1, mag: false, t: 0 });
-      else if (roll < 0.7) this.props.push({ k: 'altar', x: cx, y: cy });
-      else for (let k = 0; k < 3; k++) this.pickups.push({ k: 'duck', x: cx + (k - 1) * 12, y: cy + (k % 2) * 6, v: 1, mag: false, t: 0 });
+      for (const ox of [-36, 36]) { // big buildings hold two prizes
+        const roll = Math.random(), x = cx + ox;
+        if (roll < 0.4) this.pickups.push({ k: 'chest', x, y: cy, v: 1, mag: false, t: 0 });
+        else if (roll < 0.7) this.props.push({ k: 'altar', x, y: cy });
+        else for (let k = 0; k < 3; k++) this.pickups.push({ k: 'duck', x: x + (k - 1) * 12, y: cy + (k % 2) * 6, v: 1, mag: false, t: 0 });
+      }
     });
     placeRelics(this);
   }
@@ -292,7 +294,7 @@ export class Game {
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
     const sub = L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
-      : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds. ∞ combo pieces can drop here.` : '10 minutes. Something big lives here. ∞ combo pieces can drop here.')
+      : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     UI.banner(L.golden ? 'GOLDEN CHASE' : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ Stairs lead up onto plateaus. High ground = +25% damage'), 6500); save.seenStairs = true; }
@@ -315,6 +317,7 @@ export class Game {
         ? [['princess', 'Dacius! The garden felt you rage from up here! Mama and I picked you a card.'], ['queen', 'The Citadel is next. Bones, banners and… something with wings. Choose wisely, champion.']]
         : [['queen', 'Champion. The scouts confirm it. There are dragons. Here are 3 dragon scales for your courage.'], ['princess', 'BIG dragons. And the Court Wizard hides down there, the ∞ combo pieces only show up in the dragon lair! Bring the ducks home!']];
     if (this.mode === 'hell' && i === 1) this.scales += 3;
+    if (this.mode === 'hell' && i >= 2) { const nx = this.levels[i + 1], b = BOSSES[nx.boss]; lines.length = 0; lines.push(['queen', `${i + 2} of ${this.levels.length}: ${nx.name}. Our scouts say ${b.short} lurks there.`], ['princess', i === this.levels.length - 2 ? 'The LAST one! And the ∞ combo pieces only show up down there!' : 'Bring the ducks home! And maybe a frog. A nice one.']); }
     const own = ((CH.story.interlude || {})[this.mode] || [])[i];
     await UI.sayAll(own || lines);
     const c = await UI.chooseCard({ title: 'Royal Boon', sub: `${UI.QUEEN} & ${UI.PRINCESS} send a card from the garden.`, cards: royalOffer(this, 3) });
@@ -441,6 +444,7 @@ export class Game {
       p.dashT = 0.18; p.dashCdT = p.dashCd; p.dvx = dx; p.dvy = dy; p.dashId = (p.dashId || 0) + 1; sfx.dash();
       if (p.dashClap) this.clap(44, 8 + this.lvl, 0.6);
     }
+    if (consume('burst') && p.burstCdT <= 0 && !p.mv && p.car <= 0) this.burstAttack();
     if (p.mv) { // scripted movement: Rocket Uppercut, Leap Slam
       const m = p.mv; m.t -= dt;
       this.world.move(p, m.vx * dt, m.vy * dt);
@@ -456,7 +460,7 @@ export class Game {
         e.dashHit = p.dashId; this.hurt(e, 30 + this.lvl * 4, { kb: 200, kbA: Math.atan2(p.dvy, p.dvx) }); this.burst(e.x, e.y - 6, 5, '#ffd7a0', 80, 0.4);
       });
     } else this.world.move(p, mx * p.speed * hs * dt, my * p.speed * hs * dt);
-    p.dashCdT -= dt; p.inv -= dt; p.muzzle -= dt; p.specCdT -= dt; p.punch -= dt; p.swing -= dt;
+    p.dashCdT -= dt; p.burstCdT -= dt; p.inv -= dt; p.muzzle -= dt; p.specCdT -= dt; p.punch -= dt; p.swing -= dt;
     if (p.windT > 0) { p.windT -= dt; if (p.windT <= 0) this.hammerSmash(); }
     if (consume('spec') && p.specCdT <= 0 && !p.mv && p.car <= 0) this.special();
     if (consume('ult') && this.ult >= 100 && !this.ultFx) this.ultimate();
@@ -553,16 +557,26 @@ export class Game {
     }
     return null;
   }
-  spawnEnemy(type, x, y, elite = false) {
+  rollVariant(type) {
+    if (Math.random() > 0.08 + 0.03 * this.levelIdx) return null;
+    const opts = Object.entries(VARIANTS).filter(([, v]) => !(v.no || []).includes(type));
+    return opts.length ? weighted(opts, (o) => o[1].w)[0] : null;
+  }
+  spawnEnemy(type, x, y, elite = false, v = null) {
     const d = ET[type], hm = this.hpMul() * (elite ? 8 : 1);
     const sc = elite ? 1.4 : 1;
     const e = {
       id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12) * (1 + 0.3 * this.ramp()),
-      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.35) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
+      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.35) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg * 1.25, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
       kx: 0, ky: 0, flash: 0, hitCd: 0, burnT: 0, burnDps: 0, burnTick: 0, dk: 0, shoot: d.shoot || 0, shootT: d.shoot ? rand(1, d.shoot) : 0, ducks: 0,
       lunge: d.lunge || (elite && !d.fly ? 1 : 0), lungeCd: rand(0.5, 2), wind: 0, lt: 0, la: 0, stag: 0,
     };
-    e.hy = S[d.spr].h * sc * 0.45 + e.fly;
+    if (v) {
+      const V = VARIANTS[v], ts = d.spr + '@' + v;
+      if (!S[ts]) tint(d.spr, ts, V.tint, V.a);
+      Object.assign(e, { v, bar: V.bar, spr: ts, r: e.r * V.sc, scale: sc * V.sc, hp: e.hp * V.hp, maxHp: e.maxHp * V.hp, spd: e.spd * V.spd, dmg: e.dmg * V.dmg, xp: e.xp * V.xp, poise: V.poise });
+    }
+    e.hy = S[d.spr].h * e.scale * 0.45 + e.fly;
     e.lv = this.world.hAt(x, y); e.zs = this.world.zAt(x, y, e.lv);
     this.enemies.push(e);
     return e;
@@ -578,7 +592,7 @@ export class Game {
       if (this.enemies.length >= CAP) { this.spawnAcc = 0; break; }
       const type = weighted(table, (s) => s[1])[0];
       const pos = this.spawnPos(!!ET[type].fly);
-      if (pos) this.spawnEnemy(type, pos[0], pos[1]);
+      if (pos) this.spawnEnemy(type, pos[0], pos[1], false, this.rollVariant(type));
     }
     // elites
     this.eliteT -= dt * this.mod.eliteMul;
@@ -668,10 +682,10 @@ export class Game {
     const p = this.p;
     const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.25 * this.heat);
     const e = this.spawnEnemy('whelp', clamp(p.x, 120, this.world.pw - 120), Math.max(80, p.y - 230));
-    Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg, fly: 24, hy: 54, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
+    Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg * 1.25, fly: cfg.fly ?? 24, hy: (cfg.mouth ?? 52) + 2, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
     this.boss = e;
     UI.bossBar(true, cfg.name);
-    UI.banner(this.mode === 'dragons' ? cfg.short + ' DESCENDS' : 'WAIT… THERE ARE DRAGONS…', cfg.name, 3200, 'dragon');
+    UI.banner(this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…', cfg.name, 3200, 'dragon');
     playMusic('boss'); sfx.roar(); this.shake = 10;
   }
 
@@ -731,7 +745,7 @@ export class Game {
       const m = this.meteors[i]; m.t -= dt;
       if (m.t <= 0) {
         this.meteors.splice(i, 1);
-        this.aoe(m.x, m.y, m.r, 40, 80); this.ring(m.x, m.y, m.r, '#ff8a2a'); this.burst(m.x, m.y, 14, '#ff6a1a', 110, 0.6); sfx.boom();
+        this.aoe(m.x, m.y, m.r, 40, 80); this.ring(m.x, m.y, m.r, m.c || '#ff8a2a'); this.burst(m.x, m.y, 14, m.c || '#ff6a1a', 110, 0.6); sfx.boom();
         if (Math.hypot(p.x - m.x, p.y - m.y) < m.r) this.damagePlayer(m.dmg);
       }
     }
@@ -746,7 +760,7 @@ export class Game {
     const f = e.hp / e.maxHp, ph = f < 0.3 ? 3 : f < 0.65 ? 2 : 1;
     if (ph > e.phase) {
       e.phase = ph; sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
-      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'Meteors incoming!' : '', 1800, 'dragon');
+      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves incoming!' : '', 1800, 'dragon');
     }
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
     const hover = (spd) => {
@@ -755,7 +769,7 @@ export class Game {
       const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, spd * dt);
       e.x += dx / d * s; e.y += dy / d * s;
     };
-    const mouthX = e.x, mouthY = e.y - 52;
+    const mouthX = e.x, mouthY = e.y - (e.cfg.mouth ?? 52), mud = e.cfg.mud;
     switch (e.state) {
       case 'enter': hover(90); if (e.st > 2.5) set('idle', 1.5); break;
       case 'idle': {
@@ -809,8 +823,30 @@ export class Game {
       case 'meteor': {
         hover(30);
         e.vt -= dt;
-        if (e.vt <= 0 && e.vn < 7) { e.vt = 0.25; e.vn++; this.meteor(p.x + rand(-70, 70), p.y + rand(-50, 50), e.dmg * 0.8); }
+        if (e.vt <= 0 && e.vn < 7) { e.vt = 0.25; e.vn++; this.meteor(p.x + rand(-70, 70), p.y + rand(-50, 50), e.dmg * 0.8, 1.1, 30, mud); }
         if (e.st > 2.4) set('idle', 1.8);
+        break;
+      }
+      case 'spit': { // three aimed fans of bog spit
+        hover(30);
+        e.vt -= dt;
+        if (e.vt <= 0 && e.vn < 3) {
+          e.vt = 0.5 / enr; e.vn++;
+          const a0 = Math.atan2(p.y - 8 - mouthY, p.x - mouthX), n = 3 + ph;
+          for (let i = 0; i < n; i++) this.fireball(mouthX, mouthY + 6, a0 + (i - (n - 1) / 2) * 0.16, 130 + ph * 15, e.dmg * 0.55 * enr);
+          sfx.boom();
+        }
+        if (e.st > 2) set('idle', 1.8);
+        break;
+      }
+      case 'roots': { // roots burst out of the ground in a line toward you (telegraphed circles)
+        if (!e.done) {
+          e.done = true;
+          const a = Math.atan2(p.y - e.y, p.x - e.x), n = 6 + ph * 2;
+          for (let k = 1; k <= n; k++) this.meteor(e.x + Math.cos(a) * k * 26, e.y + Math.sin(a) * k * 26, e.dmg * 0.7 * enr, 0.7 + k * 0.08, 18, mud || '#6a4a2a');
+          if (ph >= 2) for (let k = 1; k <= n; k++) this.meteor(e.x + Math.cos(a + 0.5) * k * 26, e.y + Math.sin(a + 0.5) * k * 26, e.dmg * 0.7 * enr, 0.9 + k * 0.08, 18, mud || '#6a4a2a');
+        }
+        if (e.st > 1.8) set('idle', 1.6);
         break;
       }
     }
@@ -824,7 +860,7 @@ export class Game {
     }
   }
   fireball(x, y, a, sp, dmg, z = 0) { if (this.ebullets.length < 300) this.ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, life: 5, r: 4, z }); }
-  meteor(x, y, dmg) { this.meteors.push({ x, y, t: 1.1, r: 30, dmg }); }
+  meteor(x, y, dmg, t = 1.1, r = 30, c) { this.meteors.push({ x, y, t, r, dmg, c }); }
 
   // ───────── damage ─────────
   hurt(e, dmg, o = {}) {
@@ -849,7 +885,7 @@ export class Game {
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
     if (o.kb && !e.boss) {
-      const a = o.kbA !== undefined ? o.kbA : Math.atan2(e.y - this.p.y, e.x - this.p.x), kb = o.kb * (e.elite ? 0.4 : 1); // elites have poise
+      const a = o.kbA !== undefined ? o.kbA : Math.atan2(e.y - this.p.y, e.x - this.p.x), kb = o.kb * (e.elite ? 0.4 : e.poise || 1); // elites and armoured variants have poise
       e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb;
       if (o.kb >= 60 && (!e.elite || o.kb >= 150)) e.stag = Math.max(e.stag || 0, this.time + Math.min(0.4, 0.08 + o.kb / 800));
       if (o.kb >= 150 && e.wind > 0) { e.wind = 0; e.lungeCd = 1.5; this.text(e.x, e.y - e.hy - 14, 0, '#9ae0ff', false, 'INTERRUPT!'); }
@@ -1121,7 +1157,7 @@ export class Game {
     const p = this.p, W = this.wpn, fists = W.kind === 'fists', saber = W.kind === 'saber';
     if (p.windT > 0) return;
     p.aim = Math.atan2(tg.y - p.y, tg.x - p.x);
-    const reach = fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1));
+    const reach = fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * (W.reach || 1) * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1));
     const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6);
     if (p.fireT > 0 || d > reach + (fists ? 8 : saber ? 12 : 20)) { p.fireT = Math.max(p.fireT, 0); return; }
     if (this.time - p.lastHit > 0.8) p.combo = 0;
@@ -1167,11 +1203,23 @@ export class Game {
       if (o.cone !== undefined && d > 6 && Math.abs(angDiff(Math.atan2(dy, dx), o.a)) > o.cone) return;
       seen.add(e); n++;
       this.hurt(e, dmg, { canCrit: true, forceCrit: o.crit, kb, kbA: Math.atan2(dy, dx), noText: o.quiet && Math.random() < 0.6 });
+      if (this.wpn.zap && !e.boss && Math.random() < 0.4) this.zap(e, dmg * 0.5);
       if (p.burn && !e.dead) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
     };
     this.near(x, y, r + 30, hit);
     if (this.boss && !this.boss.dead) hit(this.boss);
     return n;
+  }
+  // electric weapons: a hit arcs to up to 2 more nearby foes
+  zap(from, dmg, hops = 2) {
+    let cur = from; const hit = new Set([from]);
+    for (let h = 0; h < hops; h++) {
+      let best = null, bd = 75 * 75;
+      this.near(cur.x, cur.y, 75, (o) => { if (hit.has(o) || o.dead || o.golden) return; const d2 = (o.x - cur.x) ** 2 + (o.y - cur.y) ** 2; if (d2 < bd) { bd = d2; best = o; } });
+      if (!best) break;
+      hit.add(best); this.bolts.push({ pts: [[cur.x, cur.y - (cur.hy || 6)], [best.x, best.y - best.hy]], t: 0.12, c: '#9af0ff' });
+      this.hurt(best, dmg, { color: '#9af0ff', noText: Math.random() < 0.6 }); cur = best;
+    }
   }
   aimAngle() { const p = this.p, tg = this.target; return tg && !tg.dead ? Math.atan2(tg.y - p.y, tg.x - p.x) : this.mAim !== null ? this.mAim : input.mx || input.my ? Math.atan2(input.my, input.mx) : p.face > 0 ? 0 : Math.PI; }
   bladeCol() { return this.redSaber ? '#ff3a3a' : this.wpn.blade || '#5aff6a'; }
@@ -1181,6 +1229,18 @@ export class Game {
     this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; if (dmg) this.hurt(e, dmg, { kb: 90, kbA: Math.atan2(e.y - p.y, e.x - p.x), noText: Math.random() < 0.6 }); if (!e.golden) e.frz = Math.max(e.frz || 0, this.time + frz); });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.golden.stun = Math.max(this.golden.stun, frz * 0.6);
     if (!quiet) { this.ring(p.x, p.y, r, '#bfe8ff'); sfx.smash(); }
+  }
+  // E: Burst, a shockwave around you on a short cooldown (always shorter than the dash)
+  burstCdMax() { return Math.min(this.p.burstCd, this.p.dashCd * 0.8); }
+  burstAttack() {
+    const p = this.p, r = 52 * p.area;
+    p.burstCdT = this.burstCdMax();
+    this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; this.hurt(e, 10 + this.lvl * 3 + p.baseDmg, { kb: 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); });
+    if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, 10 + this.lvl * 3 + p.baseDmg, { canCrit: true });
+    if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.hurt(this.golden, 0, { kb: 160 });
+    this.ring(p.x, p.y, r, '#9af0ff'); this.ring(p.x, p.y, r * 0.6, '#ffffff');
+    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, pick(['#9af0ff', '#ffffff', '#5ac8ff']), 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
+    this.shake = Math.max(this.shake, 2); sfx.smash();
   }
   // Q power by hero: rage | clap | hack | prayer | friends
   powerStart() {
@@ -1252,7 +1312,7 @@ export class Game {
     UI.banner(`${W.ult.icon} ${W.ult.name.toUpperCase()}!`, '', 1400, 'rage');
     const uk = W.ult.kind;
     this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: W.ult.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
-      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : { k: 'freeze', t: 4, acc: 0 };
+      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : { k: 'freeze', t: 4, acc: 0 };
     if (uk === 'freeze') { for (const e of this.enemies) if (!e.boss && !e.dead) e.frz = this.time + 4; if (this.golden) this.golden.stun = 3; this.heal(p.maxHp * 0.3, true); this.ring(p.x, p.y, 200, '#bfefff'); }
     this.ring(p.x, p.y, 70, '#ffe07a');
   }
@@ -1284,6 +1344,18 @@ export class Game {
         p.spin = 0.15; p.aim += 1.3; if (Math.random() < 0.4) this.note(p.x + rand(-20, 20), p.y - 30);
       } else if (f.k === 'stall' && f.acc <= 0) { f.acc = 0.2; this.spark(p.x, p.y - 30, 2, '#ffe07a', 30, 0.4, 2, true, -60); }
       else if (f.k === 'freeze' && f.acc <= 0) { f.acc = 0.1; const a = rand(TAU), r = rand(20, 160); this.spark(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.6, 1, '#dff6ff', 20, 0.8, 2, true, 20); }
+      else if (f.k === 'storm' && f.acc <= 0) { // lightning strikes the nearest foes, three at a time
+        f.acc = 0.18; const tg = [];
+        this.near(p.x, p.y, 200, (e) => { if (!e.golden && Math.hypot(e.x - p.x, e.y - p.y) < 200) tg.push(e); });
+        if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < 220) tg.push(this.boss);
+        for (let k = 0; k < 3 && tg.length; k++) {
+          const e = tg.splice((Math.random() * tg.length) | 0, 1)[0], ty = e.y - e.hy;
+          this.bolts.push({ pts: [[e.x + rand(-10, 10), ty - 120], [e.x + rand(-8, 8), ty - 60], [e.x + rand(-6, 6), ty - 25], [e.x, ty]], t: 0.15, c: '#bff4ff' });
+          this.hurt(e, p.baseDmg * 6, { canCrit: true, kb: 50, color: '#9af0ff', noText: Math.random() < 0.5 }); this.zap(e, p.baseDmg * 2, 1);
+          this.burst(e.x, e.y - 4, 6, '#9af0ff', 80, 0.35);
+        }
+        if (Math.random() < 0.5) sfx.smash(); this.shake = Math.max(this.shake, 2);
+      }
       else if (f.k === 'bounce' && f.acc <= 0 && f.n < 3) { f.acc = 0.4; f.n++; for (let k = 0; k < 14; k++) this.bullet(p.x, p.y - 11, (k / 14) * TAU + f.n * 0.2, 1.6, p.zs, false, { look: 'ball', bounce: 6 }); sfx.boom(); }
       else if (f.k === 'quake' && f.acc <= 0 && f.n < 6) {
         f.acc = 0.3; const R = (60 + f.n * 32) * p.area; f.n++;
@@ -1340,6 +1412,7 @@ export class Game {
           this._bulletKill = true;
           this.hurt(e, b.dmg, { canCrit: true, forceCrit: b.crit, kb: 25 * p.kbMul, kbA: Math.atan2(b.vy, b.vx) });
           this._bulletKill = false;
+          if (this.wpn.zap && Math.random() < 0.35) this.zap(e, b.dmg * 0.6);
           if (p.burn) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
           sfx.hit();
           if (b.bounce > 0) { // ricochet to the nearest enemy this bullet hasn't hit
@@ -1433,7 +1506,7 @@ export class Game {
     const t = this.time;
     // telegraphs
     ctx.globalAlpha = 0.25 + Math.sin(t * 20) * 0.1;
-    for (const m of this.meteors) { const z = zt(m.x, m.y); ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.ellipse(m.x, m.y - z, m.r * (1.2 - m.t * 0.2), m.r * 0.7 * (1.2 - m.t * 0.2), 0, 0, TAU); ctx.fill(); }
+    for (const m of this.meteors) { const z = zt(m.x, m.y); ctx.fillStyle = m.c || '#ff2a1a'; ctx.beginPath(); ctx.ellipse(m.x, m.y - z, m.r * (1.2 - m.t * 0.2), m.r * 0.7 * (1.2 - m.t * 0.2), 0, 0, TAU); ctx.fill(); }
     const B = this.boss;
     if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(B.x, B.y - 52); ctx.arc(B.x, B.y - 52, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
@@ -1634,11 +1707,22 @@ export class Game {
     if (this.mAim !== null && this.wpn.kind !== 'gun') { // where your next swing will land
       ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, hy - 4, 30, p.aim - 0.6, p.aim + 0.6); ctx.stroke();
     }
+    this.drawDials(ctx, p, y);
     if (p.perfectT > this.time) { ctx.strokeStyle = '#7affe0'; ctx.globalAlpha = 0.5 + Math.sin(this.time * 20) * 0.3; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, y, 11, 4.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
     const dw = this.wpn.draw, aimA = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, behind = Math.sin(aimA) < -0.35 && p.spin <= 0;
     if (!behind) body();
     this.drawWeapon(ctx, p, hy, flip, moving, dw);
     if (behind) body();
+  }
+  // little cooldown dials under the hero: dash (orange, left) and burst (blue, right) fill clockwise as they recharge
+  drawDials(ctx, p, y) {
+    const d = [[p.dashCdT / p.dashCd, '#ffb04a', -9], [p.burstCdT / this.burstCdMax(), '#7ae0ff', 9]];
+    for (const [f, c, ox] of d) {
+      if (f <= 0) continue;
+      const x = p.x + ox, yy = y + 9;
+      ctx.fillStyle = '#000a'; ctx.beginPath(); ctx.arc(x, yy, 4.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, yy); ctx.arc(x, yy, 3.5, -Math.PI / 2, -Math.PI / 2 + (1 - Math.min(1, f)) * TAU); ctx.closePath(); ctx.fill();
+    }
   }
   drawWeapon(ctx, p, hy, flip, moving, dw) {
     const fs = flip ? -1 : 1, shY = hy - 13, sway = moving ? Math.sin(p.walk * Math.PI) * 1.5 : Math.sin(this.time * 3) * 0.6;
@@ -1649,7 +1733,7 @@ export class Game {
       const sx = p.x + 8 * fs, reachK = k > 0 ? 1 : 0.55, hx = sx + Math.cos(a) * 9 * reachK, hy2 = shY + 3 + Math.sin(a) * 6 * reachK + sway;
       drawArm(ctx, p.x - 8 * fs, shY, p.x - 4 * fs, shY + 8 + sway);
       drawArm(ctx, sx, shY, hx, hy2);
-      drawSaber(ctx, hx, hy2, a, this.bladeCol(), p.fin && k > 0 ? 36 : 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
+      drawSaber(ctx, hx, hy2, a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
     } else if (dw === 'scissors') {
       const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 10 : 6;
       const sx = p.x + 8 * fs, hx = sx + Math.cos(a) * ext, hy2 = shY + 4 + Math.sin(a) * 4 + sway;
@@ -1726,10 +1810,10 @@ export class Game {
       if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
     }
     if (e.burnT > 0 && Math.random() < 0.15) this.spark(e.x, e.y - e.hy, 1, '#ff7a1a', 15, 0.3, 2, true, -40);
-    if (e.hp < e.maxHp || e.elite || e.rift) {
-      const w = Math.max(10, e.r * 2.2), by = e.rift ? y - 36 : y - e.fly - S[e.spr].h * e.scale - 3;
-      ctx.fillStyle = '#000'; ctx.fillRect(e.x - w / 2 - 1, by - 1, w + 2, 3);
-      ctx.fillStyle = e.rift ? '#c05aff' : e.elite ? '#ffcf3a' : '#ff3a3a'; ctx.fillRect(e.x - w / 2, by, w * Math.max(0, e.hp / e.maxHp), 1);
+    if (e.hp < e.maxHp || e.elite || e.rift || e.v) {
+      const w = Math.max(10, e.r * 2.2), by = e.rift ? y - 36 : y - e.fly - S[e.spr].h * e.scale - 3, bh = e.v || e.elite ? 2 : 1;
+      ctx.fillStyle = '#000'; ctx.fillRect(e.x - w / 2 - 1, by - 1, w + 2, bh + 2);
+      ctx.fillStyle = e.rift ? '#c05aff' : e.elite ? '#ffcf3a' : e.bar || '#ff3a3a'; ctx.fillRect(e.x - w / 2, by, w * Math.max(0, e.hp / e.maxHp), bh);
     }
   }
 }

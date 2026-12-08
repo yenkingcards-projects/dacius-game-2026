@@ -1,6 +1,8 @@
 // Procedural pixel sprites, drawn once at boot into tiny canvases (no image downloads).
 import { TAU, cv } from './util.js';
 import { FOES } from './foes.js';
+import { SKINS } from './shop.js';
+import { save } from './save.js';
 
 function crisp(c) {
   const g = c.getContext('2d');
@@ -287,7 +289,7 @@ export function heroPortrait(look, scale = 4) {
 export function applyHeroSprites(ch) {
   for (const k in S) delete S[k];
   Object.assign(S, BASE);
-  buildHero(ch.look);
+  const sk = SKINS[save.skin]; buildHero(sk && sk.look ? { ...ch.look, ...sk.look } : ch.look); // Trading Post skin
   const r = ch.royals;
   add('queen', 20, 30, (g) => queen(g, r.queen));
   if (r.princesses[0]) add('princess', 16, 24, (g) => princess(g, r.princesses[0])); else emoji('princess', r.keeper || '🌷', 20, 22);
@@ -333,6 +335,7 @@ export function buildSprites() {
   tint('dragon', 'dragon_gold', '#ffcf3a', 0.55);
   tint('whelp', 'whelp_frost', '#4ac8ff', 0.5);
   tint('whelp', 'whelp_gold', '#ffcf3a', 0.55);
+  for (const k of ['mossback', 'gnarlroot', 'hiss', 'chomp', 'croak', 'muckmaw']) art('boss_' + k, k); // swamp bosses
   for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9]]) emoji(n, e, sz, sz);
   BASE = { ...S };
 }

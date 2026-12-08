@@ -7,6 +7,7 @@ const MAP = {
   dash: ['Space', 'ShiftLeft', 'ShiftRight'],
   rage: ['KeyQ'],
   spec: ['KeyF'],
+  burst: ['KeyE'],
   ult: ['KeyR'],
   act: ['KeyE', 'Enter', 'Space'],
   pause: ['Escape', 'KeyP'],
@@ -68,6 +69,6 @@ export function initTouch() {
     const b = document.getElementById(id);
     b.addEventListener('pointerdown', (e) => { input.flags[flag] = true; e.preventDefault(); e.stopPropagation(); });
   };
-  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnSpec', 'spec'); btn('btnUlt', 'ult');
+  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnSpec', 'spec'); btn('btnUlt', 'ult'); btn('btnBurst', 'burst');
   document.getElementById('btnPause').addEventListener('click', () => { input.flags.pause = true; });
 }

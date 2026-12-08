@@ -25,7 +25,7 @@ Debug keys (only with `?debug`, during a run):
 | `E` | start a random event |
 | `X` | +10 scales |
 
-Player keys: WASD move, Space dash, F special, R ultimate, Q rage, M map.
+Player keys: WASD move, Space dash, E burst (AOE shockwave), F special, R ultimate, Q rage, M map. Dash and burst cooldowns show as dials in the HUD and under the hero.
 | `G` / `D` | teleport to the guitar / CD |
 
 Other debug tools:
@@ -43,13 +43,14 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |
 | `js/game.js` | The run: player, enemies, bullets, bosses, the Golden demon, the sedan, pickups, drawing, minimap |
 | `js/world.js` | Procedural level: tiles, **heights (0–2) and 3-wide stairs**, rooms with doors, flow field, collision (`step()` is the walk rule, `move()` substeps fast movers), minimap fog |
-| `js/levels.js` | **Data:** enemy types `ET`, dragon `BOSSES`, game `MODES` (Hell Run, Golden Chase, Dragon Gauntlet) |
+| `js/levels.js` | **Data:** enemy types `ET`, enemy `VARIANTS` (big/swift/armoured/huge, own tint + health-bar colour), `BOSSES` (dragons + the six swamp bosses), game `MODES` (Hell Run = 6 levels, each with a swamp boss) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()` |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
-| `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`) |
+| `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
+| `js/shop.js` | **Data:** Trading Post armour `SKINS` (colour overrides of the hero's `look`), bought with the hero's currency at the hub stall |
 | `js/kitchen.js` | **Data:** kitchen `INGREDIENTS` (rarity tiers), `RECIPES`, `rollIngredient()`. Ingredients persist in `save.pantry` |
 | `js/hub.js` | The garden: NPCs, kitchen, portal plaza, armour stand, fountain, garage, sedan |
 | `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |
@@ -70,7 +71,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 { id: 'my_card', tree: 'lead', tier: 2, rar: 'rare', max: 3, icon: '🎸', name: 'Name', desc: 'What it does', apply: (G, p) => { p.dmgMul *= 1.1; } }
 ```
 - `tier` 1–4 is gated by picks in that tree (see `tierNeed`).
-- `rar` is one of common, rare, epic or combo. Combo cards only show on boss levels or with the BROTHER code.
+- `rar` is one of common, rare, epic or combo. Combo cards only show on the final boss level of a run or with the BROTHER code.
 - `boss: true` limits the card to boss levels.
 - Useful player stats: `fireRate`, `dmgMul`, `projectiles`, `pierce`, `speed`, `maxHp`, `armor`, `burn`, `area`, `rageGain`, `xpMul`, `pickup`, `killHeal`, `dashCd`.
 
@@ -85,7 +86,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 2. Add a portal to `PORTALS` in `hub.js`.
 3. Handle its unlock in `meta.js` `settleRun`.
 
-**Add a boss.** Add it to `BOSSES` and give it a sprite. Recolour an existing one with `tint()` in `sprites.js`. Moves are `breath`, `volley`, `swoop`, `summon` and `meteor`.
+**Add a boss.** Add it to `BOSSES` and give it a sprite (hand-drawn in `foes.js`, registered as `boss_<name>` in `buildSprites`, or a `tint()` recolour). Moves are `breath`, `volley`, `swoop`, `summon`, `meteor`, `spit` and `roots`. Ground bosses set `fly: 0` and `mouth`.
 
 **Add a weapon.** Add it to `WEAPONS` in `weapons.js`, then handle its auto attack in `meleeAttack` (or the minigun branch), its `special()` and its `ultimate()` in `game.js`, and a draw case in `drawPlayer`.
 
@@ -93,12 +94,14 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add an upgrade or achievement.** Append to `UPGRADES` (then apply it in `applyMeta`) or to `DECREES` (`check(run, save)`) in `meta.js`.
 
+**Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought.
+
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
 
 ## Design rules the family cares about
 
 - **Lava Boots** stay `tier: 3, rar: 'epic'`, the purple tier.
-- **Infinite combos** in normal play only appear on stage 3, the boss level. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
+- **Infinite combos** in normal play only appear on the last level of a run (stage 6 of the Hell Run), and rarely. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
 - The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden.
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).

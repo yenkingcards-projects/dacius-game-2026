@@ -15,6 +15,9 @@ export const THEMES = [
   { name: 'Brimstone Flats', ground: ['#5a2e1c', '#64341f', '#4e2818'], rock: ['#8a5236', '#4a2a1d', '#2a160d'], lava: '#ff6a1a', lava2: '#ffb02e', crust: '#8a2a0a', bg: '#1a0805', lavaF: 0.12, wallF: 0.16, brick: ['#8a3e2a', '#5a2418', '#2a0e08'], floor: ['#4a3028', '#553830', '#3e2620'], roof: ['#6a1c12', '#8a2a18', '#3a0c06'], stair: ['#9a6a4a', '#6a4430'], rooms: ['The Ember Vault', 'Sulphur Cellar', 'Imp Barracks', 'The Scorched Chapel', 'Brimstone Pantry', 'Hall of Smoke', 'Pit Boss Smokehouse', 'Cinder Garage'] },
   { name: 'Bone Citadel', ground: ['#3c2a34', '#43303a', '#34242d'], rock: ['#7a6a74', '#3e323c', '#1d161c'], lava: '#ff4a2a', lava2: '#ffa040', crust: '#6a1a1a', bg: '#120a10', lavaF: 0.09, wallF: 0.2, brick: ['#8a7a80', '#55484f', '#241c22'], floor: ['#3a3038', '#443840', '#2e252c'], roof: ['#3a2a44', '#55406a', '#1a1222'], stair: ['#9a8a90', '#5a4c54'], rooms: ['The Ossuary', 'Skull Library', 'Bone Throne Room', 'Crypt of Whispers', 'The Marrow Forge', 'Grim Armoury', 'Rattling Rehearsal Room', 'Crypt Café'] },
   { name: "Dragon's Maw", ground: ['#2a1a1a', '#331f1d', '#241515'], rock: ['#5a3430', '#2d1b19', '#140a09'], lava: '#ff3c14', lava2: '#ffd040', crust: '#5a1408', bg: '#0e0504', lavaF: 0.15, wallF: 0.12, brick: ['#6a3a30', '#3e1e18', '#1a0806'], floor: ['#3a1e1a', '#442420', '#2c1612'], roof: ['#4a0e08', '#701a0e', '#220402'], stair: ['#7a4a40', '#4a2620'], rooms: ['Hoard Chamber', 'Egg Nursery', 'The Charred Den', 'Scale Shrine', 'Wyrm Larder', 'Ashen Gallery', 'Treasure Pile', 'Bone Grill'] },
+  { name: 'Gator Gulch', ground: ['#34421e', '#3c4a24', '#2e3a1a'], rock: ['#5a6a3a', '#33401f', '#1a220e'], lava: '#4a9a3a', lava2: '#9ad84a', crust: '#2a4a12', bg: '#0a1206', lavaF: 0.16, wallF: 0.14, brick: ['#6a5a3a', '#433a26', '#1e1a10'], floor: ['#3a3a26', '#44442e', '#30301e'], roof: ['#3a5a22', '#4e7a2e', '#1a2a10'], stair: ['#7a7a5a', '#4a4a32'], rooms: ['Gator Nursery', 'Bait Barrel Shed', 'Chomp\'s Throne', 'Sunken Boathouse', 'Crawdad Kitchen', 'Mossy Chapel', 'Turtle Shell Pile', 'Muddy Garage'] },
+  { name: 'Toadstool Bog', ground: ['#3a3424', '#423c2a', '#342e1e'], rock: ['#6a5a40', '#3e3424', '#1d1810'], lava: '#6aa03a', lava2: '#c0e05a', crust: '#3a4a12', bg: '#0e0c06', lavaF: 0.14, wallF: 0.16, brick: ['#7a6a50', '#4a4030', '#221c12'], floor: ['#3a3428', '#443c2e', '#2e2820'], roof: ['#8a2a2a', '#c04a3a', '#3a1010'], stair: ['#8a7a5a', '#5a4c34'], rooms: ['Mushroom Cellar', 'Lily Pad Library', 'Tadpole Pool', 'Croak Choir Hall', 'Fly Pantry', 'Toad Spa', 'Spore Garden', 'Puddle Arcade'] },
+  { name: 'The Mire Heart', ground: ['#1e2a1a', '#24321e', '#182414'], rock: ['#3a4a34', '#1e2a1a', '#0c140a'], lava: '#3ac06a', lava2: '#c0ff6a', crust: '#1a3a12', bg: '#060c04', lavaF: 0.17, wallF: 0.12, brick: ['#3a5a3a', '#223a22', '#0e1a0e'], floor: ['#1e2c1e', '#263626', '#182418'], roof: ['#1a4a2a', '#2a6a3a', '#0a220e'], stair: ['#5a6a4a', '#323e2a'], rooms: ['Hydra Nest', 'Bone Bayou', 'Drowned Chapel', 'Will-o-Wisp Hall', 'Sunken Treasury', 'Rotten Dock', 'Moss Throne', 'Hag\'s Pantry'] },
 ];
 
 function noise(rng, w, h, cell) {
@@ -144,15 +147,15 @@ export class World {
   carveRooms(rng, cx, cy) {
     const { w: W, h: H, g, th, hgt } = this, rooms = (this.rooms = []);
     const names = th.rooms.slice().sort(() => rng() - 0.5);
-    for (let tries = 0; tries < 1400 && rooms.length < 6; tries++) {
-      const rw = 10 + ((rng() * 5) | 0), rh = 8 + ((rng() * 3) | 0);
+    for (let tries = 0; tries < 2000 && rooms.length < 4; tries++) { // fewer, bigger buildings
+      const rw = 16 + ((rng() * 6) | 0), rh = 12 + ((rng() * 4) | 0);
       let x0, y0;
       if (!rooms.length) { const a = rng() * TAU, d = 21 + rng() * 5; x0 = Math.round(cx + Math.cos(a) * d * 1.4 - rw / 2); y0 = Math.round(cy + Math.sin(a) * d * 0.8 - rh / 2); }
       else { x0 = 4 + ((rng() * (W - rw - 8)) | 0); y0 = 4 + ((rng() * (H - rh - 8)) | 0); }
       if (x0 < 4 || y0 < 4 || x0 + rw > W - 4 || y0 + rh > H - 4) continue;
       const nx = clamp(cx, x0, x0 + rw), ny = clamp(cy, y0, y0 + rh);
-      if (Math.hypot(nx - cx, ny - cy) < 14) continue;
-      if (rooms.some((r) => x0 < r.x + r.w + 12 && x0 + rw + 12 > r.x && y0 < r.y + r.h + 10 && y0 + rh + 10 > r.y)) continue;
+      if (Math.hypot(nx - cx, ny - cy) < 12) continue;
+      if (rooms.some((r) => x0 < r.x + r.w + 8 && x0 + rw + 8 > r.x && y0 < r.y + r.h + 6 && y0 + rh + 6 > r.y)) continue;
       rooms.push({ x: x0, y: y0, w: rw, h: rh, name: names[rooms.length % names.length], found: false, a: 1 });
     }
     for (const r of rooms) {
@@ -253,30 +256,21 @@ export class World {
         }
         ctx.globalAlpha = 1;
       }
-      // doors: glowing arch, torches either side, bouncing arrow while undiscovered
+      // doors: a plain wooden frame and a door swung open. Easy to read, no glow or arrows.
       for (const d of r.doors) {
         const [ax, ay] = d.tiles[0], [bx, by] = d.tiles[2];
         const x0 = ax * TS, y0 = ay * TS, x1 = (bx + 1) * TS, y1 = (by + 1) * TS, horiz = d.side === 'N' || d.side === 'S';
-        const pulse = 0.5 + Math.sin(now * 4 + r.x) * 0.25;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = `rgba(255,190,70,${0.18 * pulse + (r.found ? 0 : 0.12)})`;
-        ctx.fillRect(x0 - 2, y0 - 8, x1 - x0 + 4, y1 - y0 + 10);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = r.found ? '#c9a14a' : '#ffd84a'; ctx.lineWidth = 2;
-        ctx.strokeRect(x0 + 0.5, y0 - 6.5, x1 - x0 - 1, y1 - y0 + 6);
-        const torches = horiz ? [[x0 - 4, y0 - 4], [x1 + 4, y0 - 4]] : [[x0 + 8, y0 - 10], [x0 + 8, y1 + 2]];
-        for (const [tx, ty] of torches) {
-          ctx.fillStyle = '#3a2418'; ctx.fillRect(tx - 1, ty, 3, 7);
-          const f = Math.sin(now * 17 + tx) * 1.2;
-          ctx.fillStyle = '#ff6a1a'; ctx.fillRect(tx - 2, ty - 4 + f * 0.3, 5, 4);
-          ctx.fillStyle = '#ffd84a'; ctx.fillRect(tx - 1, ty - 6 + f, 3, 4);
-          ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,40,0.18)'; ctx.beginPath(); ctx.arc(tx, ty - 3, 9, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-        }
-        if (!r.found) {
-          const mx = (x0 + x1) / 2, my = y0 - 18 + Math.sin(now * 5) * 3;
-          ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(mx - 6, my - 1); ctx.lineTo(mx + 6, my - 1); ctx.lineTo(mx, my + 7); ctx.fill();
-          ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(mx - 4, my); ctx.lineTo(mx + 4, my); ctx.lineTo(mx, my + 5); ctx.fill();
-          ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('DOOR', mx + 1, my - 3); ctx.fillStyle = '#ffe9a0'; ctx.fillText('DOOR', mx, my - 4);
+        const wood = '#5a3a1e', woodHi = '#7a5430', woodLo = '#2e1c0e';
+        if (horiz) {
+          ctx.fillStyle = woodLo; ctx.fillRect(x0 - 3, y0 - 9, 4, y1 - y0 + 9); ctx.fillRect(x1 - 1, y0 - 9, 4, y1 - y0 + 9);
+          ctx.fillStyle = wood; ctx.fillRect(x0 - 4, y0 - 11, x1 - x0 + 8, 4); ctx.fillStyle = woodHi; ctx.fillRect(x0 - 4, y0 - 11, x1 - x0 + 8, 1);
+          ctx.fillStyle = wood; ctx.fillRect(x0 + 1, y0 - 7, 7, y1 - y0 + 4); ctx.fillStyle = woodLo; ctx.fillRect(x0 + 4, y0 - 7, 1, y1 - y0 + 4);
+          ctx.fillStyle = '#c9a14a'; ctx.fillRect(x0 + 6, y0 + 2, 1, 2);
+        } else {
+          const xs = d.side === 'W' ? x0 : x1 - 4;
+          ctx.fillStyle = woodLo; ctx.fillRect(xs, y0 - 6, 4, 3); ctx.fillRect(xs, y1 - 3, 4, 3);
+          ctx.fillStyle = wood; ctx.fillRect(xs, y0 - 8, 4, 3); ctx.fillRect(xs, y1 - 5, 4, 3);
+          ctx.fillStyle = wood; ctx.fillRect(d.side === 'W' ? x0 + 4 : x1 - 12, y0 - 4, 8, 3); ctx.fillStyle = woodHi; ctx.fillRect(d.side === 'W' ? x0 + 4 : x1 - 12, y0 - 4, 8, 1);
         }
       }
     }
@@ -389,8 +383,7 @@ export class World {
     // room doors: threshold mats
     for (const r of this.rooms) for (const d of r.doors) for (const [dx, dy] of d.tiles) {
       const x = dx * TS, y = dy * TS;
-      R(g, x, y + 3, TS, 10, '#7a1a12'); R(g, x, y + 4, TS, 1, '#c9a14a'); R(g, x, y + 11, TS, 1, '#c9a14a');
-      R(g, x + 6, y + 6, 4, 4, '#ffcf4a');
+      R(g, x, y, TS, TS, '#4a3420'); for (let k = 0; k < TS; k += 4) R(g, x, y + k, TS, 1, '#33220f'); R(g, x + 3, y + 1, 1, TS - 2, '#5a4028');
     }
   }
   deco(g, rng, x, y) {

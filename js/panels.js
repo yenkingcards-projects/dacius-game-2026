@@ -3,7 +3,9 @@ import { openPanel, closePanel, PRINCESS } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
 import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES } from './meta.js';
-import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
+import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
+import { SKINS } from './shop.js';
+import { CH } from './characters.js';
 import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook } from './kitchen.js';
 import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
@@ -67,7 +69,7 @@ export function armoury() {
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn ${can ? '' : 'alt'}" data-id="${u.id}" ${can ? '' : 'disabled'}>${max ? 'MAX' : `🐲 ${cost}`}</button></div>`;
       }).join('');
-      const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock).map(([id, w]) => {
+      const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock && !w.shop).map(([id, w]) => {
         const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
         return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '✔ Unlocked: pick it at any portal' : `🔒 Free when you: ${w.unlock.desc}`}</span></div>
           <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${open ? 'OWNED' : `🐲 ${w.unlock.cost}`}</button></div>`;
@@ -79,6 +81,38 @@ export function armoury() {
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
       closeBtn(pn, res);
+    };
+    render();
+  });
+}
+
+// Trading Post: swap your currency (dragon scales, sealed boxes…) for skins and weapons. Resolves true if the skin changed.
+export function tradingPost() {
+  return new Promise((res) => {
+    const cur = CH.words.currency; let changed = false;
+    const render = () => {
+      const skins = Object.entries(SKINS).map(([id, k]) => {
+        const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && save.scales >= k.cost;
+        const sw = k.look ? `<i class="skinsw" style="--a:${k.look.a};--t:${k.look.t}"></i>` : `<i class="skinsw" style="--a:${CH.look.a};--t:${CH.look.t}"></i>`;
+        return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
+          <button class="btn ${own && !on || can ? '' : 'alt'}" data-s="${id}" ${on || (!own && !can) ? 'disabled' : ''}>${on ? 'WEARING' : own ? 'Wear' : `${cur.icon} ${k.cost}`}</button></div>`;
+      }).join('');
+      const wps = SHOP_WEAPONS.map((id) => {
+        const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
+        return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${w.spec.icon} F ${w.spec.name} · ${w.ult.icon} R ${w.ult.name}</span></div>
+          <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${own ? 'OWNED' : `${cur.icon} ${w.shop.cost}`}</button></div>`;
+      }).join('');
+      const pn = openPanel(`<h2 class="ptitle">🛒 Trading Post</h2>
+        <p class="psub">Trade your <b>${cur.icon} ${cur.many}</b> for new looks and weapons. You have <b class="big">${cur.icon} ${save.scales}</b>. You carry <b>one</b> weapon per run: pick it at the portal.</p>
+        <h3 class="ph3">⚡ Weapons</h3><div class="shop">${wps}</div>
+        <h3 class="ph3">🎨 Armour Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Done</button></div>`, 'menu');
+      pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
+      pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
+        const id = b.dataset.s, k = SKINS[id];
+        if (id !== 'default' && !save.skins[id]) { if (save.scales < k.cost) return; save.scales -= k.cost; save.skins[id] = true; sfx.infinite(); } else sfx.level();
+        save.skin = id; persist(); changed = true; render();
+      }));
+      const cb = pn.querySelector('#pClose'); cb.onclick = () => { closePanel(); res(changed); };
     };
     render();
   });

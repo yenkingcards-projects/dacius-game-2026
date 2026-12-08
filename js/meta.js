@@ -91,7 +91,7 @@ export const DECREES = [
   { id: 'first', icon: '🚪', name: 'First Descent', desc: 'Finish any run', reward: 2, check: () => true },
   { id: 'stage2', icon: '💀', name: 'Bone Collector', desc: 'Reach the Bone Citadel', reward: 3, check: (r) => r.mode === 'hell' && r.level >= 2 },
   { id: 'stage3', icon: '🐉', name: 'Wait… Dragons?', desc: "Reach the Dragon's Maw", reward: 5, check: (r) => r.mode === 'hell' && r.level >= 3 },
-  { id: 'slayer', icon: '⚔️', name: 'Dragonslayer', desc: 'Slay Scorchmaw', reward: 10, check: (r) => r.mode === 'hell' && r.result === 'win' },
+  { id: 'slayer', icon: '⚔️', name: 'Dragonslayer', desc: 'Slay Muckmaw, the last swamp boss', reward: 10, check: (r) => r.mode === 'hell' && r.result === 'win' },
   { id: 'kills1k', icon: '🧹', name: 'Demon Janitor', desc: 'Slay 1,000 demons in one run', reward: 4, check: (r) => r.kills >= 1000 },
   { id: 'ducks20', icon: '🐤', name: 'Quackmaster', desc: 'Rescue 20 ducks in one run', reward: 4, check: (r) => r.ducks >= 20 },
   { id: 'explore', icon: '🗺️', name: 'Cartographer', desc: 'Explore 85% of a level', reward: 4, check: (r) => r.explore >= 0.85 },

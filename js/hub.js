@@ -1,11 +1,11 @@
 // The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
-import { spr, drawGun, R, E, P, S } from './sprites.js';
+import { spr, drawGun, R, E, P, S, applyHeroSprites } from './sprites.js';
 import { royalOffer, byId, treeInfo, heroTrees } from './cards.js';
 import { CH, tr } from './characters.js';
 import { WEAPONS } from './weapons.js';
-import { flowerBook, armoury, garage, records, kitchen } from './panels.js';
+import { flowerBook, armoury, garage, records, kitchen, tradingPost } from './panels.js';
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
 import { MASTERY, masteryLevel, HEAT, up, UPGRADES } from './meta.js';
@@ -25,10 +25,24 @@ export const PORTALS = [
   { id: 'hell', x: 640, label: 'HELL RUN', sw: ['#5a0a04', '#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'], stone: '#5a4a4a' },
 ];
 const PY = 350;
+const TP = { x: 180, y: 250 }; // Trading Post stall (skins + weapons for currency)
+function drawStall(ctx, x, y, t) {
+  const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  r(-24, 2, 48, 4, '#0003');
+  r(-22, -26, 3, 28, '#5a3a20'); r(19, -26, 3, 28, '#5a3a20');
+  r(-24, -14, 48, 14, '#8a5a32'); r(-24, -14, 48, 3, '#b07a4a'); r(-24, -2, 48, 2, '#5a3a20');
+  for (let k = 0; k < 6; k++) r(-26 + k * 9, -34, 9, 9, k % 2 ? '#f0f0e8' : '#3a9ad8');
+  for (let k = 0; k < 6; k++) r(-26 + k * 9, -25, 9, 2, k % 2 ? '#d8d8d0' : '#2a7ab0');
+  r(-18, -22, 9, 8, '#a0703a'); r(-18, -22, 9, 2, '#c9a14a'); r(-14, -22, 1, 8, '#6a4a20'); // sealed box
+  r(-6, -21, 10, 7, '#c8a060'); r(-6, -21, 10, 1, '#e8c890'); // crate
+  r(7, -24, 2, 10, '#7ae0ff'); r(5, -26, 6, 3, '#24304a'); // zapper on display
+  const b = Math.sin(t * 3) * 1;
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TRADING POST', x, y - 37 + b);
+}
 const BLOCK = [
   { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
   { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 }, { x: 160, y: 98, w: 46, h: 12 },
-  { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 },
+  { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 }, { x: TP.x - 24, y: TP.y - 14, w: 48, h: 14 },
   ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
@@ -105,6 +119,7 @@ export class Hub {
       { id: 'hell', x: 640, y: 384, r: 24, label: () => `🔥 HELL RUN${save.maxHeat ? ` · Hell Tiers unlocked: ${save.maxHeat}` : ''}` },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
+      { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: 301, y: 392, r: 16, label: () => `🔄 Switch hero (playing ${CH.name})` },
     ];
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
@@ -264,6 +279,8 @@ export class Hub {
         await armoury();
       } else if (id === 'garage') {
         await garage();
+      } else if (id === 'trade') {
+        if (await tradingPost()) applyHeroSprites(CH);
       } else if (id === 'fountain') {
         await records();
       } else if (id === 'sedan') {
@@ -336,6 +353,7 @@ export class Hub {
     const p = this.p;
     const actors = [
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
+      { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),

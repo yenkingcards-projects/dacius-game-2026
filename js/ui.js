@@ -177,12 +177,18 @@ export function hud(G) {
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
-  set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY THE DRAGON`);
+  set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY THE BOSS`);
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
   set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
+  const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax());
+  for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['btnDash', dd], ['btnBurst', bd]]) {
+    const el = $('#' + id); if (!el) continue;
+    el.style.setProperty('--cd', Math.min(1, f).toFixed(3)); el.classList.toggle('cool', f > 0);
+    if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : '');
+  }
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0;
   set('abSpecCd', 'h', (sp * 100).toFixed(0) + '%'); set('abSpec', 'c', sp <= 0); set('btnSpec', 'c', sp <= 0);
   set('abUltFill', 'h', G.ult.toFixed(0) + '%'); set('abUlt', 'c', G.ult >= 100); set('btnUlt', 'c', G.ult >= 100);

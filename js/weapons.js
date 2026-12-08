@@ -6,7 +6,9 @@
 //   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball, col, bounce }
 //   fists/scissors: rate, cone, dmg. saber: blade colour, red: upgrades to a red blade at hero level 12
 //   spec { name, icon, cd, desc, kind: buckshot|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
-//   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce, drop: sprite for rain }
+//   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce|storm, drop: sprite for rain }
+//   zap: hits can arc lightning to nearby foes. reach: saber reach multiplier (big blades). len: drawn blade length
+//   shop: { cost } = traded for currency at the Trading Post (hub). Any hero can use a shop weapon once it's owned.
 import { CH } from './characters.js';
 
 export const WEAPONS = {
@@ -122,8 +124,28 @@ export const WEAPONS = {
     unlock: { desc: 'Defeat any villain', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
 };
-export const weaponOpen = (save, id) => !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
-export const heroWeapons = () => CH.weapons.filter((id) => WEAPONS[id]);
+// ── Trading Post (any hero) ──
+Object.assign(WEAPONS, {
+  zapper: {
+    name: 'Shock Zapper', icon: '⚡', color: '#7ae0ff', kind: 'gun', draw: 'gun', gun: { len: 0.85, body: '#24304a', band: '#7ae0ff' }, bullet: { col: '#9af0ff', w: 2 }, zap: true,
+    desc: 'Crackling bolts. Hits arc lightning to the next foe over, then the next.',
+    base: (p) => { p.fireRate *= 0.85; p.baseDmg *= 1.1; },
+    spec: { name: 'Static Field', icon: '🌩️', cd: 6, kind: 'stun', desc: 'Everything nearby locks up in a static shock' },
+    ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
+    shop: { cost: 25 },
+  },
+  thundersword: {
+    name: 'Big Electric Sword', icon: '🗡️', color: '#5ac8ff', kind: 'saber', draw: 'saber', blade: '#7ae0ff', zap: true, reach: 1.45, len: 44,
+    desc: 'A huge sword full of lightning. Wide, slow swings that shock everything they touch.',
+    base: (p) => { p.maxHp += 30; p.hp += 30; p.armor += 1; p.speed *= 0.97; p.fireRate *= 0.8; p.baseDmg *= 1.3; },
+    spec: { name: 'Thunder Spin', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle lightning slash' },
+    ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
+    shop: { cost: 40 },
+  },
+});
+export const weaponOpen = (save, id) => WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
+export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
+export const heroWeapons = () => [...CH.weapons.filter((id) => WEAPONS[id]), ...SHOP_WEAPONS];
 // cards for the portal picker
 export function weaponCards(save) {
   return heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {

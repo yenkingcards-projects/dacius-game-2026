@@ -256,9 +256,9 @@ function avail(G, c) {
   if (c.tree && c.tier > 1 && treeCount(G, c.tree) < tierNeed(c.tier, G, c.tree)) return false;
   return true;
 }
-// ∞ combo pieces only show up on stage 3 (any dragon level) unless BROTHER mode is on.
-export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss));
-const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 4 };
+// ∞ combo pieces only show up on the final boss level of a run unless BROTHER mode is on.
+export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss && G.levelIdx === G.levels.length - 1));
+const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2 };
 function comboPick(G, pool) {
   const cp = pool.filter((c) => c.rar === 'combo' && !G.owned[c.id]);
   if (!cp.length) return null;
@@ -269,7 +269,7 @@ export function offer(G, n, boost = 0) {
   const pool = CARDS.filter((c) => avail(G, c));
   const w = (c) => {
     let x = RW[c.rar];
-    if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 4; return x; }
+    if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 2; return x; }
     if (c.tree) x *= c.tree === G.tree ? 2.2 : CH.trees.length > 3 ? 0.45 : 0.7;
     if (boost && c.rar !== 'common') x *= 1 + boost;
     if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.5 ? 45 : 6;
@@ -285,7 +285,7 @@ export function offer(G, n, boost = 0) {
 }
 export function royalOffer(G, n = 3) {
   const res = shuffle(CARDS.filter((c) => c.rar === 'royal' && !G.owned[c.id])).slice(0, n);
-  if (combosOpen(G) && (G.brother || Math.random() < 0.06)) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
+  if (combosOpen(G) && (G.brother || Math.random() < 0.03)) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
   return res;
 }
 export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && !G.owned[c.id])).slice(0, n); }

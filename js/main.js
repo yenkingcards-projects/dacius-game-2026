@@ -107,9 +107,9 @@ async function intro() {
 async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
-  const title = r.mode === 'golden' ? `👹 Caught after ${Math.floor(r.time)}s` : r.result === 'win' ? (r.mode === 'dragons' ? '🐲 GAUNTLET CONQUERED!' : '🐉 DRAGON SLAIN!') : r.result === 'quit' ? 'Retreated to the Garden' : '💀 Dacius Has Fallen';
+  const title = r.mode === 'golden' ? `👹 Caught after ${Math.floor(r.time)}s` : r.result === 'win' ? (r.mode === 'dragons' ? '🐲 GAUNTLET CONQUERED!' : '🐊 THE SWAMP IS SAVED!') : r.result === 'quit' ? 'Retreated to the Garden' : '💀 Dacius Has Fallen';
   const m = st.mastery, tree = treeInfo(m.tree).name;
-  const tease = r.mode === 'hell' && r.result !== 'win' ? (r.level < 3 ? '<p class="psub tease">🐉 The Dragon\'s Maw pays the most scales, and it\'s where the ∞ combo pieces hide. Push deeper next time!</p>' : '<p class="psub tease">🐉 So close! Slay Scorchmaw to open the Dragon Gauntlet portal.</p>') : '';
+  const tease = r.mode === 'hell' && r.result !== 'win' ? (r.level < r.levels ? '<p class="psub tease">🐊 The deeper swamps pay the most scales, and the ∞ combo pieces hide in the last one. Push deeper next time!</p>' : '<p class="psub tease">🐉 So close! Slay Muckmaw to open the Dragon Gauntlet portal.</p>') : '';
   await UI.message(`<h2 class="ptitle">${title}</h2>
     <div class="stats"><div><b>${r.mode === 'golden' ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${r.mode === 'golden' ? 'survived' : 'level reached'}</span></div><div><b>${r.lvl}</b><span>hero level</span></div><div><b>${r.kills}</b><span>demons slain</span></div><div><b>${r.ducks}</b><span>golden ducks</span></div><div><b>🐲 ${st.scales}</b><span>scales earned</span></div><div><b>${Math.round(r.explore * 100)}%</b><span>best explored</span></div></div>
     ${r.relics.length ? `<p class="psub">Relics found: ${r.relics.map((id) => relicById[id].icon + ' ' + relicById[id].name).join(', ')}</p>` : ''}
@@ -124,7 +124,7 @@ async function showResults(r) {
   const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
   if (lose) await UI.sayAll(lose);
   if (r.result === 'win' && sw[r.mode]) await UI.sayAll(sw[r.mode]);
-  else if (r.result === 'win' && r.mode === 'hell') await UI.sayAll([['queen', 'You slew Scorchmaw. The kingdom owes you a feast. And look: the Dragon Gauntlet portal has opened.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
+  else if (r.result === 'win' && r.mode === 'hell') await UI.sayAll([['queen', 'You slew Muckmaw and all six swamp bosses. The kingdom owes you a feast. And look: the Dragon Gauntlet portal has opened.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
   if (r.result === 'win' && r.mode === 'dragons') await UI.sayAll([['princess', 'THREE DRAGONS?! You are the best champion in the whole entire world.'], ['queen', 'Legendary. Truly.']]);
   if (scene.bake) scene.bake();
   scene.busy = false;

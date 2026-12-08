@@ -448,6 +448,86 @@ function octoQueen(g, f) { // 112x84 the evil sea octopus queen: tentacles, crow
   for (let x = 38; x < 76; x += 4) E(g, x, 56, 2, 2, '#f8f4ff');
 }
 
+// ───────── The six swamp bosses of the Hell Run (one per level, every hero) ─────────
+const eye = (g, x, y, r, c = '#ffe23a') => { E(g, x, y, r, r, c); R(g, x - 0.5, y - r + 1, 1, r * 2 - 2, K); };
+const moss = (g, x, y, n, len) => { for (let i = 0; i < n; i++) R(g, x + i * 3, y, 2, len - (i * 7) % 5, i % 2 ? '#5a8a2a' : '#7aaa3a'); };
+function mossback(g, f) { // 96x64 snapping turtle with a mossy boulder of a shell
+  const s = f ? 2 : 0;
+  for (const [x, o] of [[22, s], [40, -s], [58, s], [72, -s]]) { R(g, x, 50 + o * 0.5, 9, 13 - o * 0.5, '#5a6a2a'); R(g, x - 1, 60, 11, 3, '#3a4a1a'); for (let k = 0; k < 3; k++) R(g, x + k * 3, 62, 2, 2, '#e8e2c0'); }
+  E(g, 46, 36, 36, 22, '#4a5a22'); E(g, 46, 32, 33, 20, '#6a7a32'); E(g, 40, 24, 20, 10, '#8a9a42');
+  for (const [x, y] of [[30, 30], [46, 22], [62, 30], [38, 42], [56, 42]]) { E(g, x, y, 7, 5, '#5a6a2a'); E(g, x - 1, y - 1, 5, 3, '#7a8a3a'); }
+  for (const [x, y, r] of [[26, 18, 7], [50, 14, 9], [66, 20, 6], [36, 12, 5]]) { E(g, x, y, r, r * 0.7, '#3a7a2a'); E(g, x - 1, y - 2, r * 0.6, r * 0.4, '#5aaa3a'); }
+  R(g, 49, 4, 2, 6, '#3a6a1a'); E(g, 50, 4, 3, 2, '#ff8ac0'); moss(g, 14, 48, 10, 8); moss(g, 50, 50, 9, 7);
+  E(g, 46, 54, 34, 4, '#c8b870');
+  E(g, 84, 40 - s, 11, 8, '#6a7a32'); P(g, [90, 38 - s, 96, 42 - s, 92, 47 - s, 86, 46 - s], '#d8c890'); R(g, 86, 44 - s, 9, f ? 3 : 1, '#3a0a0a');
+  eye(g, 84, 36 - s, 2.5, '#ff8a2a'); R(g, 80, 33 - s, 6, 1, K);
+}
+function gnarlroot(g, f) { // 80x100 grumpy old swamp cypress with a face in the bark
+  const w = f ? 2 : 0;
+  for (const [x, a] of [[20, -1], [32, -0.4], [48, 0.4], [60, 1]]) P(g, [x, 82, x + 6, 82, x + 3 + a * 16, 100, x - 2 + a * 16, 100], '#4a3018');
+  P(g, [24, 88, 56, 88, 50, 30, 30, 30], '#5a3a1e'); P(g, [30, 88, 40, 88, 38, 30, 34, 30], '#6a4826');
+  for (let y = 36; y < 86; y += 7) R(g, 30 + (y % 3), y, 4, 1, '#3a2410');
+  P(g, [32, 40, 6, 22 - w, 4, 28 - w, 30, 46], '#5a3a1e'); P(g, [48, 40, 74, 18 + w, 76, 24 + w, 50, 46], '#5a3a1e');
+  for (const [x, y, r] of [[40, 22, 22], [16, 18, 12], [66, 14, 12], [28, 10, 12], [54, 8, 13]]) { E(g, x, y + w * 0.3, r, r * 0.6, '#2a5a2a'); E(g, x - 2, y - 2, r * 0.6, r * 0.35, '#3a7a32'); }
+  for (const x of [8, 14, 22, 58, 66, 72]) R(g, x, 22 + (x % 4), 2, 14 + (x % 7) - w, '#7a9a5a');
+  E(g, 34, 52, 5, 4, '#1a0e04'); E(g, 47, 52, 5, 4, '#1a0e04'); E(g, 34, 52, 2, 2, '#c8ff5a'); E(g, 47, 52, 2, 2, '#c8ff5a');
+  P(g, [28, 46, 39, 49, 39, 50, 28, 48], '#2a1a08'); P(g, [53, 46, 42, 49, 42, 50, 53, 48], '#2a1a08');
+  E(g, 40, 68, 9, f ? 6 : 3, '#1a0e04'); for (let x = 33; x < 48; x += 4) R(g, x, 65, 2, 2, '#d8d0a0');
+  E(g, 64, 70, 4, 3, '#ff8a3a'); R(g, 63, 72, 1, 4, '#3a6a1a');
+}
+function hiss(g, f) { // 96x80 queen cobra coiled in the reeds, hood flared
+  const s = f ? 3 : 0;
+  E(g, 48, 70, 40, 9, '#3a6a2a'); E(g, 48, 66, 34, 8, '#5a9a3a'); E(g, 50, 58, 26, 7, '#4a8a32'); E(g, 50, 55, 22, 5, '#6aaa42');
+  for (let x = 16; x < 82; x += 6) R(g, x, 66 + (x % 4), 3, 2, '#2a4a1a');
+  P(g, [52, 54, 62, 54, 66 + s, 26, 58 + s, 26], '#5a9a3a'); P(g, [55, 54, 60, 54, 63 + s, 30, 60 + s, 30], '#d8e070');
+  P(g, [62 + s, 34, 44 + s, 20, 50 + s, 4, 62 + s, 0, 74 + s, 4, 80 + s, 20], '#4a8a32');
+  P(g, [62 + s, 30, 52 + s, 20, 56 + s, 8, 68 + s, 8, 72 + s, 20], '#8ac84a');
+  for (const [x, y] of [[54, 16], [70, 16], [62, 24]]) E(g, x + s, y, 2.5, 2, '#2a4a1a');
+  E(g, 62 + s, 6, 7, 5, '#5a9a3a'); eye(g, 59 + s, 5, 1.8, '#ff3a3a'); eye(g, 65 + s, 5, 1.8, '#ff3a3a');
+  R(g, 62 + s, 10, 1, 4 + s, '#ff3a6a'); R(g, 61 + s, 13 + s, 1, 2, '#ff3a6a'); R(g, 63 + s, 13 + s, 1, 2, '#ff3a6a');
+  P(g, [56 + s, 0, 62 + s, -1, 68 + s, 0, 66 + s, 3, 58 + s, 3], '#ffcf3a'); for (let i = 0; i < 3; i++) R(g, 58 + i * 4 + s, 1, 1, 1, '#ff5a8a');
+  for (const x of [4, 10, 86, 92]) { R(g, x, 46, 2, 30, '#6a8a3a'); E(g, x + 1, 46, 2, 5, '#8a5a2a'); }
+}
+function chomp(g, f) { // 112x56 King Chomp, a fat crowned gator; the jaw snaps on frame 1
+  const o = f ? 7 : 0;
+  P(g, [0, 34, 26, 26, 30, 44, 0, 38], '#2a6a2a');
+  E(g, 46, 36, 26, 14, '#3a8a3a'); E(g, 46, 44, 22, 5, '#c8d888');
+  for (let i = 0; i < 6; i++) P(g, [24 + i * 7, 24, 27 + i * 7, 18, 30 + i * 7, 24], '#2a5a2a');
+  for (const [x, k] of [[28, 1], [40, -1], [56, 1], [66, -1]]) { R(g, x, 46 + (f ? k : 0), 6, 9, '#2a6a2a'); for (let n = 0; n < 3; n++) R(g, x + n * 2, 54, 1, 2, '#e8e2c0'); }
+  P(g, [68, 26, 110, 30 - o, 112, 36 - o, 68, 38], '#3a8a3a'); P(g, [68, 38, 112, 38 + o * 0.4, 110, 44, 68, 46], '#2a7a2a');
+  if (o) P(g, [72, 37 - o * 0.6, 110, 36 - o, 110, 39 + o * 0.4, 72, 41], '#8a1a2a');
+  for (let x = 74; x < 110; x += 4) { R(g, x, 36 - o * ((x - 68) / 44), 2, 2, '#fff'); R(g, x + 2, 38 + o * 0.3, 2, 2, '#fff'); }
+  E(g, 76, 24, 6, 5, '#3a8a3a'); eye(g, 77, 23, 2.5); R(g, 106, 31 - o, 2, 1, K);
+  R(g, 68, 12, 16, 6, '#ffcf3a'); for (let i = 0; i < 4; i++) P(g, [68 + i * 4, 12, 70 + i * 4, 5, 72 + i * 4, 12], '#ffcf3a');
+  E(g, 72, 15, 1.5, 1.5, '#ff3a5a'); E(g, 78, 15, 1.5, 1.5, '#3a8aff'); R(g, 68, 17, 16, 1, '#a07a10');
+}
+function croak(g, f) { // 96x72 Croakzilla, a toad the size of a shed. Throat balloons on frame 1
+  const b = f ? 6 : 0;
+  E(g, 22, 64, 14, 6, '#3a7a2a'); E(g, 74, 64, 14, 6, '#3a7a2a'); for (const x of [10, 16, 22, 70, 76, 82]) E(g, x, 69, 3, 2, '#5a9a3a');
+  E(g, 48, 46, 38, 24, '#4a8a2a'); E(g, 48, 40, 34, 20, '#6aaa3a');
+  for (const [x, y, r] of [[24, 38, 4], [36, 30, 3], [64, 30, 4], [72, 42, 3], [52, 26, 3], [30, 48, 3], [66, 52, 3]]) { E(g, x, y, r, r * 0.8, '#3a6a1a'); E(g, x - 1, y - 1, r * 0.5, r * 0.4, '#8ac85a'); }
+  E(g, 48, 56 + b * 0.4, 20 + b, 10 + b, '#e8d890'); E(g, 48, 54 + b * 0.4, 14 + b * 0.6, 6 + b * 0.5, '#f8ecb0');
+  E(g, 32, 22, 11, 10, '#6aaa3a'); E(g, 64, 22, 11, 10, '#6aaa3a'); E(g, 32, 21, 7, 7, '#ffcf3a'); E(g, 64, 21, 7, 7, '#ffcf3a'); R(g, 28, 20, 8, 3, K); R(g, 60, 20, 8, 3, K);
+  P(g, [16, 40, 48, 46, 80, 40, 80, 42, 48, 49, 16, 42], '#1a3a0a');
+  E(g, 48, 6, 10, 5, '#2a8a3a'); R(g, 47, 2, 2, 3, '#1a5a1a'); E(g, 54, 3, 2.5, 2, '#ff8ac0');
+}
+function muckmaw(g, f) { // 112x96 Muckmaw, the three-headed bog hydra. Final boss.
+  const s = f ? 3 : 0;
+  E(g, 56, 82, 46, 13, '#3a3a1a'); E(g, 56, 74, 40, 16, '#4a4a22'); E(g, 56, 70, 34, 13, '#5a5a2a');
+  for (const [x, y] of [[26, 78], [40, 70], [70, 72], [86, 80], [56, 84]]) { E(g, x, y, 4, 3, '#6a6a32'); E(g, x, y - 1, 2, 1.5, '#8a8a42'); }
+  const neck = (bx, tx, ty, c, c2) => { for (let k = 0; k <= 10; k++) { const t = k / 10; E(g, bx + (tx - bx) * t + Math.sin(t * 3) * 4, 64 + (ty - 64) * t, 7 - t * 2, 6 - t * 2, k % 2 ? c : c2); } };
+  const head = (x, y, c, c2, fl) => {
+    E(g, x, y, 10, 7, c); P(g, [x + fl * 6, y - 2, x + fl * 18, y + 1, x + fl * 6, y + 6], c);
+    P(g, [x + fl * 6, y + 2, x + fl * 18, y + 1 + (f ? 3 : 0), x + fl * 6, y + 6], '#8a1a2a');
+    for (let n = 0; n < 3; n++) R(g, x + fl * (8 + n * 3), y + 2, 1, 2, '#fff');
+    eye(g, x + fl * 3, y - 3, 2, '#c8ff3a'); P(g, [x - fl * 4, y - 5, x - fl * 10, y - 12, x - fl * 2, y - 6], c2);
+  };
+  neck(42, 20, 22 + s, '#3a7a3a', '#4a8a42'); neck(70, 92, 22 - s, '#3a7a3a', '#4a8a42'); neck(56, 56, 12 + s, '#2a6a3a', '#3a7a42');
+  head(20, 22 + s, '#4a8a42', '#2a5a2a', -1); head(92, 22 - s, '#4a8a42', '#2a5a2a', 1); head(56, 10 + s, '#3a9a4a', '#ffcf3a', 1);
+  for (const x of [24, 34, 46, 64, 78, 88]) R(g, x, 80, 2, 10 - (x % 5), '#6a8a3a');
+  E(g, 84, 66, 3, 3, '#ff8ac0'); E(g, 30, 64, 3, 3, '#fff');
+}
+
 export const FOES = {
   bogling: [14, 16, bogling], gator: [22, 12, gator], skeeter: [16, 12, skeeter], ogre: [16, 20, ogre], bigogre: [32, 32, bigogre], bogdrake: [22, 17, bogdrake],
   bogmaw: [112, 84, bogmaw], mudjaw: [112, 84, mudjaw], emeraldwyrm: [112, 84, emeraldWyrm],
@@ -457,4 +537,5 @@ export const FOES = {
   goblinking: [80, 100, goblinKing], mechanic: [80, 100, mechanic], chief: [80, 100, chief],
   zombie: [14, 16, zombie], ghost: [14, 14, ghost], hbat: [16, 10, hbat], zombiegirl: [14, 20, zombiegirl], bigzombie: [32, 32, bigzombie], wisp: [16, 16, wisp], squid: [18, 16, squid], giftbox: [16, 16, giftbox],
   scrooge: [80, 100, scrooge], octoqueen: [112, 84, octoQueen], grinch: [80, 100, grinch],
+  mossback: [96, 64, mossback], gnarlroot: [80, 100, gnarlroot], hiss: [96, 80, hiss], chomp: [112, 56, chomp], croak: [96, 72, croak], muckmaw: [112, 96, muckmaw],
 };

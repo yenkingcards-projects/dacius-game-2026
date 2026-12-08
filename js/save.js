@@ -15,6 +15,8 @@ const DEF = {
   pantry: { lettuce: 3, egg: 3, flour: 2, pepper: 2 }, // kitchen ingredients { id: count }
   wishes: {},           // flower wishes granted this garden { flowerName: true }
   gardenStars: 0,       // garden prestige: times the garden was replanted
+  skins: {},            // Trading Post skins owned { swamp: true }
+  skin: 'default',      // skin being worn (shop.js SKINS)
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
 const MKEY = KEY + ':meta';
