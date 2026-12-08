@@ -85,9 +85,11 @@ function emblem(g) {
     E(g, 16, 19, 3.6, 3.6, LK.t); E(g, 16, 19, 2.2, 2.2, e === 'gem' ? LK.core : '#ff6a1a'); R(g, 15, 18, 2, 2, LK.tHi);
   }
 }
-function armourBody(g) { // torso, belt, arms, pauldrons, gorget
-  R(g, 3, 18, 5, 5, LK.aLo); R(g, 3, 20, 5, 1, LK.t); R(g, 2, 22, 6, 3, LK.a); R(g, 2, 22, 6, 1, LK.aHi);
-  R(g, 24, 18, 5, 5, LK.aLo); R(g, 24, 20, 5, 1, LK.t); R(g, 24, 22, 6, 3, LK.a); R(g, 24, 22, 6, 1, LK.aHi);
+function armourBody(g, arms = true) { // torso, belt, arms (off for the rigged in-run body), pauldrons, gorget
+  if (arms) {
+    R(g, 3, 18, 5, 5, LK.aLo); R(g, 3, 20, 5, 1, LK.t); R(g, 2, 22, 6, 3, LK.a); R(g, 2, 22, 6, 1, LK.aHi);
+    R(g, 24, 18, 5, 5, LK.aLo); R(g, 24, 20, 5, 1, LK.t); R(g, 24, 22, 6, 3, LK.a); R(g, 24, 22, 6, 1, LK.aHi);
+  }
   E(g, 16, 19, 9, 7, LK.a); E(g, 12.5, 16.5, 4, 2.6, LK.aHi); R(g, 8, 22, 16, 2, LK.aLo);
   emblem(g);
   R(g, 8, 24, 16, 3, LK.tLo); R(g, 8, 24, 16, 1, LK.t); R(g, 14, 24, 4, 3, LK.tHi); R(g, 15, 25, 2, 1, LK.tLo);
@@ -272,18 +274,92 @@ function emoji(name, ch, w, h, o = {}) {
 // hand-drawn hero foe art from foes.js, outlined like the hero
 function art(name, key) { const [w, h, fn] = FOES[key]; add(name, w, h, fn, 2, true); }
 let BASE = null;
+const HERO_SPR = ['dacius', 'casual', 'armorstand', 'hero', 'caps'];
 function buildHero(look) {
   LK = look;
   add('dacius', 32, 36, (g, f) => { g.translate(0, 1); dacius(g, f); }, 2, true);
   add('casual', 32, 36, (g, f) => { g.translate(0, 1); casual(g, f); }, 2, true);
   add('armorstand', 32, 36, armorStand, 1, true);
+  add('hero', 32, 36, (g, f) => { g.translate(0, 1); legs(g, f); armourBody(g, false); head(g, true, true); }, 2, true); // in-run body, arms are rigged
+  buildCaps();
 }
 // A hero portrait for the select screen (built into a throwaway name, then restored).
 export function heroPortrait(look, scale = 4) {
-  const keep = { d: S.dacius, c: S.casual, a: S.armorstand, l: LK };
+  const keep = HERO_SPR.map((k) => S[k]), l = LK;
   buildHero(look); const c = portrait('dacius', scale);
-  S.dacius = keep.d; S.casual = keep.c; S.armorstand = keep.a; LK = keep.l;
+  HERO_SPR.forEach((k, i) => (S[k] = keep[i])); LK = l;
   return c;
+}
+
+// ---------- rigged arms ----------
+// The in-run hero ('hero') has no arms baked in. Each arm is a two-bone chain (upper arm, forearm) solved
+// by IK from shoulder to hand, then rasterised as crisp pixel stamps (dark outline, plate, top-left highlight)
+// so it matches the outlined sprites at any angle. 'caps' is the two pauldrons cut out of the body sprite,
+// drawn after the arms so the shoulder plates sit over the top of each arm.
+export const ARM_UP = 6, ARM_FORE = 7, SHOULDER_X = 8, SHOULDER_Y = 16; // shoulder = (x ± 8, y - 16)
+const OL = '#140404', DISC = {};
+function disc(d) { // pixel disc of diameter d as row runs [dy, dx, w] around the centre pixel
+  if (DISC[d]) return DISC[d];
+  const r = d / 2, o = Math.floor(r), rows = [];
+  for (let y = 0; y < d; y++) {
+    let x0 = -1, x1 = -1;
+    for (let x = 0; x < d; x++) { const cx = x + 0.5 - r, cy = y + 0.5 - r; if (cx * cx + cy * cy <= r * r + 0.3) { if (x0 < 0) x0 = x; x1 = x; } }
+    if (x0 >= 0) rows.push([y - o, x0 - o, x1 - x0 + 1]);
+  }
+  return (DISC[d] = rows);
+}
+function stamp(ctx, x, y, d) { const cx = Math.round(x), cy = Math.round(y); for (const [dy, dx, w] of disc(d)) ctx.fillRect(cx + dx, cy + dy, w, 1); }
+function stampLine(ctx, x0, y0, x1, y1, d, ox = 0, oy = 0) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  for (let i = 0; i <= n; i++) stamp(ctx, x0 + (x1 - x0) * i / n + ox, y0 + (y1 - y0) * i / n + oy, d);
+}
+// Two-bone IK. side = which way is "out" for this shoulder (-1 left, 1 right): the elbow bends outward and down.
+// A hand out of reach straightens the arm and stretches it (the callers keep that rare).
+export function solveArm(sx, sy, hx, hy, side) {
+  const dx = hx - sx, dy = hy - sy, d = Math.hypot(dx, dy) || 0.001, U = ARM_UP, F = ARM_FORE;
+  if (d >= U + F) return [sx + dx * U / (U + F), sy + dy * U / (U + F)];
+  const a = (U * U - F * F + d * d) / (2 * d), h = Math.sqrt(Math.max(0, U * U - a * a)), bx = sx + dx / d * a, by = sy + dy / d * a, px = -dy / d * h, py = dx / d * h;
+  const s1 = px * side + py * 0.7; // prefer the elbow out to the side and slightly down
+  return s1 >= 0 ? [bx + px, by + py] : [bx - px, by - py];
+}
+// Upper arm + forearm + gold cuff, no hand (draw the hand with heroHand after whatever it holds).
+export function heroArm(ctx, sx, sy, hx, hy, side, flash) {
+  const [ex, ey] = solveArm(sx, sy, hx, hy, side), d = Math.hypot(hx - ex, hy - ey) || 1, cx = hx - (hx - ex) / d * 2, cy = hy - (hy - ey) / d * 2;
+  const c = flash ? () => '#fff' : (k) => k;
+  ctx.fillStyle = c(OL); stampLine(ctx, sx, sy, ex, ey, 7); stampLine(ctx, ex, ey, hx, hy, 7);
+  ctx.fillStyle = c(LK.aLo); stampLine(ctx, sx, sy, ex, ey, 5);
+  ctx.fillStyle = c(LK.a); stampLine(ctx, sx, sy, ex, ey, 2, -1, -1); stampLine(ctx, ex, ey, hx, hy, 5);
+  ctx.fillStyle = c(LK.aHi); stampLine(ctx, ex, ey, cx, cy, 2, -1, -1);
+  ctx.fillStyle = c(LK.t); stampLine(ctx, cx, cy, hx, hy, 5);
+  ctx.fillStyle = c(LK.tHi); stampLine(ctx, cx, cy, hx, hy, 1, -1, -1);
+}
+// Armoured fist, as wide as the forearm: plate with a lit top-left knuckle row and a dark grip line.
+export function heroHand(ctx, x, y, flash) {
+  const X = Math.round(x), Y = Math.round(y), c = flash ? () => '#fff' : (k) => k;
+  ctx.fillStyle = c(OL); stamp(ctx, X, Y, 7);
+  ctx.fillStyle = c(LK.a); stamp(ctx, X, Y, 5);
+  ctx.fillStyle = c(LK.aHi); ctx.fillRect(X - 1, Y - 2, 3, 1); ctx.fillRect(X - 2, Y - 1, 1, 2);
+  ctx.fillStyle = c(LK.aLo); ctx.fillRect(X - 1, Y + 2, 3, 1); ctx.fillRect(X + 2, Y, 1, 1);
+  ctx.fillStyle = c(OL); ctx.fillRect(X - 1, Y, 3, 1);
+}
+function buildCaps() { // pauldrons only, cut from the outlined body (minus the head and gorget that overlap them)
+  const body = S.hero.f[0][0], m = cv(32, 36), g = m.getContext('2d');
+  g.translate(0, 1); E(g, 6, 14.5, 6.6, 6.3, '#000'); E(g, 26, 14.5, 6.6, 6.3, '#000');
+  g.globalCompositeOperation = 'destination-out'; head(g, true, true); R(g, 10, 13, 12, 3, '#000');
+  crisp(m);
+  const c = cv(32, 36), cg = c.getContext('2d'); cg.drawImage(body, 0, 0); cg.globalCompositeOperation = 'destination-in'; cg.drawImage(m, 0, 0);
+  const w = white(c);
+  S.caps = { w: 32, h: 36, f: [[c, flip(c)]], wf: [[w, flip(w)]] };
+}
+// A small pixel sprite rotated to one of 16 angles, outlined after rotating so the edge stays clean. Cached.
+const ROT = {};
+export function rotSprite(key, src, a, flipY) {
+  const n = 16, i = ((Math.round(a / TAU * n) % n) + n) % n, k = key + i + (flipY ? 'f' : '');
+  if (ROT[k]) return ROT[k];
+  const s = Math.ceil(Math.hypot(src.width, src.height)) + 2, c = cv(s, s), g = c.getContext('2d');
+  g.imageSmoothingEnabled = false; g.translate(s / 2, s / 2); g.rotate(i / n * TAU); if (flipY) g.scale(1, -1);
+  g.drawImage(src, -src.width / 2, -src.height / 2);
+  return (ROT[k] = outline(crisp(c)));
 }
 // Swap in a hero's look, family, enemies, bosses and pickups. Restores the base sprites first.
 export function applyHeroSprites(ch) {

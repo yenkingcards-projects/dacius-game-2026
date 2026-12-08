@@ -3,7 +3,7 @@ import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
 import { HellCut, BruteCut, CdCut } from './scenes.js';
-import { spr, drawGun, S, tint } from './sprites.js';
+import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
@@ -21,40 +21,41 @@ import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 const need = (l) => 3 * Math.floor(4 + l * 3 + Math.pow(l, 1.5)); // ×3: a card every third as often
 
-// An armoured arm from shoulder (sx,sy) to hand (hx,hy): outline, plate, highlight, gold elbow.
-// Two-bone IK: upper and forearm are a fixed length, so the elbow bends when the hand pulls in and locks straight on a full punch.
-const ARM = 7.5;
-function drawArm(ctx, sx, sy, hx, hy, bend) {
-  const lk = CH.look, dx = hx - sx, dy = hy - sy, d = Math.hypot(dx, dy) || 1, b = bend || (dx >= 0 ? 1 : -1);
-  const h = d < ARM * 2 ? Math.sqrt(ARM * ARM - d * d / 4) : 0, mx = (sx + hx) / 2 - dy / d * h * b, my = (sy + hy) / 2 + dx / d * h * b + 0.5;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(mx, my); ctx.lineTo(hx, hy); // one path, stroked three times
-  ctx.strokeStyle = '#140404'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = lk.aLo; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = lk.a; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#140404'; ctx.beginPath(); ctx.arc(mx, my, 2.2, 0, TAU); ctx.fill(); ctx.fillStyle = lk.t; ctx.beginPath(); ctx.arc(mx, my, 1.3, 0, TAU); ctx.fill();
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+// Gatling Gauntlet: a steel fist (finger rows, thumb, gold cuff, glowing core) as 1x pixel art pointing +x.
+// rotSprite turns it to one of 16 angles and outlines it, so it stays crisp like the rest of the hero.
+const fistSrc = {};
+function gatlingFist(hot) {
+  const lk = CH.look, key = lk.a + lk.t + (lk.core || '') + hot;
+  if (fistSrc[key]) return fistSrc[key];
+  const c = cv(12, 10), g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R(0, 2, 3, 6, lk.aLo); R(1, 2, 1, 6, lk.t); R(0, 2, 3, 1, lk.a); // cuff
+  R(4, 0, 6, 10, '#6a6a7c'); R(3, 1, 8, 8, '#6a6a7c'); R(11, 2, 1, 6, '#6a6a7c'); R(4, 0, 6, 1, '#9a9aae'); // fist
+  for (let i = 0; i < 4; i++) { R(7, 1 + i * 2, 4, 1, '#b8b8cc'); R(7, 2 + i * 2, 4, 1, '#56566a'); R(10, 1 + i * 2, 1, 1, '#e8e8f8'); }
+  R(11, 3, 1, 1, lk.t); R(11, 6, 1, 1, lk.t); // knuckle studs
+  R(3, 7, 5, 2, '#c8c8dc'); R(3, 8, 5, 1, '#8a8a9c'); // thumb
+  R(4, 2, 2, 2, hot ? '#ffffff' : lk.core || '#ffb03a');
+  return (fistSrc[key] = c);
 }
-// Gatling Gauntlet: a rounded steel fist (curled fingers, thumb, gold knuckle studs, glowing core) on an armoured cuff.
 // k = punch power 0..1 (adds speed lines and a hot core)
-// The fist is ~20 path fills, so it is drawn once per hero (cold and hot core) into a 2× bitmap and blitted rotated.
-const fistCache = {};
 function drawFist(ctx, x, y, a, k) {
-  const hot = k > 0.3, key = CH.id + hot;
-  let img = fistCache[key];
-  if (!img) { img = fistCache[key] = cv(40, 26); const c = img.getContext('2d'); c.scale(2, 2); c.translate(8, 6.5); paintFist(c, hot); }
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  if (hot) { ctx.fillStyle = `rgba(255,240,200,${0.55 * k})`; for (const o of [-3.5, 0, 3.5]) ctx.fillRect(-16 - 6 * k, o - 0.5, 9 + 6 * k, 1); }
-  ctx.imageSmoothingEnabled = true; ctx.drawImage(img, -8, -6.5, 20, 13); ctx.imageSmoothingEnabled = false;
-  ctx.restore();
+  const hot = k > 0.3, lk = CH.look, img = rotSprite('fist' + lk.a + lk.t + hot, gatlingFist(hot), a, Math.cos(a) < 0);
+  if (hot) {
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.fillStyle = `rgba(255,240,200,${0.55 * k})`;
+    for (const o of [-3, 0, 3]) ctx.fillRect(-14 - 6 * k, o, 8 + 6 * k, 1);
+    ctx.restore();
+  }
+  ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
 }
-function paintFist(ctx, hot) {
-  const lk = CH.look, rr = (x0, y0, w, h, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x0, y0, w, h, r); ctx.fill(); };
-  rr(-7, -4.5, 7, 9, 1, '#140404'); rr(-6, -3.5, 5, 7, 1, lk.aLo); ctx.fillStyle = lk.t; ctx.fillRect(-2.5, -3.5, 1.5, 7);
-  rr(-1.5, -5.5, 11.5, 11, 3.5, '#140404'); rr(-0.5, -4.5, 9.5, 9, 2.5, '#6a6a7c');
-  ctx.fillStyle = '#a8a8bc'; for (let i = 0; i < 4; i++) ctx.fillRect(4.5, -4.3 + i * 2.2, 4, 1.7);
-  ctx.fillStyle = '#e0e0f0'; for (let i = 0; i < 4; i++) ctx.fillRect(7.5, -4.3 + i * 2.2, 1, 1.7);
-  rr(0.5, 1.8, 5.5, 2.8, 1.2, '#140404'); rr(1, 2.2, 4.5, 1.8, 0.8, '#c8c8dc');
-  ctx.fillStyle = lk.t; for (let i = 0; i < 4; i++) ctx.fillRect(9.3, -4 + i * 2.2, 1.4, 1.2);
-  ctx.fillStyle = hot ? '#ffffff' : lk.core || '#ffb03a'; ctx.fillRect(1, -2.5, 2.5, 2.5);
+// Where a hand grips a weapon: on the line from (px,py) at angle a, between t0 and t1 along it and n px across.
+// Takes the spot that leaves the arm comfortably bent, so both hands stay on the grip at every aim angle.
+function grip(sh, px, py, a, t0, t1, n = 0) {
+  const c = Math.cos(a), s = Math.sin(a), want = (ARM_UP + ARM_FORE) * 0.8;
+  let best = null, bd = 1e9;
+  for (let i = 0; i <= 8; i++) {
+    const t = t0 + (t1 - t0) * i / 8, x = px + c * t - s * n, y = py + s * t + c * n, e = Math.abs(Math.hypot(x - sh[0], y - sh[1]) - want);
+    if (e < bd - 0.01) { bd = e; best = [x, y]; }
+  }
+  return best;
 }
 // Laser sword: silver hilt with grip rings and emitter, a long glowing blade with a white core. len = blade length
 function drawSaber(ctx, x, y, a, col, len, trail, steel) {
@@ -1717,16 +1718,23 @@ export class Game {
     if (p.car > 0) { drawSedan(ctx, p.x, y + 1, p.face, true); drawGun(ctx, p.x + 2, y - 15, p.aim, p.muzzle > 0); return; }
     const moving = input.mx || input.my, hy = y - p.hop;
     if (this.power === 'prayer' && this.rageOn) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,170,0.25)'; ctx.beginPath(); ctx.arc(p.x, hy - 16, 26, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, hy - 40, 7, 2.5, 0, 0, TAU); ctx.stroke(); }
-    const body = () => spr(ctx, 'dacius', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, p.spin > 0 ? Math.floor(p.spin * 30) % 2 === 0 : flip, p.dashT > 0 || !!p.mv);
+    const bf = p.spin > 0 ? Math.floor(p.spin * 30) % 2 === 0 : flip, fl = p.dashT > 0 || !!p.mv;
+    const body = () => spr(ctx, 'hero', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, bf, fl);
     if (this.mAim !== null && this.wpn.kind !== 'gun') { // where your next swing will land
       ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, hy - 4, 30, p.aim - 0.6, p.aim + 0.6); ctx.stroke();
     }
     this.drawDials(ctx, p, y);
     if (p.perfectT > this.time) { ctx.strokeStyle = '#7affe0'; ctx.globalAlpha = 0.5 + Math.sin(this.time * 20) * 0.3; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, y, 11, 4.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
     const dw = this.wpn.draw, aimA = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, behind = Math.sin(aimA) < -0.35 && p.spin <= 0;
-    if (!behind) body();
-    this.drawWeapon(ctx, p, hy, flip, moving, dw);
-    if (behind) body();
+    if (!behind && dw !== 'gun2') body(); // dual guns draw the body themselves, between the two guns
+    const caps = () => spr(ctx, 'caps', p.x, hy + 1, 0, bf, fl); // pauldrons over the tops of the arms, under the weapon
+    this.drawWeapon(ctx, p, hy, flip, moving, dw, fl, body, behind, caps);
+    if (behind) { // weapon is behind the body: show the near arm raised to it and the off arm hanging
+      body();
+      const fs = flip ? -1 : 1, shY = hy - SHOULDER_Y, nx = p.x + SHOULDER_X * fs, ox = p.x - SHOULDER_X * fs, hx = nx + 4 * fs, hy2 = shY - 6, oy = shY + 11;
+      heroArm(ctx, ox, shY, ox - 2 * fs, oy, -fs, fl); heroHand(ctx, ox - 2 * fs, oy, fl);
+      heroArm(ctx, nx, shY, hx, hy2, fs, fl); caps(); heroHand(ctx, hx, hy2, fl);
+    }
   }
   // little cooldown dials under the hero: dash (orange, left) and burst (blue, right) fill clockwise as they recharge
   drawDials(ctx, p, y) {
@@ -1738,52 +1746,76 @@ export class Game {
       ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, yy); ctx.arc(x, yy, 3.5, -Math.PI / 2, -Math.PI / 2 + (1 - Math.min(1, f)) * TAU); ctx.closePath(); ctx.fill();
     }
   }
-  drawWeapon(ctx, p, hy, flip, moving, dw) {
-    const fs = flip ? -1 : 1, shY = hy - 13, sway = moving ? Math.sin(p.walk * Math.PI) * 1.5 : Math.sin(this.time * 3) * 0.6;
+  // Arms are rigged (sprites.js heroArm): each weapon picks hand targets, the IK bends the elbows,
+  // then the weapon is drawn and the fists go on top of its grip. near = shoulder on the facing side.
+  drawWeapon(ctx, p, hy, flip, moving, dw, fl, body, behind, caps) {
+    const fs = flip ? -1 : 1, sway = moving ? Math.sin(p.walk * Math.PI) * 1.5 : Math.sin(this.time * 3) * 0.6, shY = hy - SHOULDER_Y;
+    const near = [p.x + SHOULDER_X * fs, shY], off = [p.x - SHOULDER_X * fs, shY];
+    const arm = (sh, h, side) => heroArm(ctx, sh[0], sh[1], h[0], h[1], side, fl), hand = (h) => heroHand(ctx, h[0], h[1], fl);
+    const hang = (sh, side) => [sh[0] + side * 2, sh[1] + 11 + sway * side * fs]; // relaxed hand by the hip
+    const aimed = this.target || this.ultFx || this.mAim !== null;
     if (dw === 'saber') {
-      const base = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, k = clamp(p.swing / p.swingT0, 0, 1), arc = p.fin ? 1.9 : 1.1;
+      const base = aimed ? p.aim : flip ? Math.PI : 0, k = clamp(p.swing / p.swingT0, 0, 1), arc = p.fin ? 1.9 : 1.1;
       const rest = flip ? Math.PI + 0.9 : -0.9, from = base - arc * p.punchSide, to = base + arc * p.punchSide;
-      const a = p.spin > 0 ? this.time * 30 : k > 0 ? lerp(to, from, k) : lerp(rest, base, 0.35);
-      const sx = p.x + 8 * fs, reachK = k > 0 ? 1 : 0.55, hx = sx + Math.cos(a) * 9 * reachK, hy2 = shY + 3 + Math.sin(a) * 6 * reachK + sway;
-      drawArm(ctx, p.x - 8 * fs, shY, p.x - 4 * fs, shY + 8 + sway);
-      drawArm(ctx, sx, shY, hx, hy2);
-      drawSaber(ctx, hx, hy2, a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
+      const a = p.spin > 0 ? this.time * 30 : k > 0 ? lerp(to, from, k) : lerp(rest, base, 0.35), r = k > 0 ? 1 : 0.6;
+      const h = [near[0] + Math.cos(a) * 8 * r, near[1] + 7 + Math.sin(a) * 6 * r + sway], ho = hang(off, -fs);
+      arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho);
+      drawSaber(ctx, h[0], h[1], a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
+      hand(h);
     } else if (dw === 'scissors') {
-      const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 10 : 6;
-      const sx = p.x + 8 * fs, hx = sx + Math.cos(a) * ext, hy2 = shY + 4 + Math.sin(a) * 4 + sway;
-      drawArm(ctx, p.x - 8 * fs, shY, hx - Math.cos(a) * 2, hy2 + 2);
-      drawArm(ctx, sx, shY, hx, hy2);
+      const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 9 : 5;
+      const hx = p.x + Math.cos(a) * ext, hy2 = hy - 9 + Math.sin(a) * 3 + sway, ring = (s2) => [hx - Math.cos(a + s2 * open) * 4, hy2 - Math.sin(a + s2 * open) * 4];
+      const h0 = ring(-fs), h1 = ring(fs);
+      arm(off, h0, -fs); arm(near, h1, fs); caps();
       for (const s2 of [-1, 1]) { const b = a + s2 * open; ctx.strokeStyle = '#140404'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx, hy2); ctx.lineTo(hx + Math.cos(b) * 22, hy2 + Math.sin(b) * 22); ctx.stroke(); ctx.strokeStyle = '#d8e0ea'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hx + Math.cos(b) * 4, hy2 + Math.sin(b) * 4); ctx.lineTo(hx + Math.cos(b) * 18, hy2 + Math.sin(b) * 18); ctx.stroke(); ctx.fillStyle = '#140404'; ctx.beginPath(); ctx.arc(hx - Math.cos(b) * 4, hy2 - Math.sin(b) * 4, 3.5, 0, TAU); ctx.fill(); ctx.fillStyle = s2 < 0 ? '#ff4a5a' : '#4a8aff'; ctx.beginPath(); ctx.arc(hx - Math.cos(b) * 4, hy2 - Math.sin(b) * 4, 2.5, 0, TAU); ctx.fill(); }
       ctx.fillStyle = '#ffcf3a'; ctx.fillRect(hx - 1, hy2 - 1, 2, 2);
+      hand(h0); hand(h1);
     } else if (dw === 'toss') {
-      const a = this.target ? p.aim : flip ? Math.PI : 0, k = clamp(p.muzzle / 0.06, 0, 1), sx = p.x + 8 * fs;
-      const hx = sx + Math.cos(a) * (6 + 6 * k), hy2 = shY + 2 + Math.sin(a) * 4 - 4 * (1 - k) + sway;
-      drawArm(ctx, p.x - 8 * fs, shY, p.x - 5 * fs, shY + 8 + sway);
-      drawArm(ctx, sx, shY, hx, hy2);
-      spr(ctx, 'b_' + this.wpn.bullet.look, hx + Math.cos(a) * 3, hy2 + 4, 0, flip, false, 1.3);
-    } else if (dw === 'gun2') {
-      for (const s2 of [-1, 1]) drawGun(ctx, p.x + s2 * 6, hy - 11 + s2, p.aim, p.muzzle > 0, this.wpn.gun);
+      const a = this.target ? p.aim : flip ? Math.PI : 0, k = clamp(p.muzzle / 0.06, 0, 1), ho = hang(off, -fs);
+      const h = [near[0] + Math.cos(a) * (4 + 6 * k), near[1] + 5 + Math.sin(a) * 4 - 4 * (1 - k) + sway];
+      arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho); hand(h);
+      spr(ctx, 'b_' + this.wpn.bullet.look, h[0] + Math.cos(a) * 3, h[1] + 4, 0, flip, false, 1.3);
+    } else if (dw === 'gun2') { // a shotgun in each hand, grip in the fist
+      const a = p.aim, ys = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), kick = p.muzzle > 0 ? 1.5 : 0;
+      for (const [sh, side, f, dy] of [[off, -fs, 0.7, 11], [near, fs, 1, 5]]) { // off gun lower, behind the hip, so both barrels show
+        const h = [sh[0] + c * 7 * f - c * kick, sh[1] + dy + s * 4 - s * kick];
+        arm(sh, h, side); drawGun(ctx, h[0] + c * 3 + s * 3 * ys, h[1] + s * 3 - c * 3 * ys, a, p.muzzle > 0, this.wpn.gun); hand(h);
+        if (side !== fs && !behind) body(); // the off-hand gun sits behind the torso
+        else caps();
+      }
     } else if (dw === 'fists') {
-      const a = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, fury = this.ultFx && this.ultFx.k === 'fury', ca = Math.cos(a), sa = Math.sin(a);
-      // the arm further from the camera (the one punching less) is drawn first
-      const sides = [p.punchSide === 1 ? -1 : 1, p.punchSide];
-      for (const side of sides) {
+      const a = aimed ? p.aim : flip ? Math.PI : 0, fury = this.ultFx && this.ultFx.k === 'fury', ca = Math.cos(a), sa = Math.sin(a);
+      const cx = p.x, cy = shY + 5, maxR = ARM_UP + ARM_FORE + 4;
+      // the fist punching less is drawn first; side 1/-1 is the fist on the right/left of the aim line
+      const fists = [];
+      for (const side of [p.punchSide === 1 ? -1 : 1, p.punchSide]) {
         // a punch snaps out in the first 30% and eases back; the haymaker throws both fists
         const punching = p.punch > 0 && (side === p.punchSide || p.fin), u = clamp(1 - p.punch / p.punchT0, 0, 1), k = punching ? (u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7 * 0.8) : 0;
-        const sx = p.x - Math.sin(a) * side * 7, sy = shY + Math.cos(a) * side * 2;
-        const ext = punching ? (fury ? 22 : p.fin ? 23 : 19) * (0.45 + 0.55 * k) : 8 + (side === 1 ? sway : -sway);
-        const hx = sx + ca * ext - sa * side * (punching ? 1 : 3), hy2 = sy + 4 + sa * ext * 0.7 + ca * side * (punching ? 0 : 1);
-        drawArm(ctx, sx, sy, hx - ca * 4, hy2 - sa * 3);
-        drawFist(ctx, hx, hy2, a, punching ? k : 0);
+        const right = ca * side < 0 || (Math.abs(ca) < 0.2 && side * sa > 0), sh = right ? [p.x + SHOULDER_X, shY] : [p.x - SHOULDER_X, shY];
+        let fx, fy;
+        if (punching) { const ext = (fury ? 22 : p.fin ? 23 : 19) * (0.45 + 0.55 * k); fx = cx + ca * ext - sa * side * 2; fy = cy + sa * ext * 0.8 + ca * side * 2; }
+        else { fx = sh[0] + ca * 5; fy = sh[1] + 8 + sa * 3 + (side === 1 ? sway : -sway); } // guard up by the chest
+        const dx = fx - sh[0], dy = fy - sh[1], d = Math.hypot(dx, dy); // cross punches stop at full reach
+        if (d > maxR) { fx = sh[0] + dx / d * maxR; fy = sh[1] + dy / d * maxR; }
+        arm(sh, [fx - ca * 4, fy - sa * 4], right ? 1 : -1);
+        fists.push([fx, fy, punching ? k : 0]);
       }
+      caps(); for (const [fx, fy, k] of fists) drawFist(ctx, fx, fy, a, k);
     } else if (dw === 'hammer') {
       const idle = flip ? -Math.PI / 2 - 0.7 : -Math.PI / 2 + 0.7, k = clamp(p.swing / 0.25, 0, 1);
       const raised = flip ? -Math.PI / 2 + 0.9 : -Math.PI / 2 - 0.9, wk = 1 - clamp(p.windT / 0.14, 0, 1); // wind-up: hammer pulled back overhead
-      const ha = p.mv ? (flip ? -2.4 : -0.7) : p.windT > 0 ? lerp(idle, raised, wk) : lerp(idle, p.aim, k), hx = p.x + 6 * fs, hy2 = hy - 12 + sway * 0.5;
-      drawArm(ctx, p.x - 8 * fs, shY, hx - Math.cos(ha) * 3, hy2 - Math.sin(ha) * 3);
-      drawArm(ctx, p.x + 8 * fs, shY, hx, hy2);
-      drawHammer(ctx, hx, hy2, ha);
-    } else drawGun(ctx, p.x + (flip ? -7 : 7), hy - 12, p.aim, p.muzzle > 0, this.wpn.gun);
+      const ha = p.mv ? (flip ? -2.4 : -0.7) : p.windT > 0 ? lerp(idle, raised, wk) : lerp(idle, p.aim, k);
+      const hx = p.x + Math.cos(ha) * 2, hy2 = hy - 10 + Math.sin(ha) * 2 + sway * 0.5; // the grip circles the chest
+      const lo = grip(off, hx, hy2, ha, 0, 4), hi = grip(near, hx, hy2, ha, 5, 11);
+      arm(off, lo, -fs); arm(near, hi, fs); caps(); drawHammer(ctx, hx, hy2, ha); hand(lo); hand(hi);
+    } else { // two-handed gun: back hand on the drum, front hand under the barrels
+      const a = p.aim, L = (this.wpn.gun && this.wpn.gun.len) || 1, ys = Math.cos(a) < 0 ? -1 : 1, kick = p.muzzle > 0 ? 1 : 0;
+      const gx = p.x + 4 * fs - Math.cos(a) * kick, gy = hy - 11 - Math.sin(a) * kick;
+      const rear = grip(off, gx, gy, a, -4 * L, 0, 4.5 * ys), front = grip(near, gx, gy, a, 4 * L, 10 * L, 3.5 * ys);
+      arm(off, rear, -fs); arm(near, front, fs); caps();
+      drawGun(ctx, gx, gy, a, p.muzzle > 0, this.wpn.gun);
+      hand(rear); hand(front);
+    }
   }
   drawEnemy(ctx, e, t) {
     const t0 = this.time;

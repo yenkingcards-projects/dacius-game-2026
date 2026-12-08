@@ -58,7 +58,7 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/scenes.js`, `js/cutscene.js` | Story scenes |
 | `js/characters.js` | **Data:** the 5 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
 | `js/foes.js` | Hand-drawn pixel art for each hero's enemies and bosses (`FOES[name] = [w, h, draw]`). Point a hero's `foes`/`bosses` at them with `art: 'name'` |
-| `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art |
+| `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art. **Rigged arms:** the in-run body (`hero`) has no arms; `heroArm()` (2-bone IK, crisp pixel stamps), `heroHand()` and the `caps` pauldron overlay draw them. Weapons in `drawWeapon` only pick hand targets |
 | `js/audio.js` | WebAudio sfx and music (synthesised; no files) |
 | `js/save.js` | Save defaults, `persist()`, secret codes |
 
