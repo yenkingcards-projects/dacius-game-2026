@@ -521,7 +521,7 @@ export class World {
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const j = ny * W + nx;
         if (!ok(i, j)) continue;
-        if (ox && oy && (!ok(i, y * W + nx) || !ok(i, ny * W + x))) continue;
+        if (ox && oy && (!ok(i, y * W + nx) || !ok(i, ny * W + x) || this.st[y * W + nx] || this.st[ny * W + x])) continue; // no corner-cutting past stairs
         const d = dist[j];
         if (d < best) { best = d; bx = ox; by = oy; }
       }
@@ -533,6 +533,15 @@ export class World {
     if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) return -1;
     const i = ty * this.w + tx;
     return this.dist[i] === 65535 || this.dist[i] === 0 ? -1 : i;
+  }
+  // flow direction at x,y, nudged toward the middle of the lane when going straight, so wide
+  // movers line up with stairs and gaps instead of rubbing the corners. null = no path.
+  steer(x, y) {
+    const i = this.flowAt(x, y); if (i < 0) return null;
+    let vx = this.fx[i], vy = this.fy[i];
+    if (!vx === !vy) return [vx, vy];
+    if (vx) vy = clamp((((i / this.w) | 0) + 0.5) * TS - y, -6, 6) / 10; else vx = clamp(((i % this.w) + 0.5) * TS - x, -6, 6) / 10;
+    const l = Math.hypot(vx, vy); return [vx / l, vy / l];
   }
   // circle-vs-tile push-out. o.ti is the tile the mover stands on; it may only overlap tiles that
   // open() allows from there, so cliffs and stair railings block like walls. o.lv (its level) follows.

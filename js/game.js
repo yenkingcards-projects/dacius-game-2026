@@ -659,9 +659,8 @@ export class Game {
     else if ((e.stuckT += dt) >= 10) { this.relocateGolden(e); return; }
     const ps = p.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
     const s = ps * 1.4 * (e.slowT > 0 ? 0.5 : 1);
-    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, fi = W.flowAt(e.x, e.y);
-    let vx, vy;
-    if (fi >= 0 && d > 18) { vx = W.fx[fi]; vy = W.fy[fi]; } else { vx = dx / d; vy = dy / d; }
+    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, f = d > 18 && W.steer(e.x, e.y);
+    const vx = f ? f[0] : dx / d, vy = f ? f[1] : dy / d;
     e.x += vx * s * dt; e.y += vy * s * dt; W.collide(e);
     if (Math.random() < 0.4) this.spark(e.x + rand(-6, 6), e.y - rand(4, 24), 1, '#ffd23a', 15, 0.5, 2, true, -20);
     if (d < e.r + p.r + 1 && Math.abs(e.zs - p.zs) < 8 && p.dashT <= 0 && !p.mv && !this.o.god && this.endTimer <= 0) this.endLevel('caught');
@@ -717,8 +716,8 @@ export class Game {
       let dx = p.x - e.x, dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       let vx, vy;
-      const fi = e.fly ? -1 : W.flowAt(e.x, e.y);
-      if (fi >= 0 && d > 20) { vx = W.fx[fi]; vy = W.fy[fi]; } else { vx = dx / d; vy = dy / d; }
+      const f = !e.fly && d > 20 && W.steer(e.x, e.y);
+      if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; }
       let s = e.spd * sl;
       // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
       if (e.lunge) {
