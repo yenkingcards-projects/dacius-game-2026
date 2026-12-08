@@ -17,6 +17,8 @@ const DEF = {
   gardenStars: 0,       // garden prestige: times the garden was replanted
   skins: {},            // Trading Post skins owned { swamp: true }
   skin: 'default',      // skin being worn (shop.js SKINS)
+  story: { ch: 0, epi: false }, // Story Mode: chapters finished (0–6) and the Gauntlet epilogue (story.js)
+  seenCh: {},           // chapter openings already played { index: true }
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
 const MKEY = KEY + ':meta';

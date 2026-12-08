@@ -6,6 +6,8 @@ import { TREES, byId, heroTrees } from './cards.js';
 import { CH, fellowship } from './characters.js';
 import { FLOWERS } from './flowers.js';
 import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
+import { STORY, CH_REWARD, EPI_REWARD, storyOf, storyDone } from './story.js';
+import { ORDER } from './characters.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
 export const UPGRADES = [
@@ -46,11 +48,14 @@ export function masteryLevel(tree) { const xp = save.mastery[tree] || 0; let l =
 // ── Hell Tiers: win a Hell Run on tier N to unlock N+1. ──
 export const HEAT = [
   { name: 'Tier 0 · Normal', desc: 'The classic descent.' },
-  { name: 'Tier 1 · Warm', desc: 'Demons +25% HP. Scales +25%.' },
-  { name: 'Tier 2 · Hot', desc: 'Demons +50% HP, +15% damage. Scales +50%.' },
-  { name: 'Tier 3 · Scorching', desc: 'Demons +75% HP, +30% damage. Scales +75%.' },
-  { name: 'Tier 4 · Molten', desc: 'Demons +100% HP, +45% damage. Scales +100%.' },
-  { name: 'Tier 5 · Dacius Rage', desc: 'Demons +125% HP, +60% damage. Scales +125%.' },
+  { name: 'Tier 1 · Warm', desc: 'Foes +30% HP, +12% damage. More variants. Scales +25%.' },
+  { name: 'Tier 2 · Hot', desc: 'Foes +60% HP, +24% damage, +12% spawns. Scales +50%.' },
+  { name: 'Tier 3 · Scorching', desc: 'Foes +90% HP, +36% damage, +18% spawns. Scales +75%.' },
+  { name: 'Tier 4 · Molten', desc: 'Foes +120% HP, +48% damage, faster. Scales +100%.' },
+  { name: 'Tier 5 · Dacius Rage', desc: 'Foes +150% HP, +60% damage, faster. Scales +125%.' },
+  { name: 'Tier 6 · Infernal', desc: 'Foes +180% HP, +72% damage. Elites everywhere. Scales +150%.' },
+  { name: 'Tier 7 · Abyssal', desc: 'Foes +210% HP, +84% damage. No interlude healing. Scales +175%.' },
+  { name: 'Tier 8 · Ducks of Damnation', desc: 'Foes +240% HP, +96% damage. Good luck. Scales +200%.' },
 ];
 
 // Apply every permanent bonus to a fresh Game. Called once in the Game constructor.
@@ -80,10 +85,15 @@ export function applyMeta(G) {
   }
   for (const [k, st] of Object.entries(RELIC_SETS)) if (st.apply && setDone(k)) st.apply(G, p); // hero relic sets
   const fs = fellowship(peekProfile); if (fs) p.dmgMul *= 1 + 0.04 * fs; // other heroes who slew a boss
+  const lg = legends(); if (lg) { p.dmgMul *= 1 + 0.05 * lg; p.maxHp += 10 * lg; p.hp = p.maxHp; } // other heroes who finished their story
   const st = save.gardenStars || 0; // garden prestige
   if (st) { G.mod.duckRate *= 1 + 0.1 * st; p.dmgMul *= 1 + 0.05 * st; }
   const h = G.heat || 0;
-  G.mod.hpMul *= 1 + 0.25 * h; G.heatDmg = 1 + 0.15 * Math.max(0, h - 1);
+  G.mod.hpMul *= 1 + 0.3 * h; G.heatDmg = 1 + 0.12 * h;
+  if (h >= 2) G.mod.spawnMul *= 1 + 0.06 * h;
+  if (h >= 4) G.foeSpd = 1.1;
+  if (h >= 6) G.mod.eliteMul *= 1.5;
+  if (h >= 7) G.noInterludeHeal = true;
 }
 
 // ── Royal Decrees (achievements). check(run, save) runs after every run. reward = scales. ──
@@ -103,6 +113,10 @@ export const DECREES = [
   { id: 'gauntlet', icon: '🐲', name: 'Dragon Gauntlet', desc: 'Win the All-Dragon Run', reward: 25, check: (r) => r.mode === 'dragons' && r.result === 'win' },
   { id: 'infinite', icon: '∞', name: 'Math Is Broken', desc: 'Trigger an infinite combo', reward: 3, check: (r) => r.infinite },
   { id: 'heat3', icon: '🌡️', name: 'Hotter Than Hell', desc: 'Win a Hell Run on Tier 3+', reward: 15, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 3 },
+  { id: 'heat6', icon: '🌋', name: 'Infernal', desc: 'Win a Hell Run on Tier 6+', reward: 30, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 6 },
+  { id: 'heat8', icon: '🦆', name: 'Duck of Damnation', desc: 'Win a Hell Run on Tier 8', reward: 50, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 8 },
+  { id: 'story', icon: '📖', name: 'The End… ?', desc: 'Finish your story (all six chapters)', reward: 10, check: (r, s) => storyDone(s) },
+  { id: 'legend', icon: '🏰', name: 'Legends of the Garden', desc: 'Finish every hero\'s story', reward: 50, check: (r, s) => storyDone(s) && legends() >= ORDER.length - 1 },
   { id: 'mastery5', icon: '🎓', name: 'Grandmaster', desc: 'Reach mastery 5 in any tree', reward: 10, check: () => heroTrees().some((t) => masteryLevel(t) >= 5) },
 ];
 
@@ -119,13 +133,22 @@ export function settleRun(r) {
   }
   if (r.mode === 'golden' && r.time > save.bestGolden) { save.bestGolden = Math.floor(r.time); out.unlocks.push('👹 New Golden Chase record!'); }
   if (r.mode === 'dragons' && r.result === 'win') save.gauntletWins++;
+  // story mode: chapters pay the first time, the last one gives the story skin
+  const sv = save.story = storyOf(save), S = STORY[CH.id];
+  if (S && r.mode === 'hell') {
+    const got = Math.min(6, r.result === 'win' ? 6 : r.level - 1);
+    for (let n = sv.ch + 1; n <= got; n++) { out.scales += CH_REWARD(n); out.unlocks.push(`📖 Chapter ${n} done: ${S.chapters[n - 1].title} · ${CH.words.currency.icon} +${CH_REWARD(n)}`); }
+    if (got >= 6 && sv.ch < 6) { save.skins[S.skin.id] = true; out.unlocks.push(`${S.skin.icon} Story skin unlocked: ${S.skin.name} (Trading Post)`, `🏰 Legend: every other hero gets +5% damage and +10 HP`); }
+    sv.ch = Math.max(sv.ch, got);
+  }
+  if (S && r.mode === 'dragons' && r.result === 'win' && !sv.epi) { sv.epi = true; out.scales += EPI_REWARD; out.unlocks.push(`📖 Epilogue done · ${CH.words.currency.icon} +${EPI_REWARD}`); }
   // mastery
   const before = masteryLevel(r.tree);
   const xp = Math.round(r.kills + r.ducks * 20 + (r.level - 1) * 150 + (r.dragons || 0) * 400 + (r.result === 'win' ? 600 : 0));
   save.mastery[r.tree] = (save.mastery[r.tree] || 0) + xp;
   out.mastery = { tree: r.tree, xp, before, after: masteryLevel(r.tree) };
   // scales
-  out.scales = Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')));
+  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')));
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
@@ -134,3 +157,6 @@ export function settleRun(r) {
   persist();
   return out;
 }
+
+// Legend: other heroes who finished their story.
+export function legends() { return ORDER.filter((id) => id !== CH.id && storyDone(peekProfile(id))).length; }

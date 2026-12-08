@@ -2,6 +2,9 @@
 // Weapons sold there are WEAPONS entries with a `shop: { cost }` field (weapons.js).
 // Skin fields: name, icon, desc, cost, look: colours merged over the hero's look (characters.js look fields:
 //   a aHi aLo = armour, t tHi tLo = trim, core = emblem glow). 'default' is the hero's own colours.
+import { STORY } from './story.js';
+
+// Story skins (hero, story: true) come from story.js: one per hero, granted for finishing that hero's story.
 export const SKINS = {
   default: { name: 'Classic', icon: '⭐', desc: 'Your hero\'s own colours.', cost: 0 },
   swamp: { name: 'Swamp Camo', icon: '🐊', desc: 'Mossy green plate with mud-brown trim. Gators think you are a log.', cost: 15, look: { a: '#3a6a2a', aHi: '#5a9a3a', aLo: '#1e3a14', t: '#8a6a3a', tHi: '#b8945a', tLo: '#4a3418', core: '#9aff5a' } },
@@ -10,3 +13,4 @@ export const SKINS = {
   party: { name: 'Party Pink', icon: '🎀', desc: 'Bubblegum armour with sparkly gold trim. Princess approved.', cost: 25, look: { a: '#e85aa0', aHi: '#ff9ad0', aLo: '#a02a6a', t: '#ffcf3a', tHi: '#fff3a0', tLo: '#a07a10', core: '#ffffff' } },
   gold: { name: 'Solid Gold', icon: '👑', desc: 'Every piece polished gold. Blinding. Expensive.', cost: 60, look: { a: '#e0a820', aHi: '#ffe07a', aLo: '#8a5a08', t: '#fff3a0', tHi: '#ffffff', tLo: '#c08a10', core: '#ffffff' } },
 };
+for (const [hero, st] of Object.entries(STORY)) SKINS[st.skin.id] = { ...st.skin, cost: 0, hero, story: true };

@@ -19,7 +19,8 @@
 //   weapons: ids from weapons.js (first = starter). trees: ids from cards.js. treeSkin: rename a shared tree
 //   power: Q ability { kind: rage|clap|hack|prayer|friends, name, icon, desc }
 //   perk: passive { name, icon, desc, apply(G, p) }
-//   story: { intro, interlude: { hell: [[lines], [lines]], dragons: [...] }, win: { hell, dragons }, lose(run) }
+//   story: { intro, interlude: { dragons: [[lines], [lines]] }, lose(run) }. The six-chapter Hell Run story, finale,
+//          epilogue and story skin live in story.js (STORY[id])
 //   relics: { sets: { cat: { name, icon, desc, apply } }, list: [{ id, cat, icon, name, desc, apply }] } (omit = Dacius's)
 
 export const CHARACTERS = {
@@ -67,10 +68,8 @@ export const CHARACTERS = {
         ['casual', 'Same armour as my buddy Dacius. Just blue. And I clap. Loudly.'],
       ],
       interlude: {
-        hell: [[['queen', 'You came back with mud on both beards. Good sign. Take a card.'], ['casual', 'The ogres were sitting on a pallet of sealed boxes. Like chairs. Monsters.']],
-          [['queen', 'Plot twist, Twobeard: the ogres were just the delivery crew. Something bigger is hoarding the boxes below.'], ['casual', 'A dragon. In a swamp. With my boxes.']]],
+        dragons: [[['queen', 'Bogmaw is down. Mudjaw is next, and he hates baths.']], [['casual', 'The Emerald Wyrm. It sleeps on a pile of sealed boxes.'], ['queen', 'Take them back, Twobeard. All of them.']]],
       },
-      win: { hell: [['queen', 'BOGMAW is down and the sealed boxes are back. Do NOT open them all at once.'], ['casual', '…I opened one.']] },
     },
     relics: {
       sets: { kicks: { name: 'Hoop Dreams', icon: '👟', desc: '+12% move speed and −20% dash cooldown, forever.', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.8; } },
@@ -122,11 +121,8 @@ export const CHARACTERS = {
         ['casual', 'Cook something, grab a blessing from R, then the WARZONE DROP portal. Headshots only.'],
       ],
       interlude: {
-        hell: [[['casual', 'SASHA! The grey one. She was sitting on a server rack judging the robots.'], ['princess', 'One cat home! Two to go! Here, take a card.']],
-          [['casual', 'OLLIE! Orange, loud, covered in lint. Found him in the server farm.'], ['queen', 'Also, Kenny… your search history was leaked. The whole beach saw it. We don\'t need to talk about it.'], ['casual', 'We are NOT talking about it.']]],
         dragons: [[['queen', 'The laundry monster is folded. Next is… her. Stay grounded, Kenny.']], [['princess', 'The tall lady is down! Only Natasha left!'], ['casual', 'Release your inhibitions. Feel the rain on your skin.']]],
       },
-      win: { hell: [['casual', 'TUX! All three cats, home.'], ['queen', 'Kenny… look at the camera footage. It was Bane. Bane let them out. The all-black one.'], ['casual', '…BANE.'], ['casual', '*spray spray spray* Water bottle. You know what you did.'], ['princess', 'Bane is now on time-out. The beach is safe!']] },
     },
     relics: {
       sets: { printer: { name: 'Print Farm', icon: '🖨️', desc: 'Start every run with a free orbiting cat and +10% damage.', apply: (G, p) => { G.w.ducks++; p.dmgMul *= 1.1; } },
@@ -178,11 +174,8 @@ export const CHARACTERS = {
         ['queen', 'Eat, pray, then the WONDERS RUN portal. Bring footballs home for the girls and stuffed animals for the shop.'],
       ],
       interlude: {
-        hell: [[['princess', 'You got the pyramids back! Did you see a camel? We need a camel.'], ['casual', 'I prayed on it. Pick a card, Barnold.']],
-          [['queen', 'Plot twist. The goblins are funded by… angry mechanics. And the police chief is in on it.'], ['casual', 'I knew that oil change was a scam.']]],
         dragons: [[['casual', 'One down. The mechanic is next. I\'m not paying for blinker fluid.']], [['queen', 'The chief himself. Stay humble, stay kind, swing hard.']]],
       },
-      win: { hell: [['casual', 'The Big Money Goblin is broke. Every stuffed animal is coming home.'], ['princess', 'CAMEL!!!'], ['queen', 'Netflix tonight? You earned it.']] },
     },
     relics: {
       sets: { drip: { name: 'Drip', icon: '💎', desc: '+15% damage and +1 armour, forever.', apply: (G, p) => { p.dmgMul *= 1.15; p.armor += 1; } },
@@ -234,10 +227,8 @@ export const CHARACTERS = {
         ['queen', 'Eat something, take a blessing and step into the HAUNTED MANOR portal. Bring books home for the castle library.'],
       ],
       interlude: {
-        hell: [[['princess', 'You made SO many friends down there! Here, take a card.']], [['queen', 'Scrooge is hoarding all the cheer in his counting house. Go remind him what friends are for.'], ['casual', 'Pop quiz, Scrooge. Spoiler: you fail.']]],
         dragons: [[['princess', 'Scrooge is a friend now! The octopus queen is next!']], [['queen', 'The Grinch. Last one, Thrillhouse.']]],
       },
-      win: { hell: [['casual', 'Scrooge is defeated… and now he\'s my friend. Turns out he just wanted someone to play cards with.'], ['princess', 'Best. Ride. EVER.']] },
       lose: (r) => (['emerald', 'steel'].includes(r.tree) ? null : [['casual', '…Should have chose Emerald Steel.']]),
     },
     relics: {

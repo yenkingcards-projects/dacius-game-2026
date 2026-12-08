@@ -9,6 +9,7 @@ import { flowerBook, armoury, garage, records, kitchen, tradingPost } from './pa
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
 import { MASTERY, masteryLevel, HEAT, up, UPGRADES } from './meta.js';
+import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
 import { save, persist, tryCode } from './save.js';
 import { sfx } from './audio.js';
@@ -116,7 +117,7 @@ export class Hub {
       { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
       { id: 'garage', x: 183, y: 120, r: 16, label: () => `Garage trophy shelf (${RELICS.filter((r) => save.relics[r.id]).length}/${RELICS.length} relics)` },
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
-      { id: 'hell', x: 640, y: 384, r: 24, label: () => `🔥 HELL RUN${save.maxHeat ? ` · Hell Tiers unlocked: ${save.maxHeat}` : ''}` },
+      { id: 'hell', x: 640, y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },

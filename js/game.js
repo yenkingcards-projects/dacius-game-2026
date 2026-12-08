@@ -7,6 +7,7 @@ import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, 
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
+import { STORY } from './story.js';
 import { THEMES } from './world.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
 import { applyMeta } from './meta.js';
@@ -297,7 +298,13 @@ export class Game {
     const sub = L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
-    UI.banner(L.golden ? 'GOLDEN CHASE' : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, sub, 2800);
+    const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
+    if (chap && chap.open && !save.seenCh[i]) {
+      UI.banner(`📖 CHAPTER ${i + 1}`, chap.title, 2400, 'win');
+      await new Promise((r) => setTimeout(r, 1400));
+      await UI.sayAll(chap.open); save.seenCh[i] = true; persist();
+    }
+    UI.banner(L.golden ? 'GOLDEN CHASE' : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press Q.`);
@@ -319,11 +326,12 @@ export class Game {
         : [['queen', 'Champion. The scouts confirm it. There are dragons. Here are 3 dragon scales for your courage.'], ['princess', 'BIG dragons. And the Court Wizard hides down there, the ∞ combo pieces only show up in the dragon lair! Bring the ducks home!']];
     if (this.mode === 'hell' && i === 1) this.scales += 3;
     if (this.mode === 'hell' && i >= 2) { const nx = this.levels[i + 1], b = BOSSES[nx.boss]; lines.length = 0; lines.push(['queen', `${i + 2} of ${this.levels.length}: ${nx.name}. Our scouts say ${b.short} lurks there.`], ['princess', i === this.levels.length - 2 ? 'The LAST one! And the ∞ combo pieces only show up down there!' : 'Bring the ducks home! And maybe a frog. A nice one.']); }
-    const own = ((CH.story.interlude || {})[this.mode] || [])[i];
+    const chap = this.mode === 'hell' && STORY[CH.id] ? STORY[CH.id].chapters[i] : null;
+    const own = (chap && chap.done) || ((CH.story.interlude || {})[this.mode] || [])[i];
     await UI.sayAll(own || lines);
     const c = await UI.chooseCard({ title: '👑 Royal Boon', cards: royalOffer(this, 3) });
     await this.take(c);
-    this.heal(this.p.maxHp * 0.4, true);
+    if (!this.noInterludeHeal) this.heal(this.p.maxHp * 0.3, true);
     this.busy = false;
   }
   finish(r) {
@@ -544,8 +552,8 @@ export class Game {
     }
   }
   // ───────── spawning ─────────
-  // Enemy HP climbs over the level (×3 at 6 min) and with your hero level (+4% per level), so a strong build still has to fight.
-  hpMul() { return (this.L.hpm || 1) * (1 + Math.min(this.t, 360) / 180) * (1 + 0.04 * (this.lvl - 1)) * this.mod.hpMul; }
+  // Enemy HP climbs over the level (×3 at 6 min) and with your hero level (+5% per level), so a strong build still has to fight.
+  hpMul() { return (this.L.hpm || 1) * (1 + Math.min(this.t, 360) / 180) * (1 + 0.05 * (this.lvl - 1)) * this.mod.hpMul; }
   ramp() { return Math.min(this.t, 300) / 300; } // 0 → 1 over the first 5 minutes of a level
   spawnPos(fly) {
     const p = this.p, W = this.world;
@@ -559,7 +567,7 @@ export class Game {
     return null;
   }
   rollVariant(type) {
-    if (Math.random() > 0.08 + 0.03 * this.levelIdx) return null;
+    if (Math.random() > 0.1 + 0.04 * this.levelIdx + 0.03 * this.heat) return null;
     const opts = Object.entries(VARIANTS).filter(([, v]) => !(v.no || []).includes(type));
     return opts.length ? weighted(opts, (o) => o[1].w)[0] : null;
   }
@@ -567,8 +575,8 @@ export class Game {
     const d = ET[type], hm = this.hpMul() * (elite ? 8 : 1);
     const sc = elite ? 1.4 : 1;
     const e = {
-      id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12) * (1 + 0.3 * this.ramp()),
-      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.35) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg * 1.25, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
+      id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12) * (1 + 0.3 * this.ramp()) * (this.foeSpd || 1),
+      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.45) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg * 1.25, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
       kx: 0, ky: 0, flash: 0, hitCd: 0, burnT: 0, burnDps: 0, burnTick: 0, dk: 0, shoot: d.shoot || 0, shootT: d.shoot ? rand(1, d.shoot) : 0, ducks: 0,
       lunge: d.lunge || (elite && !d.fly ? 1 : 0), lungeCd: rand(0.5, 2), wind: 0, lt: 0, la: 0, stag: 0,
     };
@@ -598,7 +606,7 @@ export class Game {
     // elites
     this.eliteT -= dt * this.mod.eliteMul;
     if (this.eliteT <= 0) {
-      this.eliteT = Math.max(16, 40 - t * 0.08); // elites come faster as the level goes on
+      this.eliteT = Math.max(12, 36 - t * 0.08 - this.levelIdx * 2 - this.heat * 2); // elites come faster as the level goes on
       const type = pick(table)[0], pos = this.spawnPos(!!ET[type].fly);
       if (pos) { const e = this.spawnEnemy(type, pos[0], pos[1], true); e.ducks = 1; }
     }
@@ -695,7 +703,7 @@ export class Game {
   }
   spawnBoss() {
     const p = this.p;
-    const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.25 * this.heat);
+    const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.3 * this.heat);
     const e = this.spawnEnemy('whelp', clamp(p.x, 120, this.world.pw - 120), Math.max(80, p.y - 230));
     Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg * 1.25, fly: cfg.fly ?? 24, hy: (cfg.mouth ?? 52) + 2, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
     this.boss = e;

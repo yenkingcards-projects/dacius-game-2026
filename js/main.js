@@ -9,7 +9,8 @@ import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
-import { settleRun } from './meta.js';
+import { settleRun, legends } from './meta.js';
+import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
 import { INGREDIENTS } from './kitchen.js';
@@ -65,10 +66,10 @@ function heroSelect() {
       return `<button class="hero ${id === CH.id ? 'cur' : ''}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
         <div class="hport"></div><div class="hname">${c.name}</div>
         <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.map((w) => WEAPONS[w].icon).join('')}</span></div>
-        <div class="hstat">${pf.runs ? `${pf.runs} runs · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
+        <div class="hstat">${pf.runs ? `📖 ${storyCount(pf)}/${STORY_LEN}${storyDone(pf) ? ' 🏰' : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
-    const f = fellowship(peekProfile);
-    const pn = UI.openPanel(`${UI.head('Choose Your Hero', f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '')}<div class="heroes">${cards}</div>
+    const f = fellowship(peekProfile), lg = legends();
+    const pn = UI.openPanel(`${UI.head('Choose Your Hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
       <p class="hdetail"></p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
     let sel = null;
     const pickH = (id) => {
@@ -129,7 +130,8 @@ async function showResults(r) {
     m.after > m.before ? UI.chip(`🎓 Mastery ${m.after}`, 'hot') : '',
     r.infinite ? UI.chip('∞ Combo', 'hot') : '',
   ].join('');
-  const tip = r.mode === 'hell' && !win ? (r.level < r.levels ? 'Deeper swamps pay more 🐲' : 'Beat the final boss to open the Gauntlet 🐉')
+  const nx = STORY[CH.id] && STORY[CH.id].chapters[r.level - 1];
+  const tip = r.mode === 'hell' && !win ? (nx && (save.story || {}).ch < r.level ? `📖 Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? 'Deeper swamps pay more 🐲' : 'Beat the final boss to open the Gauntlet 🐉')
     : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
   await UI.message(`<div class="rhero">${icon}</div><h2 class="ptitle">${title}</h2>
     <div class="stats"><div><b>${golden ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${golden ? 'time' : 'stage'}</span></div><div><b>${r.kills}</b><span>kills</span></div><div><b>${r.lvl}</b><span>level</span></div></div>
@@ -138,9 +140,8 @@ async function showResults(r) {
     ${tip ? `<p class="tip">${tip}</p>` : ''}`, [['Continue', 'ok']], `res ${cls}`);
   const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
   if (lose) await UI.sayAll(lose);
-  if (r.result === 'win' && sw[r.mode]) await UI.sayAll(sw[r.mode]);
-  else if (r.result === 'win' && r.mode === 'hell') await UI.sayAll([['queen', 'You slew Muckmaw and all six swamp bosses. The kingdom owes you a feast. And look: the Dragon Gauntlet portal has opened.'], ['princess', 'And the ducks! Don\'t forget the ducks!']]);
-  if (r.result === 'win' && r.mode === 'dragons') await UI.sayAll([['princess', 'THREE DRAGONS?! You are the best champion in the whole entire world.'], ['queen', 'Legendary. Truly.']]);
+  const S = STORY[CH.id] || {}, end = r.result !== 'win' ? null : r.mode === 'hell' ? S.finale : r.mode === 'dragons' ? S.epilogue : null;
+  if (end || sw[r.mode]) await UI.sayAll(end || sw[r.mode]);
   if (scene.bake) scene.bake();
   scene.busy = false;
 }

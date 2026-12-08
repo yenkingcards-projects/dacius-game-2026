@@ -56,6 +56,7 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |
 | `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
 | `js/scenes.js`, `js/cutscene.js` | Story scenes |
+| `js/story.js` | **Data:** Story Mode. `STORY[hero]`: six chapters (one per Hell Run stage: `title`, `open` lines on first entry, `done` lines after its boss), `finale`, `epilogue` (Gauntlet win) and a story skin. Chapter rewards and the Legend bonus are paid in `meta.js` `settleRun`/`applyMeta`; replay from Records |
 | `js/characters.js` | **Data:** the 5 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
 | `js/foes.js` | Hand-drawn pixel art for each hero's enemies and bosses (`FOES[name] = [w, h, draw]`). Point a hero's `foes`/`bosses` at them with `art: 'name'` |
 | `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art. **Rigged arms:** the in-run body (`hero`) has no arms; `heroArm()` (2-bone IK, crisp pixel stamps), `heroHand()` and the `caps` pauldron overlay draw them. Weapons in `drawWeapon` only pick hand targets |
@@ -97,6 +98,10 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 **Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought.
 
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
+
+**Write a hero's story.** Edit `STORY[heroId]` in `story.js`. Speakers: `queen`, `princess`, `princess2`, `casual` (hero). Heroes with no princess hear `princess` lines from the queen.
+
+**Difficulty knobs.** Per-stage `hpm`/`rate`/`brutes` in `levels.js` `HELL`; HP growth in `Game.hpMul()`, enemy damage and speed in `spawnEnemy`, variant odds in `rollVariant`; Hell Tiers (0–8) in `meta.js` `HEAT` + `applyMeta`.
 
 ## Design rules the family cares about
 

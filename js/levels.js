@@ -21,7 +21,7 @@ export const ET = {
 
 // Enemy variants: tougher versions of normal spawns, each with its own tint and health-bar colour.
 // sc size, hp/dmg/spd/xp multipliers, poise (knockback taken, 1 = normal), w = spawn weight, no = enemy types it never applies to.
-// Chance per spawn starts at 8% and grows 3% per level (see Game.rollVariant).
+// Chance per spawn starts at 10% and grows 4% per level and 3% per Hell Tier (see Game.rollVariant).
 export const VARIANTS = {
   big: { name: 'Big', sc: 1.3, hp: 2.5, dmg: 1.3, spd: 0.95, xp: 3, poise: 0.8, tint: '#ff4a2a', a: 0.25, bar: '#3a9aff', w: 5 },
   swift: { name: 'Swift', sc: 0.85, hp: 0.8, dmg: 1, spd: 1.5, xp: 1.5, poise: 1, tint: '#5aff7a', a: 0.3, bar: '#5aff7a', w: 3 },
@@ -37,22 +37,22 @@ export const BOSSES = {
   frost: { name: 'FROSTFANG · THE CINDER-COLD', short: 'FROSTFANG', spr: 'dragon_frost', minion: 'whelp_frost', hp: 150000, dmg: 24, volley: 18, scales: 30, moves: { 1: ['volley', 'volley', 'breath', 'summon'], 2: ['volley', 'swoop'], 3: ['volley', 'meteor', 'summon'] } },
   aurum: { name: 'AURUM · THE GOLDEN WYRM', short: 'AURUM', spr: 'dragon_gold', minion: 'whelp_gold', hp: 240000, dmg: 30, volley: 14, scales: 45, moves: { 1: ['swoop', 'meteor', 'breath', 'summon'], 2: ['swoop', 'volley', 'meteor'], 3: ['meteor', 'swoop', 'breath'] } },
   // the six swamp bosses of the Hell Run, one per level
-  mossback: { name: 'MOSSBACK · THE MIRE TURTLE', short: 'MOSSBACK', spr: 'boss_mossback', minion: 'slime', hp: 9000, dmg: 16, volley: 8, scales: 4, fly: 2, mouth: 30, mud: '#6a8a2a', moves: { 1: ['swoop', 'spit', 'summon'], 2: ['roots', 'swoop'], 3: ['volley', 'swoop'] } },
-  gnarlroot: { name: 'GRANNY GNARLROOT · THE GRUMPY CYPRESS', short: 'GNARLROOT', spr: 'boss_gnarlroot', minion: 'imp', hp: 20000, dmg: 18, volley: 10, scales: 6, fly: 0, mouth: 40, mud: '#7a5a2a', moves: { 1: ['roots', 'roots', 'summon'], 2: ['volley', 'roots'], 3: ['meteor', 'roots', 'volley'] } },
-  hiss: { name: 'QUEEN HISS · THE REED COBRA', short: 'QUEEN HISS', spr: 'boss_hiss', minion: 'bat', hp: 38000, dmg: 20, volley: 12, scales: 8, fly: 0, mouth: 72, mud: '#8ad03a', moves: { 1: ['spit', 'breath', 'swoop'], 2: ['spit', 'summon'], 3: ['breath', 'spit', 'volley'] } },
-  chomp: { name: 'KING CHOMP · LORD OF THE GATORS', short: 'KING CHOMP', spr: 'boss_chomp', minion: 'slime', hp: 65000, dmg: 24, volley: 12, scales: 12, fly: 2, mouth: 34, mud: '#4a7a3a', moves: { 1: ['swoop', 'swoop', 'summon', 'spit'], 2: ['roots', 'swoop'], 3: ['swoop', 'volley', 'swoop'] } },
-  croak: { name: 'CROAKZILLA · THE TOAD THAT ATE A SHED', short: 'CROAKZILLA', spr: 'boss_croak', minion: 'imp', hp: 105000, dmg: 26, volley: 16, scales: 16, fly: 2, mouth: 40, mud: '#9a8a3a', moves: { 1: ['meteor', 'spit', 'summon'], 2: ['volley', 'meteor'], 3: ['meteor', 'roots', 'volley'] } },
-  muckmaw: { name: 'MUCKMAW · THE THREE-HEADED BOG HYDRA', short: 'MUCKMAW', spr: 'boss_muckmaw', minion: 'skel', hp: 180000, dmg: 30, volley: 18, scales: 30, fly: 0, mouth: 70, mud: '#5a5a22', moves: { 1: ['spit', 'roots', 'breath', 'summon'], 2: ['volley', 'swoop', 'spit'], 3: ['meteor', 'roots', 'breath', 'volley'] } },
+  mossback: { name: 'MOSSBACK · THE MIRE TURTLE', short: 'MOSSBACK', spr: 'boss_mossback', minion: 'slime', hp: 11000, dmg: 18, volley: 8, scales: 4, fly: 2, mouth: 30, mud: '#6a8a2a', moves: { 1: ['swoop', 'spit', 'summon'], 2: ['roots', 'swoop'], 3: ['volley', 'swoop'] } },
+  gnarlroot: { name: 'GRANNY GNARLROOT · THE GRUMPY CYPRESS', short: 'GNARLROOT', spr: 'boss_gnarlroot', minion: 'imp', hp: 25000, dmg: 21, volley: 10, scales: 6, fly: 0, mouth: 40, mud: '#7a5a2a', moves: { 1: ['roots', 'roots', 'summon'], 2: ['volley', 'roots'], 3: ['meteor', 'roots', 'volley'] } },
+  hiss: { name: 'QUEEN HISS · THE REED COBRA', short: 'QUEEN HISS', spr: 'boss_hiss', minion: 'bat', hp: 48000, dmg: 24, volley: 12, scales: 8, fly: 0, mouth: 72, mud: '#8ad03a', moves: { 1: ['spit', 'breath', 'swoop'], 2: ['spit', 'summon'], 3: ['breath', 'spit', 'volley'] } },
+  chomp: { name: 'KING CHOMP · LORD OF THE GATORS', short: 'KING CHOMP', spr: 'boss_chomp', minion: 'slime', hp: 84000, dmg: 28, volley: 12, scales: 12, fly: 2, mouth: 34, mud: '#4a7a3a', moves: { 1: ['swoop', 'swoop', 'summon', 'spit'], 2: ['roots', 'swoop'], 3: ['swoop', 'volley', 'swoop'] } },
+  croak: { name: 'CROAKZILLA · THE TOAD THAT ATE A SHED', short: 'CROAKZILLA', spr: 'boss_croak', minion: 'imp', hp: 140000, dmg: 31, volley: 16, scales: 16, fly: 2, mouth: 40, mud: '#9a8a3a', moves: { 1: ['meteor', 'spit', 'summon'], 2: ['volley', 'meteor'], 3: ['meteor', 'roots', 'volley'] } },
+  muckmaw: { name: 'MUCKMAW · THE THREE-HEADED BOG HYDRA', short: 'MUCKMAW', spr: 'boss_muckmaw', minion: 'skel', hp: 240000, dmg: 36, volley: 18, scales: 30, fly: 0, mouth: 70, mud: '#5a5a22', moves: { 1: ['spit', 'roots', 'breath', 'summon'], 2: ['volley', 'swoop', 'spit'], 3: ['meteor', 'roots', 'breath', 'volley'] } },
 };
 
 // Six levels. Each one ends when its swamp boss is slain (dur is when the boss enrages).
 const HELL = [
-  { dur: 330, name: 'Soggy Bottom', theme: 0, hpm: 1.2, boss: 'mossback', bossAt: 100, events: true, scales: 1, spawns: (t) => [['imp', 6], ['bat', t > 30 ? 3 : 0], ['slime', t > 60 ? 3 : 0], ['skel', t > 90 ? 1.5 : 0]], rate: (t) => 1.5 + t * 0.03, brutes: [70] },
-  { dur: 330, name: 'Cypress Crypt', theme: 1, hpm: 2, boss: 'gnarlroot', bossAt: 110, events: true, scales: 1, spawns: (t) => [['imp', 5], ['skel', 3], ['bat', 3], ['slime', 2], ['brute', t > 60 ? 0.3 : 0]], rate: (t) => 2 + t * 0.03, brutes: [80] },
-  { dur: 360, name: 'The Reed Maze', theme: 2, hpm: 3, boss: 'hiss', bossAt: 120, events: true, scales: 2, spawns: (t) => [['skel', 5], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.4], ['whelp', t > 80 ? 1 : 0]], rate: (t) => 2.4 + t * 0.03, brutes: [90], shadow: 60 },
-  { dur: 360, name: 'Gator Gulch', theme: 3, hpm: 4.2, boss: 'chomp', bossAt: 120, events: true, scales: 2, spawns: () => [['slime', 5], ['skel', 4], ['imp', 3], ['bat', 3], ['brute', 0.5], ['whelp', 1]], rate: (t) => 2.6 + t * 0.03, brutes: [90] },
-  { dur: 390, name: 'Toadstool Bog', theme: 4, hpm: 5.5, boss: 'croak', bossAt: 130, events: true, scales: 3, spawns: () => [['imp', 4], ['slime', 4], ['skel', 4], ['bat', 3], ['brute', 0.6], ['whelp', 1.5]], rate: (t) => 2.8 + t * 0.03, brutes: [100] },
-  { dur: 600, name: 'The Mire Heart', theme: 5, hpm: 7, boss: 'muckmaw', bossAt: 150, events: true, spawns: () => [['whelp', 3], ['skel', 4], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.7]], rate: (t) => 3 + Math.min(t, 300) * 0.018, brutes: [75] },
+  { dur: 330, name: 'Soggy Bottom', theme: 0, hpm: 1.4, boss: 'mossback', bossAt: 100, events: true, scales: 1, spawns: (t) => [['imp', 6], ['bat', t > 30 ? 3 : 0], ['slime', t > 60 ? 3 : 0], ['skel', t > 90 ? 1.5 : 0]], rate: (t) => 1.8 + t * 0.035, brutes: [70] },
+  { dur: 330, name: 'Cypress Crypt', theme: 1, hpm: 2.5, boss: 'gnarlroot', bossAt: 110, events: true, scales: 1, spawns: (t) => [['imp', 5], ['skel', 3], ['bat', 3], ['slime', 2], ['brute', t > 60 ? 0.3 : 0]], rate: (t) => 2.4 + t * 0.035, brutes: [60, 140] },
+  { dur: 360, name: 'The Reed Maze', theme: 2, hpm: 4, boss: 'hiss', bossAt: 120, events: true, scales: 2, spawns: (t) => [['skel', 5], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.4], ['whelp', t > 80 ? 1 : 0]], rate: (t) => 2.8 + t * 0.038, brutes: [60, 140], shadow: 60 },
+  { dur: 360, name: 'Gator Gulch', theme: 3, hpm: 5.8, boss: 'chomp', bossAt: 120, events: true, scales: 2, spawns: () => [['slime', 5], ['skel', 4], ['imp', 3], ['bat', 3], ['brute', 0.5], ['whelp', 1]], rate: (t) => 3.1 + t * 0.04, brutes: [50, 110, 170] },
+  { dur: 390, name: 'Toadstool Bog', theme: 4, hpm: 8, boss: 'croak', bossAt: 130, events: true, scales: 3, spawns: () => [['imp', 4], ['slime', 4], ['skel', 4], ['bat', 3], ['brute', 0.6], ['whelp', 1.5]], rate: (t) => 3.4 + t * 0.042, brutes: [50, 110, 170] },
+  { dur: 600, name: 'The Mire Heart', theme: 5, hpm: 10.5, boss: 'muckmaw', bossAt: 150, events: true, spawns: () => [['whelp', 3], ['skel', 4], ['imp', 3], ['bat', 3], ['slime', 2], ['brute', 0.7]], rate: (t) => 3.8 + Math.min(t, 300) * 0.022, brutes: [45, 100, 160, 220] },
 ];
 const DRAGONS = [
   { dur: 300, name: 'Gauntlet I · Scorchmaw', theme: 2, hpm: 3.6, boss: 'scorch', bossAt: 12, spawns: () => [['whelp', 4], ['imp', 3], ['bat', 2]], rate: () => 2.2 },

@@ -12,6 +12,8 @@ import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
 import { treeInfo, heroTrees } from './cards.js';
 import { sfx } from './audio.js';
 import { cv } from './util.js';
+import { STORY, STORY_LEN, storyOf, storyCount } from './story.js';
+import { sayAll } from './ui.js';
 
 const closeBtn = (pn, res, label = 'Close') => {
   const b = pn.querySelector('#pClose'); if (b) b.onclick = () => { closePanel(); res(); };
@@ -88,11 +90,11 @@ export function tradingPost() {
   return new Promise((res) => {
     const cur = CH.words.currency; let changed = false;
     const render = () => {
-      const skins = Object.entries(SKINS).map(([id, k]) => {
-        const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && save.scales >= k.cost;
+      const skins = Object.entries(SKINS).filter(([, k]) => !k.hero || k.hero === CH.id).map(([id, k]) => {
+        const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && !k.story && save.scales >= k.cost;
         const sw = k.look ? `<i class="skinsw" style="--a:${k.look.a};--t:${k.look.t}"></i>` : `<i class="skinsw" style="--a:${CH.look.a};--t:${CH.look.t}"></i>`;
         return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
-          <button class="btn ${own && !on || can ? '' : 'alt'}" data-s="${id}" ${on || (!own && !can) ? 'disabled' : ''}>${on ? 'WEARING' : own ? 'Wear' : `${cur.icon} ${k.cost}`}</button></div>`;
+          <button class="btn ${own && !on || can ? '' : 'alt'}" data-s="${id}" ${on || (!own && !can) ? 'disabled' : ''}>${on ? 'WEARING' : own ? 'Wear' : k.story ? '📖 Story' : `${cur.icon} ${k.cost}`}</button></div>`;
       }).join('');
       const wps = SHOP_WEAPONS.map((id) => {
         const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
@@ -105,7 +107,7 @@ export function tradingPost() {
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
       pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.s, k = SKINS[id];
-        if (id !== 'default' && !save.skins[id]) { if (save.scales < k.cost) return; save.scales -= k.cost; save.skins[id] = true; sfx.infinite(); } else sfx.level();
+        if (id !== 'default' && !save.skins[id]) { if (k.story || save.scales < k.cost) return; save.scales -= k.cost; save.skins[id] = true; sfx.infinite(); } else sfx.level();
         save.skin = id; persist(); changed = true; render();
       }));
       pn.querySelector('#pClose').onclick = () => { closePanel(); res(changed); };
@@ -147,11 +149,16 @@ export function records() {
         <ol>${MASTERY[k].map((m, i) => `<li class="${i < l ? 'on' : ''}">${m}</li>`).join('')}</ol></div>`;
     }).join('');
     const dec = DECREES.map((d) => `<div class="dec ${save.decrees[d.id] ? 'on' : ''}"><span>${d.icon}</span><b>${d.name}</b><small>${d.desc}</small><em>${save.decrees[d.id] ? '✔' : `🐲 ${d.reward}`}</em></div>`).join('');
+    const S = STORY[CH.id], sv = storyOf(save);
+    const chs = S.chapters.map((c, i) => [i + 1, c.title, i < sv.ch, [...(c.open || []), ...(c.done || (i === 5 ? S.finale : []))]]).concat([['★', 'Epilogue', sv.epi, S.epilogue]]);
+    const book = chs.map(([n, t, on], i) => `<button class="dec ${on ? 'on' : ''}" data-ch="${i}" ${on ? '' : 'disabled'}><span>${on ? '📖' : '🔒'}</span><b>${n}. ${on ? t : '???'}</b><small>${on ? 'Replay' : i < 6 ? `Clear stage ${n} of the ${CH.modes.hell}` : `Win the ${CH.modes.dragons}`}</small></button>`).join('');
     const pn = openPanel(`${head('⛲ Records')}
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+      <h3 class="ph3">📖 Story · ${storyCount(save)}/${STORY_LEN}</h3><div class="decs">${book}</div>
       <h3 class="ph3">🎓 Mastery</h3><div class="mast">${mast}</div>
       <h3 class="ph3">📜 Decrees · ${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</h3><div class="decs">${dec}</div>
       <div class="btns"><button class="btn" id="pClose">Close</button></div>`, 'menu');
+    pn.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', async () => { const c = chs[+b.dataset.ch]; closePanel(); await sayAll(c[3]); records().then(res); }));
     closeBtn(pn, res);
   });
 }
