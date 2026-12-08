@@ -128,7 +128,7 @@ export class Hub {
   async replant() {
     this.bake();
     for (let i = 0; i < 60; i++) this.fx.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), vx: rand(-10, 10), vy: rand(-40, -10), grav: 20, t: 0, max: 1.8, c: 'spark' });
-    UI.banner(`⭐ GARDEN STAR ${save.gardenStars}`, `+${save.gardenStars * 10}% golden ducks · +${save.gardenStars * 5}% damage`, 3000, 'win');
+    UI.banner(`⭐ GARDEN STAR ${save.gardenStars}`, `+${save.gardenStars * 10}% 🐤 · +${save.gardenStars * 5}% damage`, 3000, 'win');
     await UI.say('princess', 'A fresh garden! Now every flower will grow back with a little golden sparkle. And I have ALL new wishes!');
   }
   bake() {
@@ -242,27 +242,26 @@ export class Hub {
           this.bake(); sfx.quack(); setTimeout(() => sfx.grow(), 300);
           for (let i = 0; i < 40; i++) this.fx.push({ x: 626 + rand(-30, 30), y: 120 + rand(-10, 10), vx: rand(-30, 30), vy: rand(-60, -20), grav: 40, t: 0, max: 1.4, c: pick(['heart', 'spark']) });
           const fl = unlockedFlowers(save.ducksDelivered), nw = fl.slice(before);
-          await UI.say('princess', `${n} golden duck${n > 1 ? 's' : ''}! Quack-tastic! Watch the garden grow, Dacius!` + (nw.length ? ` <br><b>New flower${nw.length > 1 ? 's' : ''}: ${nw.map((f) => f.n).join(', ')}!</b>` : '') + ` <br><small>${save.ducksDelivered} ducks delivered so far.</small>`);
+          await UI.say('princess', `${n} golden duck${n > 1 ? 's' : ''}! Quack-tastic!` + (nw.length ? ` <br><b>New flower${nw.length > 1 ? 's' : ''}: ${nw.map((f) => f.n).join(', ')}!</b>` : '') + '');
           if (await flowerBook() === 'replant') await this.replant();
         } else {
           await UI.say('princess', pick([
-            "The golden ducks belong in the garden, not in Hell! Bring me every one you find and I'll plant flowers for each.",
+            'Bring me golden ducks and I\'ll plant flowers!',
             'Mama says you only take your armor off here. I think the flowers make you less grumpy.',
             `We have ${unlockedFlowers(save.ducksDelivered).length} kinds of flowers now! I want ALL of them.`,
             'Did you know dragons hoard ducks? Neither did I. That is terrible news.',
-            'Every flower that blooms gives me a new WISH. Make my wishes come true and I will pay you in dragon scales!',
+            'Every flower gives me a WISH. Grant it for dragon scales!',
           ]));
           if (await flowerBook() === 'replant') await this.replant();
         }
       } else if (id === 'queen') {
         if (!run.blessing) {
-          await UI.say('queen', 'Before you descend, champion, take a royal blessing. It will be waiting in your hand.');
-          const c = await UI.chooseCard({ title: "The Queen's Blessing", sub: 'One card, applied when your run begins.', cards: royalOffer({ owned: {}, brother: save.brother }, up('blessing') ? 4 : 3) });
+          const c = await UI.chooseCard({ title: "The Queen's Blessing", cards: royalOffer({ owned: {}, brother: save.brother }, up('blessing') ? 4 : 3) });
           run.blessing = c.id; UI.toast(`👑 Blessing: ${c.name}`);
         } else await UI.say('queen', pick(['Go. The garden will be here when you return. So will I.', 'Rage, champion. But wipe your boots before you come back.', `Your blessing, ${byId[run.blessing].name}, awaits.`]));
       } else if (id === 'kitchen') {
         if (!run.meal) {
-          if (!save.seenKitchen) { await UI.say('casual', 'No ingredients, no dinner. Smash pots and bully elites in Hell, the rare stuff makes the best meals. Dragons carry steak.'); save.seenKitchen = true; persist(); }
+          if (!save.seenKitchen) { await UI.say('casual', 'Ingredients drop in Hell. Rarer stuff, better meals.'); save.seenKitchen = true; persist(); }
           const c = await kitchen();
           if (c) { run.meal = c.id; run.mealRar = recipeRar(RECIPES.find((r) => r.meal === c.id)); sfx.grow(); UI.toast(`${c.icon} Ate ${c.name}`); }
         } else await UI.say('casual', 'Already ate. Any more and the armour won\'t close.');
@@ -270,12 +269,12 @@ export class Hub {
         const code = await UI.codeEntry();
         if (code !== null) {
           const r = tryCode(code);
-          if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', 'Infinite combo cards appear in every hand', 3000, 'inf'); await UI.say('princess', 'BROTHER! Now the Court Wizard and his friends show up all the time. Infinite damage, here we come!'); }
+          if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', '∞ combos everywhere', 3000, 'inf'); }
           else if (r === 'off') { UI.toast('BROTHER mode off'); }
           else await UI.say('casual', 'Nothing. Just a recipe for duck-shaped pancakes. …Saving that.');
         }
       } else if (id === 'armor') {
-        if (!save.seenArmoury) { await UI.say('casual', 'My armour. Eleven hundred pounds of red steel. The royal smith upgrades it if I bring back dragon scales.'); save.seenArmoury = true; persist(); }
+        if (!save.seenArmoury) { await UI.say('casual', 'Bring back dragon scales. The smith upgrades my armour.'); save.seenArmoury = true; persist(); }
         await armoury();
       } else if (id === 'garage') {
         await garage();
@@ -290,22 +289,22 @@ export class Hub {
       } else if (id === 'hell' || id === 'golden' || id === 'dragons') {
         let heat = 0;
         if (id === 'dragons' && !this.dragonsOpen()) {
-          const v = await UI.message(`<h2 class="ptitle">🔒 Dragon Gauntlet</h2><p class="psub">Three dragons back to back: Scorchmaw, Frostfang, and Aurum the Golden Wyrm. You start at level 8 and ∞ combo pieces can drop.<br><br>Unlock it by slaying Scorchmaw in a Hell Run, or bribe the gatekeeper with <b>🐲 40 scales</b> (you have ${save.scales}).</p>`,
+          const v = await UI.message(`${UI.head('🔒 Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
             save.scales >= 40 ? [['Pay 🐲 40', 'buy'], ['Not yet', 'no']] : [['OK', 'no']]);
           if (v !== 'buy') return;
           save.scales -= 40; save.unlocked.dragons = true; persist(); this.bake(); sfx.portal(); UI.banner('🐉 GAUNTLET UNLOCKED', 'The chains fall away', 2200, 'dragon');
           return;
         }
         if (id === 'hell' && save.maxHeat > 0) {
-          const v = await UI.message(`<h2 class="ptitle">🌡️ Choose a Hell Tier</h2><p class="psub">Hotter tiers: tougher demons, more 🐲 scales. Win on your highest tier to unlock the next.</p>`,
+          const v = await UI.message(`${UI.head('🌡️ Hell Tier')}<p class="psub">Hotter = tougher, more 🐲</p>`,
             HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
           heat = +v;
         }
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = id === 'golden' ? 'Golden Chase: survive as long as you can. If the Golden Demon touches you, you land back in the garden.' : id === 'dragons' ? 'Dragon Gauntlet: three dragons, no mercy.' : `Hell Run${heat ? ` · Tier ${heat}` : ''}.`;
-        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: `${modeSub} ${run.blessing ? '👑 Blessing ready. ' : ''}${run.meal ? '🍽️ Fed. ' : ''}${save.brother ? '🤜🤛 BROTHER mode on.' : ''}`, cards: trees });
+        const modeSub = id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
-        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', sub: 'F = special attack · R = ultimate (fills as you slay demons)', cards: wc })).id : wc[0].id;
+        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', cards: wc })).id : wc[0].id;
         this.busy = false; sfx.portal();
         this.o.onPortal(c.id, id, heat, wpn);
         return;
@@ -345,7 +344,7 @@ export class Hub {
     if (save.relics.sedan) drawSedan(ctx, 471, 200, -1);
     // hub currency readout
     ctx.restore(); ctx.save();
-    const wd = CH.words, ro = `${wd.currency.icon} ${save.scales} ${wd.currency.many} · ${wd.collect.icon} ${save.ducksHeld} to deliver`;
+    const wd = CH.words, ro = `${wd.currency.icon} ${save.scales}   ${wd.collect.icon} ${save.ducksHeld}`;
     ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, ctx.measureText(ro).width + 10, 16);
     ctx.fillStyle = '#fff'; ctx.fillText(ro, 10, 18);
     ctx.translate(-cx, -cy);

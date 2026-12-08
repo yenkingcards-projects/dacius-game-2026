@@ -54,27 +54,37 @@ function showTitle() {
   scene = new TitleScene();
   UI.hudShow(false, 'title');
   document.getElementById('title').classList.remove('hidden');
-  document.getElementById('tStats').textContent = save.runs ? `${CH.icon} ${CH.name} · 🐤 ${save.ducksDelivered + save.ducksHeld} ducks · 🐉 ${save.dragonKills} dragons · 🐲 ${save.scales} scales · 🎸 ${relicsFound()}/${RELICS.length} relics` : '';
+  document.getElementById('tStats').innerHTML = save.runs ? `<div class="chips">${UI.chip(`🐤 ${save.ducksDelivered + save.ducksHeld}`)}${UI.chip(`🐉 ${save.dragonKills}`)}${UI.chip(`🐲 ${save.scales}`, 'gold')}${UI.chip(`🎸 ${relicsFound()}/${RELICS.length}`)}</div>` : '';
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 }
-// Hero select: every hero has their own save, Fellowship bonus comes from the others.
+// Hero select: tap a hero to see what they do, then confirm. Every hero has their own save; Fellowship comes from the others.
 function heroSelect() {
   return new Promise((res) => {
     const cards = ORDER.map((id, i) => {
       const c = CHARACTERS[id], pf = peekProfile(id);
-      const wp = c.weapons.map((w) => `<span title="${WEAPONS[w].name}">${WEAPONS[w].icon}</span>`).join('');
       return `<button class="hero ${id === CH.id ? 'cur' : ''}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
-        <div class="hport"></div><div class="hname">${c.icon} ${c.name}</div><div class="htag">${c.tagline}</div>
-        <div class="hrow"><b>Q · ${c.power.icon} ${c.power.name}</b> ${c.power.desc}</div>
-        <div class="hrow"><b>${c.perk.icon} ${c.perk.name}</b> ${c.perk.desc}</div>
-        <div class="hrow hw">${wp} <small>${c.trees.length} skill paths</small></div>
-        <div class="hstat">${pf.runs ? `${pf.runs} runs · ${pf.dragonKills || 0} bosses · ${c.words.currency.icon} ${pf.scales || 0}` : 'New hero'}</div></button>`;
+        <div class="hport"></div><div class="hname">${c.name}</div>
+        <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.map((w) => WEAPONS[w].icon).join('')}</span></div>
+        <div class="hstat">${pf.runs ? `${pf.runs} runs · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
-    const pn = UI.openPanel(`<h2 class="ptitle">Choose Your Hero</h2><p class="psub">Every hero has their own home, family, weapons, skill paths and save. 🤝 <b>Fellowship:</b> each other hero who has beaten a boss gives everyone +4% damage.</p><div class="heroes">${cards}</div>`, 'choose heroes-panel', true);
+    const f = fellowship(peekProfile);
+    const pn = UI.openPanel(`${UI.head('Choose Your Hero', f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '')}<div class="heroes">${cards}</div>
+      <p class="hdetail"></p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
+    let sel = null;
+    const pickH = (id) => {
+      sel = id; const c = CHARACTERS[id];
+      pn.querySelectorAll('.hero').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
+      const d = pn.querySelector('.hdetail'); d.style.setProperty('--hc', c.color);
+      d.innerHTML = `<span class="htg">${c.tagline}<br></span><b>${c.power.icon} ${c.power.name}</b> ${c.power.desc} · <b>${c.perk.icon} ${c.perk.name}</b> ${c.perk.desc}`;
+      pn.querySelector('#hGo').textContent = `PLAY ${c.short || c.name}`.toUpperCase();
+    };
     pn.querySelectorAll('.hero').forEach((b) => {
       b.querySelector('.hport').appendChild(heroPortrait(CHARACTERS[b.dataset.id].look, 3));
-      b.addEventListener('click', () => { UI.closePanel(); sfx.card(); res(b.dataset.id); });
+      b.addEventListener('click', () => { if (sel === b.dataset.id) go(); else { sfx.card(); pickH(b.dataset.id); } });
     });
+    const go = () => { UI.closePanel(); sfx.card(); res(sel); };
+    pn.querySelector('#hGo').onclick = go;
+    pickH(CH.id);
   });
 }
 async function pickHero() {
@@ -82,7 +92,6 @@ async function pickHero() {
   const id = await heroSelect();
   setHero(id); run = { blessing: null, meal: null, mealRar: null };
   toHub();
-  const f = fellowship(peekProfile); if (f) UI.toast(`🤝 Fellowship: +${f * 4}% damage from ${f} other hero${f > 1 ? 'es' : ''}`);
 }
 function toHub(result) {
   document.getElementById('title').classList.add('hidden');
@@ -96,31 +105,37 @@ async function intro() {
   scene.busy = true;
   if (CH.story.intro) { await UI.sayAll(CH.story.intro); save.seenIntro = true; persist(); scene.busy = false; return; }
   await UI.sayAll([
-    ['queen', 'Dacius Rage. Champion of the Garden. The demons of the Underworld have stolen our <b>golden ducks</b>.'],
-    ['princess', 'ALL of them! Bring them back and I\'ll plant a new flower for every single duck. The garden will be HUGE.'],
-    ['casual', 'Out here I take the armour off. Down there… I put it back on. And I RAGE.'],
-    ['queen', 'Cook a meal in the kitchen, take my blessing, then step through the HELL RUN portal. Three levels. Twenty minutes. Do try not to die.'],
-    ['casual', 'Bring back dragon scales and the smith upgrades my armour. And I hear there are guitar pedals, BBQ tools and coffee lying around down there…'],
+    ['queen', 'Demons stole our <b>golden ducks</b>. Bring them home, champion.'],
+    ['princess', 'One new flower for every duck!'],
+    ['casual', 'Armour on. Time to RAGE.'],
   ]);
   save.seenIntro = true; persist(); scene.busy = false;
 }
 async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
-  const title = r.mode === 'golden' ? `👹 Caught after ${Math.floor(r.time)}s` : r.result === 'win' ? (r.mode === 'dragons' ? '🐲 GAUNTLET CONQUERED!' : '🐊 THE SWAMP IS SAVED!') : r.result === 'quit' ? 'Retreated to the Garden' : '💀 Dacius Has Fallen';
-  const m = st.mastery, tree = treeInfo(m.tree).name;
-  const tease = r.mode === 'hell' && r.result !== 'win' ? (r.level < r.levels ? '<p class="psub tease">🐊 The deeper swamps pay the most scales, and the ∞ combo pieces hide in the last one. Push deeper next time!</p>' : '<p class="psub tease">🐉 So close! Slay Muckmaw to open the Dragon Gauntlet portal.</p>') : '';
-  await UI.message(`<h2 class="ptitle">${title}</h2>
-    <div class="stats"><div><b>${r.mode === 'golden' ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${r.mode === 'golden' ? 'survived' : 'level reached'}</span></div><div><b>${r.lvl}</b><span>hero level</span></div><div><b>${r.kills}</b><span>demons slain</span></div><div><b>${r.ducks}</b><span>golden ducks</span></div><div><b>🐲 ${st.scales}</b><span>scales earned</span></div><div><b>${Math.round(r.explore * 100)}%</b><span>best explored</span></div></div>
-    ${r.relics.length ? `<p class="psub">Relics found: ${r.relics.map((id) => relicById[id].icon + ' ' + relicById[id].name).join(', ')}</p>` : ''}
-    ${r.ings && r.ings.length ? `<p class="psub">🧺 Ingredients: ${r.ings.map(([i, n]) => `${INGREDIENTS[i].icon}×${n}`).join(' ')}</p>` : ''}
-    ${st.wishes.length ? `<p class="psub">🌟 Wishes granted for ${UI.PRINCESS}: ${st.wishes.map((f) => `<b>${f.n}</b> (+🐲${f.wish.reward})`).join(', ')}</p>` : ''}
-    ${st.decrees.length ? `<p class="psub">📜 New decrees: ${st.decrees.map((d) => `<b>${d.icon} ${d.name}</b> (+🐲${d.reward})`).join(', ')}</p>` : ''}
-    <p class="psub">🎓 ${tree} mastery +${m.xp} XP${m.after > m.before ? ` · <b>MASTERY ${m.after} REACHED!</b>` : ''}</p>
-    ${st.unlocks.map((u) => `<p class="psub"><b>${u}</b></p>`).join('')}
-    ${r.infinite ? '<p class="psub">∞ You found an infinite combo. The math department is crying.</p>' : ''}
-    ${tease}
-    <p class="psub">${r.ducks ? `Bring the ducks to <b>${UI.PRINCESS}</b> to grow the garden! Spend scales at the <b>Royal Armoury</b>.` : 'No ducks this time. The princess still believes in you.'}</p>`, [['Back to the garden', 'ok']]);
+  const golden = r.mode === 'golden', win = r.result === 'win';
+  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : 'Swamp Saved', 'win']
+    : r.result === 'quit' ? ['🏡', 'Retreated', ''] : ['💀', 'Defeated', 'dead'];
+  const m = st.mastery, t = treeInfo(m.tree);
+  const loot = [
+    UI.chip(`🐲 +${st.scales}`, 'gold'),
+    r.ducks ? UI.chip(`🐤 +${r.ducks}`, 'gold') : '',
+    ...r.relics.map((id) => UI.chip(`${relicById[id].icon} ${relicById[id].name}`, 'magic')),
+    ...(r.ings || []).map(([i, n]) => UI.chip(`${INGREDIENTS[i].icon} ×${n}`)),
+    ...st.wishes.map((f) => UI.chip(`🌟 ${f.n} +🐲${f.wish.reward}`, 'mint')),
+    ...st.decrees.map((d) => UI.chip(`${d.icon} ${d.name} +🐲${d.reward}`, 'mint')),
+    UI.chip(`${t.icon} +${m.xp} XP`, m.after > m.before ? 'hot' : ''),
+    m.after > m.before ? UI.chip(`🎓 Mastery ${m.after}`, 'hot') : '',
+    r.infinite ? UI.chip('∞ Combo', 'hot') : '',
+  ].join('');
+  const tip = r.mode === 'hell' && !win ? (r.level < r.levels ? 'Deeper swamps pay more 🐲' : 'Beat the final boss to open the Gauntlet 🐉')
+    : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
+  await UI.message(`<div class="rhero">${icon}</div><h2 class="ptitle">${title}</h2>
+    <div class="stats"><div><b>${golden ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${golden ? 'time' : 'stage'}</span></div><div><b>${r.kills}</b><span>kills</span></div><div><b>${r.lvl}</b><span>level</span></div></div>
+    <div class="rlabel">Rewards</div><div class="chips">${loot}</div>
+    ${st.unlocks.map((u) => `<div class="unlock">🔓 ${u}</div>`).join('')}
+    ${tip ? `<p class="tip">${tip}</p>` : ''}`, [['Continue', 'ok']], `res ${cls}`);
   const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
   if (lose) await UI.sayAll(lose);
   if (r.result === 'win' && sw[r.mode]) await UI.sayAll(sw[r.mode]);
@@ -149,8 +164,8 @@ document.getElementById('tCode').addEventListener('click', async () => {
   const c = await UI.codeEntry();
   if (c === null) return;
   const r = tryCode(c);
-  if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', 'Infinite combo cards appear in every hand', 3000, 'inf'); }
-  else UI.toast(r === 'off' ? 'BROTHER mode off' : r === 'scales' ? '+100 scales (debug)' : 'Nothing happens. A duck judges you.');
+  if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', '∞ combos everywhere', 3000, 'inf'); }
+  else UI.toast(r === 'off' ? 'BROTHER mode off' : r === 'scales' ? '+100 🐲 (debug)' : '🦆 Nope.');
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 });
 const muteBtn = document.getElementById('tMute');

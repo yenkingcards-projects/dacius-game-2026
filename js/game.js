@@ -217,7 +217,7 @@ export class Game {
     if (r && !r.found) {
       r.found = true; sfx.card();
       const n = this.world.rooms.filter((x) => x.found).length;
-      UI.toast(`🗝️ Discovered: ${r.name} (${n}/${this.world.rooms.length})`);
+      UI.toast(`🗝️ ${r.name} ${n}/${this.world.rooms.length}`);
     }
     for (let i = this.props.length - 1; i >= 0; i--) {
       const o = this.props[i], d = Math.hypot(p.x - o.x, p.y - o.y);
@@ -232,7 +232,7 @@ export class Game {
       } else if (o.k === 'altar' && !o.used && d < 14) {
         o.used = true; this.rage = 100; sfx.rage(); this.shake = 4;
         this.ring(o.x, o.y, 60, '#ff5a1a'); this.burst(o.x, o.y - 12, 24, '#ff7a1a', 120, 0.7);
-        UI.banner('RAGE ALTAR', 'Your rage overflows. Press ' + (isTouch ? 'your face' : 'Q') + '!', 1800, 'rage');
+        UI.banner('RAGE ALTAR', isTouch ? 'Tap your face!' : 'Press Q!', 1800, 'rage');
       } else if (o.k === 'guitar' && d < 13) {
         this.props.splice(i, 1); this.burst(o.x, o.y - 12, 40, '#c08aff', 140, 0.9); this.ring(o.x, o.y, 70, '#c08aff');
         this.giveGuitar(false);
@@ -240,7 +240,7 @@ export class Game {
         this.props.splice(i, 1); this.collectRelic(o.id, o.x, o.y);
       } else if (o.k === 'sedan' && d < 18 && p.lv === 0) {
         this.props.splice(i, 1); this.collectRelic('sedan', o.x, o.y); p.car = 10; sfx.honk();
-        UI.banner('SILVER SEDAN', 'Floor it! Ram every demon for 10 seconds', 2400, 'win');
+        UI.banner('SILVER SEDAN', 'Ram everything · 10s', 2400, 'win');
       } else if (o.k === 'cd' && d < 13) {
         this.props.splice(i, 1); sfx.card();
         this.burst(o.x, o.y - 10, 30, '#7ad8ff', 120, 0.8);
@@ -266,16 +266,16 @@ export class Game {
     const p = this.p; if (this.guitar) return;
     this.guitar = true; this.wt.chord = 1.5; p.dmgMul *= 1.2;
     UI.addBuff('guitar', 'Black Telecaster: +20% damage, power chords blast nearby demons every 5s');
-    if (silent) { UI.toast('🎛️ Pedalboard: the Black Telecaster is already in your hands'); return; }
+    if (silent) { UI.toast('🎸 Telecaster equipped'); return; }
     sfx.riff(); this.shake = 5;
-    UI.banner('BLACK TELECASTER ACQUIRED', 'BUFF: +20% damage · power chords blast nearby demons', 3000, 'inf');
+    UI.banner('BLACK TELECASTER', '+20% damage · power chords', 3000, 'inf');
   }
   collectRelic(id, x, y) {
     const r = relicById[id], first = !save.relics[id];
     save.relics[id] = (save.relics[id] || 0) + 1; persist();
     r.apply(this, this.p); this.p.hp = Math.min(this.p.hp, this.p.maxHp); this.relicsRun.push(id);
     sfx.relic(); this.shake = 4; this.burst(x, y - 8, 30, '#ffe07a', 120, 0.8); this.ring(x, y, 60, '#ffe07a');
-    UI.banner(`${first ? 'NEW RELIC! ' : ''}${r.icon} ${r.name.toUpperCase()}`, r.desc + (first ? ' · added to the Garage shelf' : ''), 2600, 'win');
+    UI.banner(`${first ? 'NEW RELIC! ' : ''}${r.icon} ${r.name.toUpperCase()}`, r.desc, 2600, 'win');
     if (first && setDone(r.cat)) setTimeout(() => UI.banner(`SET COMPLETE: ${RELIC_SETS[r.cat].name.toUpperCase()}`, RELIC_SETS[r.cat].desc, 3400, 'inf'), 2700);
   }
   checkExplore() {
@@ -284,9 +284,9 @@ export class Game {
     if (this.exploreMs >= ms.length || e < ms[this.exploreMs]) return;
     const k = this.exploreMs++;
     sfx.level(); this.ring(p.x, p.y, 60, '#9ae0ff');
-    if (k === 0) { this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 40% EXPLORED', 'Explorer\'s chest!', 1800, 'win'); }
-    else if (k === 1) { for (let n = 0; n < 2; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 70% EXPLORED', '+2 dragon scales', 1800, 'win'); }
-    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 90% EXPLORED · CARTOGRAPHER', '+3 dragon scales, full heal', 2200, 'win'); }
+    if (k === 0) { this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 40%', 'Chest!', 1800, 'win'); }
+    else if (k === 1) { for (let n = 0; n < 2; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 70%', '+2 🐲', 1800, 'win'); }
+    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 90%', '+3 🐲 · full heal', 2200, 'win'); }
   }
   note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; T.z = this.p.zs; }
   async levelIntro(i) {
@@ -297,15 +297,15 @@ export class Game {
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     UI.banner(L.golden ? 'GOLDEN CHASE' : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, sub, 2800);
-    if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ Stairs lead up onto plateaus. High ground = +25% damage'), 6500); save.seenStairs = true; }
+    if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
-      await UI.say('dacius', isTouch ? `Left thumb moves. My weapon aims itself. Fill the ${CH.power.name} meter, then hit my face.` : `WASD to move. My weapon aims itself. SPACE to dash. Fill ${CH.power.name}, then press Q.`);
+      await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press Q.`);
       save.seenRunTip = true;
     }
-    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special button · ${WEAPONS[this.weapon].ult.icon} Ultimate fills as you slay demons` : `F = ${WEAPONS[this.weapon].spec.name} · R = ${WEAPONS[this.weapon].ult.name} (fills as you slay)`), 4500); save.seenAbil = true; }
-    if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 Rumour says a black guitar is hidden in a room nearby…'), 3500);
-    if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 Somebody left a David C CD in one of these rooms…'), 3500);
-    const m = await UI.chooseCard({ title: 'Hell Deals You a Card', sub: 'Every level starts with a modifier. Pick your poison.', cards: modOffer(this, 2) });
+    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `F ${WEAPONS[this.weapon].spec.name} · R ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
+    if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
+    if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
+    const m = await UI.chooseCard({ title: 'Pick Your Poison', cards: modOffer(this, 2) });
     await this.take(m);
     this.busy = false;
   }
@@ -320,7 +320,7 @@ export class Game {
     if (this.mode === 'hell' && i >= 2) { const nx = this.levels[i + 1], b = BOSSES[nx.boss]; lines.length = 0; lines.push(['queen', `${i + 2} of ${this.levels.length}: ${nx.name}. Our scouts say ${b.short} lurks there.`], ['princess', i === this.levels.length - 2 ? 'The LAST one! And the ∞ combo pieces only show up down there!' : 'Bring the ducks home! And maybe a frog. A nice one.']); }
     const own = ((CH.story.interlude || {})[this.mode] || [])[i];
     await UI.sayAll(own || lines);
-    const c = await UI.chooseCard({ title: 'Royal Boon', sub: `${UI.QUEEN} & ${UI.PRINCESS} send a card from the garden.`, cards: royalOffer(this, 3) });
+    const c = await UI.chooseCard({ title: '👑 Royal Boon', cards: royalOffer(this, 3) });
     await this.take(c);
     this.heal(this.p.maxHp * 0.4, true);
     this.busy = false;
@@ -352,14 +352,14 @@ export class Game {
   async doLevelUp() {
     this.busy = true;
     const cards = offer(this, 3 + this.p.luck);
-    const c = await UI.chooseCard({ title: `Level ${this.lvl - this.pendingLv + 1}!`, sub: this.brother ? '🤜🤛 BROTHER mode: combo pieces in every hand' : 'Pick a card', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(0) });
+    const c = await UI.chooseCard({ title: `Level ${this.lvl - this.pendingLv + 1}!`, sub: this.brother ? '🤜🤛' : '', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(0) });
     await this.take(c); clearFlags();
     this.pendingLv--; this.busy = false;
   }
   async doChest() {
     this.busy = true;
     const cards = offer(this, 3 + this.p.luck, 2);
-    const c = await UI.chooseCard({ title: 'Treasure Chest!', sub: 'A demon was hoarding this. Better odds inside.', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(2) });
+    const c = await UI.chooseCard({ title: '🎁 Treasure!', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(2) });
     await this.take(c); clearFlags();
     this.pendingChest--; this.busy = false;
   }
@@ -381,10 +381,10 @@ export class Game {
   endLevel(r) {
     if (this.endTimer > 0) return;
     this.endTimer = r === 'clear' ? 2 : 2.4; this.endResult = r;
-    if (r === 'caught') { UI.banner('CAUGHT!', `The Golden Demon drags you back to the garden · survived ${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
-    else if (r === 'dead') { UI.banner('DACIUS HAS FALLEN', 'The ducks will remember you.', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
+    if (r === 'caught') { UI.banner('CAUGHT!', `${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
+    else if (r === 'dead') { UI.banner('DEFEATED', '', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
     else {
-      UI.banner(this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? 'The garden is saved. Probably.' : this.levelKills >= this.L.quota ? `${this.L.quota} demons sent home crying` : 'The portal opens… the ducks are safe for now', 2200, 'win');
+      UI.banner(this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? '' : this.levelKills >= this.L.quota ? `${this.L.quota} ☠` : '', 2200, 'win');
       for (const e of this.enemies) { e.dead = true; this.burst(e.x, e.y - 6, 4, '#ffcf4a', 60, 0.5); }
       this.enemies.length = 0; this.ebullets.length = 0;
       for (const k of this.pickups) k.mag = true;
@@ -428,7 +428,7 @@ export class Game {
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
     if (!this.L.boss && !this.L.golden && (this.t >= this.L.dur || this.levelKills >= this.L.quota)) this.endLevel('clear');
     if (this.L.boss && this.boss && this.t >= this.L.dur && !this.boss.enraged) {
-      this.boss.enraged = true; UI.banner(`${BOSSES[this.L.boss].short} ENRAGES`, 'Out of time. Kill it NOW.', 2600, 'dead'); sfx.roar(); this.shake = 8;
+      this.boss.enraged = true; UI.banner(`${BOSSES[this.L.boss].short} ENRAGES`, 'Kill it NOW', 2600, 'dead'); sfx.roar(); this.shake = 8;
     }
     UI.hud(this);
   }
@@ -467,7 +467,7 @@ export class Game {
     this.updateUlt(dt);
     this.world.collide(p);
     p.zs = lerp(p.zs, this.world.zAt(p.x, p.y, p.lv), 1 - Math.exp(-dt * 18));
-    if (p.lv > 0 && !this.hgTip) { this.hgTip = true; UI.toast('⛰️ HIGH GROUND: +25% damage to demons below, +20% range'); }
+    if (p.lv > 0 && !this.hgTip) { this.hgTip = true; UI.toast('⛰️ High ground: +25% dmg, +20% range'); }
     if (mx || my) { p.walk += dt * 9; if (Math.abs(mx) > 0.1) p.face = mx > 0 ? 1 : -1; }
     // the Silver Sedan
     if (p.car > 0) {
@@ -477,7 +477,7 @@ export class Game {
         if (e.golden || (e.carT || 0) > this.time || Math.hypot(e.x - p.x, e.y - p.y) > e.r + 15) return;
         e.carT = this.time + 0.35; this.hurt(e, 45 + this.lvl * 5, { kb: 240 }); sfx.smash();
       });
-      if (p.car <= 0) { UI.toast('🚗 The sedan ran out of gas. Back on foot!'); this.burst(p.x, p.y - 6, 20, '#c8ccd4', 90, 0.6); }
+      if (p.car <= 0) { UI.toast('🚗 Out of gas'); this.burst(p.x, p.y - 6, 20, '#c8ccd4', 90, 0.6); }
     }
     if (this.bonus('wrath', 9) && p.hp < p.maxHp * 0.35) this.heal(4 * dt, true);
     // lava
@@ -608,7 +608,7 @@ export class Game {
       if (pos) {
         const e = this.spawnEnemy('brute', pos[0], pos[1], true); e.ducks = 3; e.chest = true;
         if (!this.bruteCutDone) { this.bruteCutDone = true; this.queueCut(() => new BruteCut()); }
-        else { UI.banner('DUCK THIEF BRUTE!', 'It has 3 of your golden ducks', 2000); sfx.roar(); }
+        else { UI.banner('DUCK THIEF!', 'It has 3 🐤', 2000); sfx.roar(); }
       }
     }
     // golden ducks
@@ -629,7 +629,7 @@ export class Game {
       if (t >= this.goldMs) {
         const big = this.goldMs % 60 === 0; this.goldMs += 30; this.scales += 1;
         if (big) this.pickups.push({ k: 'chest', x: this.p.x, y: this.p.y, v: 1, mag: true, t: 0 });
-        UI.banner(`⏱ ${Math.floor(t)}s SURVIVED`, big ? '+1 dragon scale · treasure chest' : '+1 dragon scale', 1500, 'win'); sfx.level();
+        UI.banner(`⏱ ${Math.floor(t)}s SURVIVED`, big ? '+1 🐲 · chest' : '+1 🐲', 1500, 'win'); sfx.level();
       }
     }
   }
@@ -647,7 +647,7 @@ export class Game {
     const e = this.spawnEnemy('brute', pos[0], pos[1]);
     Object.assign(e, { golden: true, spr: 'golden', hp: 1e15, maxHp: 1e15, xp: 0, r: 9, dmg: 0, stun: 0, slowT: 0, wake: 1.6, ducks: 0, ax: e.x, ay: e.y, stuckT: 0 });
     this.golden = e; sfx.roar(); this.shake = 6;
-    UI.banner('THE GOLDEN DEMON HUNTS YOU', '1.4× your speed · bullets slow it · stomps & rage stun it · dash through it', 3200, 'dragon');
+    UI.banner('THE GOLDEN DEMON HUNTS YOU', 'Shoot to slow · dash through', 3200, 'dragon');
   }
   updateGolden(e, dt) {
     const p = this.p, W = this.world;
@@ -671,7 +671,7 @@ export class Game {
     this.burst(e.x, e.y - 10, 30, '#ffd23a', 120, 0.8);
     e.x = e.ax = pos[0]; e.y = e.ay = pos[1]; e.ti = e.sx = undefined; e.lv = this.world.hAt(e.x, e.y); e.zs = this.world.zAt(e.x, e.y, e.lv); e.wake = 1.2;
     this.burst(e.x, e.y - 10, 30, '#ffd23a', 120, 0.8); sfx.roar();
-    UI.toast('👹 The Golden Demon got lost… it reappears somewhere else!');
+    UI.toast('👹 It got lost…');
   }
   updateRift(e, dt) {
     e.spawnT -= dt;
@@ -774,7 +774,7 @@ export class Game {
     const f = e.hp / e.maxHp, ph = f < 0.3 ? 3 : f < 0.65 ? 2 : 1;
     if (ph > e.phase) {
       e.phase = ph; sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
-      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves incoming!' : '', 1800, 'dragon');
+      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves!' : '', 1800, 'dragon');
     }
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
     const hover = (spd) => {
@@ -918,7 +918,7 @@ export class Game {
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
     if (!this.ultFx && this.ult < 100) {
       this.ult = Math.min(100, this.ult + (e.boss ? 100 : e.elite ? 6 : 1.1) * p.ultGain);
-      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${WEAPONS[this.weapon].ult.icon} ULTIMATE READY! ${isTouch ? 'Tap the glowing button' : 'Press R'}`); }
+      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${WEAPONS[this.weapon].ult.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill();
@@ -927,7 +927,7 @@ export class Game {
       for (let k = 0; k < 2; k++) this.pickups.push({ k: 'ing', id: 'steak', x: e.x + rand(-20, 20), y: e.y + rand(-10, 10), v: 1, mag: false, t: 0 });
       this.dropIng(e.x, e.y, 4); if (Math.random() < 0.35) this.pickups.push({ k: 'ing', id: 'phoenix', x: e.x, y: e.y + 12, v: 1, mag: false, t: 0 });
       UI.bossBar(false); this.shake = 14; sfx.roar(); this.endLevel('clear');
-      setTimeout(() => UI.toast(`🐲 +${e.cfg.scales} dragon scales from ${e.cfg.short}`), 2300);
+      setTimeout(() => UI.toast(`🐲 +${e.cfg.scales}`), 2300);
       return;
     }
     if (Math.random() < e.scaleDrop || e.chest) this.pickups.push({ k: 'scale', x: e.x + rand(-6, 6), y: e.y + rand(-6, 6), v: 1, mag: false, t: 0 });
@@ -984,12 +984,12 @@ export class Game {
       if (this.bonus('fire', 9) && !this.phoenixUsed) {
         this.phoenixUsed = true; p.hp = p.maxHp * 0.5; p.inv = 2; this.shake = 12; sfx.boom();
         this.aoe(p.x, p.y, 160 * p.area, 200 + this.lvl * 10, 300); this.ring(p.x, p.y, 160 * p.area, '#ff7a1a'); this.burst(p.x, p.y - 10, 60, '#ffcf4a', 200, 1);
-        UI.banner('🐦‍🔥 PHOENIX', 'Hellfire refuses to let you die', 2200, 'rage'); return;
+        UI.banner('🐦‍🔥 PHOENIX', 'Revived', 2200, 'rage'); return;
       }
       if (this.revives > 0) {
         this.revives--; p.hp = p.maxHp * 0.5; p.inv = 2.5; this.shake = 8; sfx.heart();
         this.aoe(p.x, p.y, 110, 80, 260); this.ring(p.x, p.y, 110, '#ff9ad0');
-        UI.banner('🪽 SECOND BREAKFAST', 'Dacius gets back up. Once.', 2200, 'win'); return;
+        UI.banner('🪽 SECOND BREAKFAST', 'Revived', 2200, 'win'); return;
       }
       p.hp = 0; this.endLevel('dead');
     }
@@ -1181,7 +1181,7 @@ export class Game {
     const crit = this.bonus('lead', 3) && p.shots % 6 === 0, pm = 1 + 0.25 * (p.projectiles - 1) + 0.15 * p.pierce;
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
     if (saber) {
-      if (W.red && !this.redSaber && this.lvl >= 12) { this.redSaber = true; p.dmgMul *= 1.35; UI.banner('🔴 RED LASER SWORD', 'It burns red now. +35% damage.', 2400, 'rage'); sfx.infinite(); }
+      if (W.red && !this.redSaber && this.lvl >= 12) { this.redSaber = true; p.dmgMul *= 1.35; UI.banner('🔴 RED LASER SWORD', '+35% damage', 2400, 'rage'); sfx.infinite(); }
       p.swing = p.swingT0 = fin ? 0.26 : 0.16; p.punchSide = -p.punchSide;
       const n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach * (fin ? 1.3 : 1), p.baseDmg * 2.3 * pm * (fin ? 2.2 : 1), fin ? 160 : 70, { cone: fin ? 2.3 : 1.3, a: p.aim, crit: crit || fin, quiet: !fin });
       if (n) { sfx.hit(); if (fin) { this.stop(0.05); this.shake = Math.max(this.shake, 3); } }
@@ -1390,7 +1390,7 @@ export class Game {
   gainIng(id) {
     const g = INGREDIENTS[id];
     save.pantry[id] = (save.pantry[id] || 0) + 1; this.ings[id] = (this.ings[id] || 0) + 1; persist();
-    sfx.relic(); UI.toast(`${g.icon} ${g.name} · ${RARITY[g.rar].name} ingredient (pantry: ${save.pantry[id]})`);
+    sfx.relic(); UI.toast(`${g.icon} ${g.name} ×${save.pantry[id]}`);
     this.text(this.p.x, this.p.y - 30, 0, RARITY[g.rar].color, true, '+' + g.icon);
   }
   volley() {
@@ -1472,7 +1472,7 @@ export class Game {
       if (d < 9) {
         if (k.k === 'xp') { this.addXp(k.v * p.xpMul * this.mod.xpMul); this.nXp--; }
         else if (k.k === 'scale') { this.scales++; sfx.relic(); this.text(k.x, k.y - 8, 0, '#7affd8', true, '+1 🐲'); }
-        else if (k.k === 'duck') { if (k.run && this.ev && this.ev.type === 'stampede') this.ev.caught++; this.ducksRun++; this.levelDucks++; sfx.quack(); UI.toast(`🐤 Golden duck! (${this.ducksRun} this run)`); this.burst(k.x, k.y, 10, '#ffcc2a', 70, 0.5); }
+        else if (k.k === 'duck') { if (k.run && this.ev && this.ev.type === 'stampede') this.ev.caught++; this.ducksRun++; this.levelDucks++; sfx.quack(); UI.toast(`🐤 +1 (${this.ducksRun})`); this.burst(k.x, k.y, 10, '#ffcc2a', 70, 0.5); }
         else if (k.k === 'heart') { this.heal(k.v); sfx.heart(); }
         else if (k.k === 'chest') { this.pendingChest++; sfx.level(); if (Math.random() < 0.5) this.gainIng(rollIngredient(this, 2)); }
         else if (k.k === 'ing') this.gainIng(k.id);
@@ -1702,13 +1702,13 @@ export class Game {
     this.ring(p.x, p.y, 260, '#7ad8ff'); this.ring(p.x, p.y, 160, '#ffffff');
     for (const e of this.enemies.slice()) { if (e.dead || e.boss) continue; this.burst(e.x, e.y - 6, 5, pick(['#7ad8ff', '#c08aff', '#ffcf4a']), 90, 0.6); this.kill(e); }
     this.ebullets.length = 0;
-    UI.banner('THE DROP', 'David C just deleted every demon on the map', 2400, 'inf');
+    UI.banner('THE DROP', 'Screen cleared', 2400, 'inf');
   }
   afterCut() {
     const p = this.p;
     this.rage = 100; this.shake = 8; sfx.boom();
     this.aoe(p.x, p.y, 130 * p.area, 60 + this.lvl * 4, 260); this.ring(p.x, p.y, 130 * p.area, '#ffcf4a'); this.burst(p.x, p.y - 10, 40, '#ff7a1a', 180, 0.7);
-    UI.banner(`${CUT_AT} DEMONS SLAIN`, 'Rage is full. Hit ' + (isTouch ? 'your face' : 'Q') + '!', 2200, 'rage');
+    UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Tap your face!' : 'Press Q!', 2200, 'rage');
   }
   drawPlayer(ctx) {
     const p = this.p, y = p.y - p.zs;

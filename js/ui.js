@@ -15,24 +15,31 @@ export const isPanelOpen = () => panelOpen;
 export function openPanel(html, cls = '', raw = false) {
   const pn = $('#panel');
   pn.className = cls; pn.innerHTML = raw ? html : tr(html);
+  // Any menu with a close button also gets a corner ✕ (and Esc).
+  const cb = pn.querySelector('#pClose');
+  if (cb) { const x = document.createElement('button'); x.className = 'px'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕'; x.onclick = () => cb.click(); pn.prepend(x); }
   $('#overlay').classList.remove('hidden'); panelOpen = true;
   return pn;
 }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) { const x = $('#panel .px'); if (x) { e.stopPropagation(); x.click(); } } }, true);
+// Shared building blocks so every screen looks the same.
+export const head = (title, right = '') => `<div class="phead"><h2 class="ptitle">${title}</h2>${right}</div>`;
+export const chip = (body, cls = '') => `<span class="chip ${cls}">${body}</span>`;
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
 const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 export function cardHTML(c, i, lv = 0) {
   const tree = c.tree ? treeInfo(c.tree) : null;
   const tag = c.rar === 'tree' || c.rar === 'weapon' ? `<span class="tag" style="--tc:${c.color}">${c.rar === 'tree' ? 'SKILL TREE' : 'WEAPON'}</span>`
-    : tree ? `<span class="tag" style="--tc:${tree.color}">${tree.icon} ${tree.name} · T${c.tier}</span>` : `<span class="tag">${RL[c.rar]}</span>`;
-  return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${c.color ? `--tc:${c.color}` : ''}">
+    : tree ? `<span class="tag" style="--tc:${tree.color}">${tree.icon} ${tree.name} · T${c.tier}</span>` : '';
+  return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${c.color ? `--tc:${c.color}` : ''}">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}
     <div class="ctop">${tag}</div>
     <div class="cicon">${c.icon}</div>
     <div class="cname">${c.name}</div>
     ${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv} → ${lv + 1}` : 'NEW'}</div>` : ''}
     <div class="cdesc">${c.desc}</div>
     ${c.flavor ? `<div class="cflav">${c.flavor}</div>` : ''}
-    <div class="crar">${RL[c.rar] || ''}</div>
+    <div class="crar">${c.rar === 'tree' || c.rar === 'weapon' ? '' : RL[c.rar] || ''}</div>
   </button>`;
 }
 // reroll (optional): { left: () => n, roll: () => ({ cards, levels }) }
@@ -42,8 +49,7 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null 
     const render = () => {
       pn = openPanel(`<h2 class="ptitle">${title}</h2>${sub ? `<p class="psub">${sub}</p>` : ''}
         <div class="cards">${cards.map((c, i) => cardHTML(c, i, levels[i] || 0)).join('')}</div>
-        ${reroll && reroll.left() > 0 ? `<div class="btns"><button class="btn alt" id="reroll">🎲 Reroll (${reroll.left()} left)${isTouch ? '' : ' · R'}</button></div>` : ''}
-        <p class="phint">${isTouch ? 'Tap a card' : 'Click a card or press 1–' + cards.length}</p>`, 'choose');
+        ${reroll && reroll.left() > 0 ? `<div class="btns"><button class="btn alt" id="reroll">🎲 Reroll ×${reroll.left()}</button></div>` : ''}`, 'choose');
       pn.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => done(+b.dataset.i)));
       const rb = pn.querySelector('#reroll'); if (rb) rb.addEventListener('click', doReroll);
     };
@@ -75,7 +81,7 @@ export function say(who, text) {
   if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
   return new Promise((res) => {
     const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
-      <div class="dtext">${text}</div><div class="dnext">▶ ${isTouch ? 'tap' : 'click / any key'}</div></div></div>`, 'dialog');
+      <div class="dtext">${text}</div><div class="dnext">▶</div></div></div>`, 'dialog');
     pn.querySelector('.dport').appendChild(portrait(who, 6));
     let armed = false; setTimeout(() => (armed = true), 300);
     const ov = $('#overlay');
@@ -93,13 +99,13 @@ export function message(html, buttons = [['OK', 'ok']], cls = 'msg') {
 }
 export function codeEntry() {
   return new Promise((res) => {
-    const pn = openPanel(`<h2 class="ptitle">Secret Recipe Box</h2><p class="psub">Grandma's recipe cards… and one that just says a word.</p>
+    const pn = openPanel(`${head('🔑 Secret Code')}
       <input id="codeIn" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ENTER CODE">
-      <div class="btns"><button class="btn" id="codeOk">Try it</button><button class="btn alt" id="codeX">Close</button></div>`, 'msg');
+      <div class="btns"><button class="btn" id="codeOk">Try it</button><button class="btn alt" id="pClose">Close</button></div>`, 'msg');
     const inp = pn.querySelector('#codeIn'); setTimeout(() => inp.focus(), 50);
     const fin = (v) => { closePanel(); res(v); };
     pn.querySelector('#codeOk').onclick = () => fin(inp.value);
-    pn.querySelector('#codeX').onclick = () => fin(null);
+    pn.querySelector('#pClose').onclick = () => fin(null);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(inp.value); if (e.key === 'Escape') fin(null); });
   });
 }
@@ -108,7 +114,7 @@ export function infinite(combo) {
   return new Promise((res) => {
     sfx.infinite();
     const pn = openPanel(`<div class="inf"><div class="inft">∞ COMBO DETECTED ∞</div><div class="infname">${combo.name}</div><div class="calc"></div>
-      <div class="infbig hidden">∞</div><div class="infsub hidden">Every hit now deals INFINITE damage. Bosses included.</div></div>`, 'infpanel');
+      <div class="infbig hidden">∞</div><div class="infsub hidden">Infinite damage. Bosses too.</div></div>`, 'infpanel');
     const calc = pn.querySelector('.calc');
     let v = 6, i = 0;
     const add = (h) => { const d = document.createElement('div'); d.innerHTML = h; calc.appendChild(d); calc.scrollTop = 1e6; };
@@ -203,21 +209,20 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
     const tiers = [1, 2, 3, 4].filter((tier) => CARDS.some((c) => c.tree === k && c.tier === tier)).map((tier) => {
       const cs = CARDS.filter((c) => c.tree === k && c.tier === tier);
       const need = tierNeed(tier, G, k), open = n >= need;
-      return `<div class="tier ${open ? 'open' : ''}"><b>T${tier}</b>${cs.map((c) => `<span class="node ${G.owned[c.id] ? 'got' : ''}" title="${c.name}: ${c.desc}">${c.icon}</span>`).join('')}${open ? '' : `<i>${need} picks</i>`}</div>`;
+      return `<div class="tier ${open ? 'open' : ''}"><b>T${tier}</b>${cs.map((c) => `<span class="node ${G.owned[c.id] ? 'got' : ''}" title="${c.name}: ${c.desc}">${c.icon}</span>`).join('')}${open ? '' : `<i>🔒${need}</i>`}</div>`;
     }).join('');
-    const bon = TREE_BONUS[k].map((b) => `<div class="tbon ${G.bonus(k, b.at) ? 'on' : ''}" title="${b.desc}"><b>${b.at}</b> ${b.icon} ${b.name}<span>${b.desc}</span></div>`).join('');
-    return `<div class="tree ${G.tree === k ? 'mine' : ''}" style="--tc:${t.color}"><div class="tname">${t.icon} ${t.name} <small>${n} picks</small></div>${tiers}${bon}</div>`;
+    const bon = TREE_BONUS[k].map((b) => `<div class="tbon ${G.bonus(k, b.at) ? 'on' : ''}" title="${b.desc}"><b>${b.at}</b> ${b.icon} ${b.name}</div>`).join('');
+    return `<div class="tree ${G.tree === k ? 'mine' : ''}" style="--tc:${t.color}"><div class="tname">${t.icon} ${t.name} <small>${n}</small></div>${tiers}${bon}</div>`;
   }).join('');
-  const combos = COMBOS.map((c) => `<span class="mini r-combo ${G.owned[c.a] && G.owned[c.b] ? 'got' : ''}">${G.owned[c.a] ? '✔' : '?'} + ${G.owned[c.b] ? '✔' : '?'} = ${G.owned[c.a] || G.owned[c.b] ? c.name : '???'}</span>`).join('');
-  const pn = openPanel(`<h2 class="ptitle">Paused</h2>
+  const combos = COMBOS.filter((c) => G.owned[c.a] || G.owned[c.b]).map((c) => `<span class="mini r-combo ${G.owned[c.a] && G.owned[c.b] ? 'got' : ''}">∞ ${c.name} ${G.owned[c.a] && G.owned[c.b] ? '✔' : '½'}</span>`).join('');
+  const pn = openPanel(`${head('Paused', `${chip(`🐲 ${G.scales}`, 'gold')}${chip(`🗺️ ${Math.round(G.world.explored * 100)}%`)}`)}
     <div class="trees">${trees}</div>
     <div class="owned">${owned.filter((id) => !['mod'].includes(CARDS.find((c) => c.id === id).rar)).map(card).join('') || '<i>No cards yet</i>'}</div>
     <div class="owned">${owned.filter((id) => CARDS.find((c) => c.id === id).rar === 'mod').map(card).join('')}</div>
-    <div class="owned">${combos}</div>
+    ${combos ? `<div class="owned">${combos}</div>` : ''}
     ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}
-    <p class="psub">${G.L.boss || G.brother ? '∞ Combo pieces can drop on this level.' : '∞ Combo pieces only drop in the dragon lair (stage 3).'} · 🐲 ${G.scales} scales this run · 🗺️ ${Math.round(G.world.explored * 100)}% explored</p>
-    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute">${muted ? 'Unmute' : 'Mute'}</button><button class="btn alt" id="pQuit">Retreat to Garden</button></div>`, 'pause');
+    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pQuit">🏡 Quit</button></div>`, 'pause');
   pn.querySelector('#pRes').onclick = onResume;
   pn.querySelector('#pQuit').onclick = onQuit;
-  pn.querySelector('#pMute').onclick = (e) => { e.target.textContent = onMute() ? 'Unmute' : 'Mute'; };
+  pn.querySelector('#pMute').onclick = (e) => { e.target.textContent = onMute() ? '🔇' : '🔊'; };
 }
