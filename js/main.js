@@ -3,7 +3,7 @@ import { save, persist, tryCode, meta, loadProfile, peekProfile } from './save.j
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
 import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
-import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship } from './characters.js';
+import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship, heroOpen } from './characters.js';
 import { WEAPONS } from './weapons.js';
 import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
@@ -63,31 +63,34 @@ function showTitle() {
 function heroSelect() {
   return new Promise((res) => {
     const cards = ORDER.map((id, i) => {
-      const c = CHARACTERS[id], pf = peekProfile(id);
-      return `<button class="hero ${id === CH.id ? 'cur' : ''}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
+      const c = CHARACTERS[id], pf = peekProfile(id), open = heroOpen(id, peekProfile);
+      return `<button class="hero ${id === CH.id ? 'cur' : ''} ${open ? '' : 'lockd'}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
         <div class="hport"></div><div class="hname">${c.name}</div>
-        <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.map((w) => WEAPONS[w].icon).join('')}</span></div>
-        <div class="hstat">${pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
+        <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.slice(0, 3).map((w) => WEAPONS[w].icon).join('')}</span></div>
+        <div class="hstat">${!open ? '🔒 LOCKED' : pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
+    // every hero's detail sits in the same grid cell, so the box is always as tall as the longest one
+    const details = ORDER.map((id) => { const c = CHARACTERS[id];
+      return `<span data-id="${id}" style="--hc:${c.color}">${heroOpen(id, peekProfile) ? `<b>${c.power.icon} ${c.power.name}</b> · <b>${c.perk.icon} ${c.perk.name}</b> · ${c.blurb}` : `<b>🔒 ${c.name}</b> · ${c.locked}`}</span>`; }).join('');
     const f = fellowship(peekProfile), lg = legends();
     const pn = UI.openPanel(`${UI.head('Choose a hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
-      <p class="hdetail"></p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
+      <p class="hdetail">${details}</p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
     let sel = null;
     const pickH = (id) => {
       sel = id; const c = CHARACTERS[id];
       pn.querySelectorAll('.hero').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
-      const d = pn.querySelector('.hdetail'); d.style.setProperty('--hc', c.color);
-      d.innerHTML = `<b>${c.power.icon} ${c.power.name}</b> · <b>${c.perk.icon} ${c.perk.name}</b> · ${c.blurb}`;
-      pn.querySelector('#hGo').textContent = `PLAY ${c.short || c.name}`.toUpperCase();
+      pn.querySelectorAll('.hdetail span').forEach((x) => x.classList.toggle('on', x.dataset.id === id));
+      const open = heroOpen(id, peekProfile), b = pn.querySelector('#hGo');
+      b.textContent = open ? `PLAY ${c.name}`.toUpperCase() : '🔒 LOCKED'; b.disabled = !open;
     };
     pn.querySelectorAll('.hero').forEach((b) => {
       b.querySelector('.hport').appendChild(heroPortrait(CHARACTERS[b.dataset.id].look, 3));
       b.addEventListener('click', () => { if (sel === b.dataset.id) go(); else { sfx.card(); pickH(b.dataset.id); } });
       b.addEventListener('focus', () => { if (sel !== b.dataset.id) { sfx.card(); pickH(b.dataset.id); } });
     });
-    const go = () => { UI.closePanel(); sfx.card(); res(sel); };
+    const go = () => { if (!heroOpen(sel, peekProfile)) return; UI.closePanel(); sfx.card(); res(sel); };
     pn.querySelector('#hGo').onclick = go;
-    pickH(CH.id);
+    pickH(heroOpen(CH.id, peekProfile) ? CH.id : 'dacius');
     const cur = pn.querySelector('.hero.sel'); if (cur && !isTouch) cur.focus({ preventScroll: true });
   });
 }

@@ -338,6 +338,8 @@ body.touch .abil { display: none; }
 .hero .chip { min-height: 22px; font-size: 10px; padding: 0 7px; }
 .hdetail { min-height: 2.6em; max-width: 640px; margin: var(--s3) auto 0; font-size: var(--fs-sm); color: var(--text-2); line-height: 1.35; }
 .hdetail b { color: var(--hc, var(--gold)); }
+.hdetail { display: grid; } .hdetail span { grid-area: 1 / 1; visibility: hidden; } .hdetail span.on { visibility: visible; }
+.hero.lockd .hport { filter: grayscale(1) brightness(0.45); } .hero.lockd .hname { color: #888; } .hero.lockd .hstat { color: #aaa; }
 
 /* card picker */
 .card .ctop:empty { display: none; }
@@ -345,7 +347,8 @@ body.touch .abil { display: none; }
 
 /* Hero select never scrolls the page: one row of heroes that slides sideways if it must, one short line, PLAY always visible. */
 .heroes-panel .heroes { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 8px 4px 6px; scrollbar-width: thin; }
-.heroes-panel .hero { flex: 0 0 auto; width: clamp(108px, 17vw, 160px); }
+.heroes-panel .hero { flex: 0 0 auto; width: clamp(100px, 13.5vw, 150px); }
+.hero .chips { flex-wrap: nowrap; }
 .heroes-panel .hport canvas { height: min(14vh, 100px); }
 .hdetail { min-height: 0; }
 @media (max-height: 420px) { .hdetail { margin-top: var(--s2); } .heroes-panel .phead { min-height: 32px; margin-bottom: 0; } .heroes-panel .hero .chips { display: none; } }

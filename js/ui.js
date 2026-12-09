@@ -216,7 +216,7 @@ export function hud(G) {
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
-  set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : `${G.levelKills} · SLAY THE BOSS`);
+  set('hTime', 't', G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);

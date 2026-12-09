@@ -7,7 +7,7 @@ export const TREES = {
   wrath: { name: 'Wrath', icon: '💢', color: '#ff4a4a', desc: 'Bulk, armor, ground pounds and rage that never ends.', start: 'Starts with +30 HP and Ground Pound.' },
   fire: { name: 'Hellfire', icon: '🔥', color: '#ff7a1a', desc: 'Burning bullets, exploding demons, shoulder flamethrowers.', start: 'Starts with Shoulder Flamers.' },
   // Hero trees: kit(G, p) is the starting kit, open: [mastery 2 card, mastery 5 card].
-  // Wherescuba
+  // Wheresscuba
   headshot: { name: 'Headshots Only', icon: '🎯', color: '#ff4a6a', desc: 'Crit chance, crit damage, 360 no scopes. Every bullet is a headshot eventually.', start: 'Starts with +10% crit chance.', kit: (G, p) => { p.crit += 0.1; }, open: ['hs_aim', 'noscope'] },
   trick: { name: 'Trick Shots', icon: '🌀', color: '#5ad8ff', desc: 'Ricochets, throwing cards, goon missiles and sweet laughs.', start: 'Bullets bounce to 1 more bot.', kit: (G, p) => { p.bounce++; }, open: ['ts_fast', 'goon'] },
   stall: { name: 'Ladder Stall', icon: '🪜', color: '#ffb02e', desc: 'Dig in. Armour, regen, an orbiting cat squad and a spray bottle.', start: 'Starts with +25 HP and +1 armour.', kit: (G, p) => { p.maxHp += 25; p.hp += 25; p.armor++; }, open: ['ls_plate', 'spray'] },
@@ -22,6 +22,10 @@ export const TREES = {
   ruby: { name: 'Ruby', icon: '🔴', color: '#ff3a5a', desc: 'Raw power: damage, crits and supercharged friends.', start: 'Starts with +10% damage.', kit: (G, p) => { p.dmgMul *= 1.1; }, open: ['rb_edge', 'rb_rage'] },
   sapphire: { name: 'Sapphire', icon: '🔵', color: '#4a8aff', desc: 'Speed and tides: attack speed, extra shots and tidal waves.', start: 'Starts with +8% move speed.', kit: (G, p) => { p.speed *= 1.08; }, open: ['sp_swift', 'sp_tide'] },
   steel: { name: 'Steel', icon: '⚙️', color: '#c8ccd4', desc: 'Unbreakable: armour, spikes and a fortress of HP.', start: 'Starts with +2 armour.', kit: (G, p) => { p.armor += 2; }, open: ['st_plate', 'st_fort'] },
+  // BBear
+  wings: { name: 'Monarch Wings', icon: '🦋', color: '#ff8a1a', desc: 'Flutter, fly south, flap up a tsunami. Ends in a full metamorphosis.', start: 'Starts with +8% move speed.', kit: (G, p) => { p.speed *= 1.08; }, open: ['bw_flutter', 'bw_tsunami'] },
+  cocoon: { name: 'Cocoon', icon: '🐛', color: '#7ac85a', desc: 'Wrap up safe: silk armour, milkweed snacks, a hard shell and hatching again.', start: 'Starts with +1 armour and +10 HP.', kit: (G, p) => { p.armor++; p.maxHp += 10; p.hp += 10; }, open: ['cc_silk', 'cc_shell'] },
+  kindness: { name: 'Kindness', icon: '💛', color: '#ffd23a', desc: 'Kill them with kindness: big smiles, group hugs, a caterpillar buddy and sing-alongs.', start: 'Starts with +15% XP.', kit: (G, p) => { p.xpMul *= 1.15; }, open: ['kd_smile', 'kd_song'] },
 };
 // Tree skills: the run's leading tree (most picks, ties go to the starting tree) gives an active skill on the
 // tree button (V / the skill arc on mobile) once it has SKILL_AT picks. More picks in that tree make it hit harder.
@@ -45,6 +49,9 @@ export const TREE_SKILLS = {
   ruby: { kind: 'snipe', icon: '🔴', name: 'Ruby Lance', cd: 12, aim: true, desc: 'Aim a fast piercing crit lance. Land it for cooldown back.' },
   sapphire: { kind: 'wave', icon: '🔵', name: 'Tidal Wave', cd: 12, aim: true, desc: 'A wide wave that washes foes away.' },
   steel: { kind: 'fort', icon: '⚙️', name: 'Iron Wall', cd: 12, desc: 'Brief invulnerability, a heal and a shove.' },
+  wings: { kind: 'wave', icon: '🦋', name: 'Flap Its Wings', cd: 12, aim: true, desc: 'One giant flap: a wide gust that washes critters away.' },
+  cocoon: { kind: 'fort', icon: '🐛', name: 'Cocoon', cd: 12, desc: 'Wrap up in a cocoon: brief invulnerability, a heal, then burst out with a shove.' },
+  kindness: { kind: 'helpers', icon: '💛', name: 'Kill With Kindness', cd: 9, desc: 'A warm hug-wave that stuns critters and patches you up.' },
 };
 // A tree as the current hero sees it (Twobeard renames the shared trees).
 export const treeInfo = (k) => ({ ...TREES[k], ...((CH.treeSkin || {})[k] || {}) });
@@ -76,7 +83,7 @@ export const CARDS = [
   { id: 'grenade', tree: 'fire', tier: 3, rar: 'epic', max: 5, icon: '🍍', name: 'Frag Grenades', desc: 'Lob burning grenades into crowds.', apply: (G) => { G.w.grenade++; } },
   { id: 'blast', tree: 'fire', tier: 3, rar: 'rare', max: 3, icon: '🌀', name: 'Blast Radius', desc: '+25% area for explosions, flames & stomps', apply: (G, p) => { p.area *= 1.25; } },
   { id: 'inferno', tree: 'fire', tier: 4, rar: 'legendary', max: 1, icon: '❤️‍🔥', name: 'Inferno Heart', desc: 'A permanent fire aura scorches everything near you. +20% damage.', apply: (G, p) => { G.w.aura = 1; p.dmgMul *= 1.2; } },
-  // ── HEADSHOTS ONLY (Wherescuba) ──
+  // ── HEADSHOTS ONLY (Wheresscuba) ──
   { id: 'hs_aim', tree: 'headshot', tier: 1, rar: 'common', max: 5, icon: '🎯', name: 'Steady Aim', desc: '+6% crit chance', apply: (G, p) => { p.crit += 0.06; } },
   { id: 'hs_dmg', tree: 'headshot', tier: 1, rar: 'common', max: 5, icon: '🔫', name: 'Match Grade Ammo', desc: '+12% damage', apply: (G, p) => { p.dmgMul *= 1.12; } },
   { id: 'hs_machine', tree: 'headshot', tier: 2, rar: 'rare', max: 3, icon: '💀', name: 'Headshot Machine', desc: '+60% crit damage', apply: (G, p) => { p.critMul += 0.6; } },
@@ -84,7 +91,7 @@ export const CARDS = [
   { id: 'noscope', tree: 'headshot', tier: 3, rar: 'epic', max: 5, icon: '🌀', name: '360 No Scope', desc: 'Every few seconds you spin and fire a ring of guaranteed crits. More bullets per level.', apply: (G) => { G.w.noscope++; } },
   { id: 'collateral', tree: 'headshot', tier: 3, rar: 'rare', max: 3, icon: '🎳', name: 'Collateral', desc: 'Bullets pierce +1, +10% crit chance', apply: (G, p) => { p.pierce++; p.crit += 0.1; } },
   { id: 'quickscope', tree: 'headshot', tier: 4, rar: 'legendary', max: 1, icon: '👑', name: 'Quickscope God', desc: '+15% crit chance, crits deal +100% more. +20% damage.', apply: (G, p) => { p.crit += 0.15; p.critMul += 1; p.dmgMul *= 1.2; } },
-  // ── TRICK SHOTS (Wherescuba) ──
+  // ── TRICK SHOTS (Wheresscuba) ──
   { id: 'ts_bank', tree: 'trick', tier: 1, rar: 'common', max: 4, icon: '↩️', name: 'Bank Shot', desc: 'Bullets bounce to +1 more bot', apply: (G, p) => { p.bounce++; } },
   { id: 'ts_fast', tree: 'trick', tier: 1, rar: 'common', max: 5, icon: '🖐️', name: 'Fast Hands', desc: '+15% attack speed', apply: (G, p) => { p.fireRate *= 1.15; } },
   { id: 'ts_double', tree: 'trick', tier: 2, rar: 'rare', max: 4, icon: '✌️', name: 'Double Tap', desc: '+1 bullet per shot', apply: (G, p) => { p.projectiles++; } },
@@ -92,7 +99,7 @@ export const CARDS = [
   { id: 'goon', tree: 'trick', tier: 3, rar: 'epic', max: 5, icon: '🚀', name: 'Goon Missiles', desc: 'Homing missiles launch off your back. More per level.', apply: (G) => { G.w.rockets++; } },
   { id: 'laughs', tree: 'trick', tier: 3, rar: 'epic', max: 5, icon: '😂', name: 'Sweet Laughs', desc: 'Your laugh is so good it stuns nearby bots. Bigger laughs per level.', apply: (G) => { G.w.laugh++; } },
   { id: 'montage', tree: 'trick', tier: 4, rar: 'legendary', max: 1, icon: '🎬', name: 'Montage Clip', desc: '+25% attack speed, bullets bounce +2, +20% damage.', apply: (G, p) => { p.fireRate *= 1.25; p.bounce += 2; p.dmgMul *= 1.2; } },
-  // ── LADDER STALL (Wherescuba) ──
+  // ── LADDER STALL (Wheresscuba) ──
   { id: 'ls_hp', tree: 'stall', tier: 1, rar: 'common', max: 5, icon: '🪜', name: 'Top of the Ladder', desc: '+20 max HP, heal 20', apply: (G, p) => { p.maxHp += 20; G.heal(20, true); } },
   { id: 'ls_plate', tree: 'stall', tier: 1, rar: 'common', max: 5, icon: '🦺', name: 'Plate Carrier', desc: '+1 armour, +5% damage', apply: (G, p) => { p.armor++; p.dmgMul *= 1.05; } },
   { id: 'catsquad', tree: 'stall', tier: 2, rar: 'epic', max: 5, icon: '🐈', name: 'Cat Squad', desc: 'A cat orbits you and swats bots. Each level swats harder.', apply: (G) => { G.w.ducks++; } },
@@ -143,7 +150,33 @@ export const CARDS = [
   { id: 'st_plate', tree: 'steel', tier: 1, rar: 'common', max: 5, icon: '⚙️', name: 'Steel Plate', desc: '+1 armour, +10 max HP', apply: (G, p) => { p.armor++; p.maxHp += 10; G.heal(10, true); } },
   { id: 'st_spikes', tree: 'steel', tier: 2, rar: 'rare', max: 3, icon: '🦔', name: 'Steel Spikes', desc: 'Zombies touching you take 40 damage/sec', apply: (G, p) => { p.thorns += 40; } },
   { id: 'st_fort', tree: 'steel', tier: 3, rar: 'epic', max: 2, icon: '🏰', name: 'Fortress', desc: '+60 max HP, +2 armour', apply: (G, p) => { p.maxHp += 60; G.heal(60, true); p.armor += 2; } },
+  // ── MONARCH WINGS (BBear) ──
+  { id: 'bw_flutter', tree: 'wings', tier: 1, rar: 'common', max: 5, icon: '🦋', name: 'Flutter', desc: '+10% move speed, +8% attack speed', apply: (G, p) => { p.speed *= 1.1; p.fireRate *= 1.08; } },
+  { id: 'bw_south', tree: 'wings', tier: 1, rar: 'common', max: 5, icon: '🧭', name: 'Flying South for the Winter', desc: 'Dash cooldown −15%, +8% damage', apply: (G, p) => { p.dashCd *= 0.85; p.dmgMul *= 1.08; } },
+  { id: 'bw_kaleido', tree: 'wings', tier: 2, rar: 'epic', max: 5, icon: '🌈', name: 'Kaleidoscope', desc: 'A flutter of butterflies zips from critter to critter. More per level.', apply: (G) => { G.w.lightning++; } },
+  { id: 'bw_extra', tree: 'wings', tier: 2, rar: 'rare', max: 4, icon: '🪽', name: 'Extra Wings', desc: '+1 projectile per shot', apply: (G, p) => { p.projectiles++; } },
+  { id: 'bw_tsunami', tree: 'wings', tier: 3, rar: 'epic', max: 5, icon: '🌊', name: 'Tsunami', desc: 'Flap so hard a tidal wave rolls out and knocks critters back. Bigger per level.', apply: (G) => { G.w.pound++; } },
+  { id: 'bw_eyes', tree: 'wings', tier: 3, rar: 'rare', max: 3, icon: '👀', name: 'Compound Eyes', desc: '+10% crit chance, +50% crit damage', apply: (G, p) => { p.crit += 0.1; p.critMul += 0.5; } },
+  { id: 'bw_meta', tree: 'wings', tier: 4, rar: 'legendary', max: 1, icon: '✨', name: 'Metamorphosis', desc: '+25% damage, +15% move speed, +1 projectile.', apply: (G, p) => { p.dmgMul *= 1.25; p.speed *= 1.15; p.projectiles++; } },
+  // ── COCOON (BBear) ──
+  { id: 'cc_silk', tree: 'cocoon', tier: 1, rar: 'common', max: 5, icon: '🧵', name: 'Silk Wrap', desc: '+1 armour, +10 max HP', apply: (G, p) => { p.armor++; p.maxHp += 10; G.heal(10, true); } },
+  { id: 'cc_leaf', tree: 'cocoon', tier: 1, rar: 'common', max: 5, icon: '🌿', name: 'Milkweed Snack', desc: '+20 max HP, heal 20', apply: (G, p) => { p.maxHp += 20; G.heal(20, true); } },
+  { id: 'cc_nap', tree: 'cocoon', tier: 2, rar: 'rare', max: 3, icon: '😴', name: 'Chrysalis Nap', desc: '+0.8 HP/s regen', apply: (G, p) => { p.regen += 0.8; } },
+  { id: 'cc_prickly', tree: 'cocoon', tier: 2, rar: 'rare', max: 3, icon: '🌵', name: 'Prickly Pear', desc: 'Critters touching you take 40 damage/sec', apply: (G, p) => { p.thorns += 40; } },
+  { id: 'cc_shell', tree: 'cocoon', tier: 3, rar: 'epic', max: 2, icon: '🛡️', name: 'Hard Shell', desc: '+60 max HP, +2 armour', apply: (G, p) => { p.maxHp += 60; G.heal(60, true); p.armor += 2; } },
+  { id: 'cc_hatch', tree: 'cocoon', tier: 3, rar: 'epic', max: 1, icon: '🐣', name: 'Hatch Again', desc: 'Get back up one more time this run.', apply: (G) => { G.revives++; } },
+  { id: 'cc_emerge', tree: 'cocoon', tier: 4, rar: 'legendary', max: 1, icon: '🦋', name: 'Emerge', desc: '+3 HP/s regen, +60 max HP, +20% damage.', apply: (G, p) => { p.regen += 3; p.maxHp += 60; G.heal(60, true); p.dmgMul *= 1.2; } },
+  // ── KINDNESS (BBear) ──
+  { id: 'kd_smile', tree: 'kindness', tier: 1, rar: 'common', max: 3, icon: '😁', name: 'Winning Smile', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
+  { id: 'kd_cheer', tree: 'kindness', tier: 1, rar: 'common', max: 5, icon: '📣', name: 'You Can Do It!', desc: '+12% damage', apply: (G, p) => { p.dmgMul *= 1.12; } },
+  { id: 'kd_buddy', tree: 'kindness', tier: 2, rar: 'epic', max: 5, icon: '🐛', name: 'Caterpillar Buddy', desc: 'A caterpillar orbits you and bonks critters. Each level bonks harder.', apply: (G) => { G.w.ducks++; } },
+  { id: 'kd_hug', tree: 'kindness', tier: 2, rar: 'rare', max: 3, icon: '🤗', name: 'Group Hug', desc: 'Heal 0.5 HP per kill', apply: (G, p) => { p.killHeal += 0.5; } },
+  { id: 'kd_song', tree: 'kindness', tier: 3, rar: 'epic', max: 5, icon: '🎹', name: 'Sing-Along', desc: 'Everyone stops to sing: a music pulse stuns critters around you. Bigger per level.', apply: (G) => { G.w.laugh++; } },
+  { id: 'kd_lunch', tree: 'kindness', tier: 3, rar: 'rare', max: 3, icon: '🥪', name: 'Lunch for Everyone', desc: '+50% kindness charge, kindness lasts +2s', apply: (G, p) => { p.rageGain *= 1.5; p.rageDur += 2; } },
+  { id: 'kd_friend', tree: 'kindness', tier: 4, rar: 'legendary', max: 1, icon: '💛', name: 'Friend to Everyone', desc: 'Caterpillar buddy (+2 power), heal 1 HP per kill, +25% damage.', apply: (G, p) => { G.w.ducks += 2; p.killHeal += 1; p.dmgMul *= 1.25; } },
   // ── HERO SIGNATURES (char: only that hero sees it) ──
+  { id: 'sketch', char: 'bbear', rar: 'rare', max: 3, icon: '✏️', name: 'Quick Sketch', desc: '+20% XP, +10% damage', apply: (G, p) => { p.xpMul *= 1.2; p.dmgMul *= 1.1; } },
+  { id: 'recital', char: 'bbear', rar: 'rare', max: 3, icon: '🎼', name: 'Piano Recital', desc: '+15% attack speed, +10% kindness charge', apply: (G, p) => { p.fireRate *= 1.15; p.rageGain *= 1.1; } },
   { id: 'slowclap', char: 'twobeard', rar: 'epic', max: 5, icon: '👏', name: 'Slow Clap', desc: 'A big clap stuns everything around you every few seconds. Bigger per level.', apply: (G) => { G.w.laugh++; } },
   { id: 'boosterbox', char: 'twobeard', rar: 'rare', max: 2, icon: '📦', name: 'Sealed Booster Box', desc: '+25% XP and level-ups show 1 more card (once).', apply: (G, p) => { p.xpMul *= 1.25; if (!G.owned.boosterbox) p.luck++; } },
   { id: 'fishfry', char: 'twobeard', rar: 'common', max: 3, icon: '🐟', name: 'Fish Fry', desc: '+30 max HP, heal 30', apply: (G, p) => { p.maxHp += 30; G.heal(30, true); } },
@@ -268,6 +301,21 @@ export const TREE_BONUS = {
   emerald: [{ at: 3, icon: '🌱', name: 'Sprout', desc: '+40 max HP.', apply: (G, p) => { p.maxHp += 40; G.heal(40, true); } }, { at: 6, icon: '🌳', name: 'Old Growth', desc: '+2 HP/s regen, +10% damage.', apply: (G, p) => { p.regen += 2; p.dmgMul *= 1.1; } }],
   ruby: [{ at: 3, icon: '💥', name: 'Brilliant Cut', desc: '+15% damage.', apply: (G, p) => { p.dmgMul *= 1.15; } }, { at: 6, icon: '❤️‍🔥', name: 'Burning Heart', desc: '+25% damage, +50% crit damage.', apply: (G, p) => { p.dmgMul *= 1.25; p.critMul += 0.5; } }],
   sapphire: [{ at: 3, icon: '💨', name: 'Riptide', desc: '+10% move speed, −20% dash cooldown.', apply: (G, p) => { p.speed *= 1.1; p.dashCd *= 0.8; } }, { at: 6, icon: '🌊', name: 'High Tide', desc: '+20% attack speed, +1 projectile.', apply: (G, p) => { p.fireRate *= 1.2; p.projectiles++; } }],
+  wings: [
+    { at: 3, icon: '💨', name: 'Tailwind', desc: '+10% move speed, −20% dash cooldown.', apply: (G, p) => { p.speed *= 1.1; p.dashCd *= 0.8; } },
+    { at: 6, icon: '🌊', name: 'Big Wave', desc: 'Tsunami +2 levels.', apply: (G) => { G.w.pound += 2; } },
+    { at: 9, icon: '🦋', name: 'Migration', desc: '+25% damage, +1 projectile.', apply: (G, p) => { p.dmgMul *= 1.25; p.projectiles++; } },
+  ],
+  cocoon: [
+    { at: 3, icon: '🧵', name: 'Double Silk', desc: '+2 armour.', apply: (G, p) => { p.armor += 2; } },
+    { at: 6, icon: '🌿', name: 'Milkweed Patch', desc: '+2 HP/s regen.', apply: (G, p) => { p.regen += 2; } },
+    { at: 9, icon: '🐛', name: 'Very Hungry', desc: '+60 max HP, +20% damage.', apply: (G, p) => { p.maxHp += 60; G.heal(60, true); p.dmgMul *= 1.2; } },
+  ],
+  kindness: [
+    { at: 3, icon: '📚', name: 'Story Time', desc: '+25% XP, +25% pickup range.', apply: (G, p) => { p.xpMul *= 1.25; p.pickup *= 1.25; } },
+    { at: 6, icon: '☀️', name: 'Sunny Day', desc: '+15% damage, +1 HP/s regen.', apply: (G, p) => { p.dmgMul *= 1.15; p.regen += 1; } },
+    { at: 9, icon: '💛', name: 'Too Nice to Beat', desc: 'Heal 1 HP per kill, +20% damage.', apply: (G, p) => { p.killHeal += 1; p.dmgMul *= 1.2; } },
+  ],
   steel: [{ at: 3, icon: '🛡️', name: 'Tempered', desc: '+2 armour.', apply: (G, p) => { p.armor += 2; } }, { at: 6, icon: '🗡️', name: 'Emerald Steel Would Be Proud', desc: '+3 armour, +20% damage.', apply: (G, p) => { p.armor += 3; p.dmgMul *= 1.2; } }],
 };
 
@@ -290,7 +338,7 @@ function comboPick(G, pool) {
   return cp.find((c) => G.owned[PARTNER[c.id]]) || pick(cp);
 }
 
-const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'ducky', 'escort', 'mitosis', 'egg']);
+const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'kd_buddy', 'kd_friend', 'ducky', 'escort', 'mitosis', 'egg']);
 export function offer(G, n, boost = 0) {
   const pool = CARDS.filter((c) => avail(G, c));
   const w = (c) => {

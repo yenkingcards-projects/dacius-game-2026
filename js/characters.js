@@ -4,6 +4,7 @@
 //
 // To add a hero: copy a block below, change the fields, and add it to ORDER. Fields:
 //   name, short (used in dialogue), icon, color, tagline, blurb (one short line for hero select)
+//   locked: text shown on hero select until any hero has won a Hell Run (heroOpen)
 //   look: armour (a aHi aLo), trim (t tHi tLo), skin skinLo, hair hairHi hairStyle (short|mullet|buzz|spiky),
 //         beard (stub|two|none) stub, mustache (true|'dungeon'), glasses, emblem (flame|cat|eagle|gem) core,
 //         shirt shirt2 (garden clothes), boots
@@ -92,7 +93,7 @@ export const CHARACTERS = {
 
   kenny: {
     blurb: 'Crits hit 3×. Hack freezes every bot.',
-    name: 'Wherescuba', short: 'Kenny', icon: '🐈', color: '#e8e8ee',
+    name: 'Wheresscuba', short: 'Kenny', icon: '🐈', color: '#e8e8ee',
     tagline: 'Black-and-white cat-crest armour, a mullet, fresh hoop shoes. Headshots only. His three cats are missing.',
     look: { a: '#2a2a30', aHi: '#5a5a66', aLo: '#141418', t: '#e8e8ee', tHi: '#ffffff', tLo: '#8a8a96', skin: '#e8b88a', skinLo: '#c08a5a', hair: '#141414', hairHi: '#3a3a3a', hairStyle: 'mullet', beard: 'none', emblem: 'cat', shirt: '#6a6a76', shirt2: '#e8e8ee', boots: '#d8303a' },
     royals: { queen: { name: 'Queen <span class="scr">R</span>', title: 'Queen R', hair: '#f4d35e', dress: '#c87aa0', glasses: true, book: true },
@@ -200,7 +201,7 @@ export const CHARACTERS = {
   },
 
   thrillhouse: {
-    blurb: 'Beaten big foes become friends.',
+    blurb: 'Beaten big foes become friends.', locked: 'Clear a Hell Run with any hero to unlock.',
     name: 'Thrillhouse', short: 'Thrillhouse', icon: '💎', color: '#c8ccd4',
     tagline: 'Silver knight, English teacher, six gem paths. Big zombies he beats become friends and wander off happy.',
     look: { a: '#a0a8b4', aHi: '#e0e6ee', aLo: '#5a6270', t: '#5ad8ff', tHi: '#c0f4ff', tLo: '#2a6a8a', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3a20', hairHi: '#8a5a32', hairStyle: 'spiky', beard: 'stub', stub: '#8a6a52', emblem: 'gem', core: '#3ae07a', shirt: '#8a2a3a', shirt2: '#f2efe6', boots: '#3a3a44' },
@@ -248,8 +249,64 @@ export const CHARACTERS = {
       ],
     },
   },
+
+  bbear: {
+    blurb: 'Keytar, paint brush, butterflies. Bosses give up and become friends.', locked: 'Clear a Hell Run with any hero to unlock.',
+    name: 'BBear', short: 'BBear', icon: '🦋', color: '#ff8a1a',
+    tagline: 'Art teacher, classically trained pianist, caterpillar dad. Paint-splattered overalls, monarch wings and the biggest smile on the trail.',
+    look: { a: '#3a6ab0', aHi: '#6a9ad8', aLo: '#22427a', t: '#ff8a1a', tHi: '#ffc06a', tLo: '#a04a0a', skin: '#f0c09a', skinLo: '#d0966a', hair: '#f4d35e', hairHi: '#fff0a0', hairStyle: 'short', beard: 'none', emblem: 'butterfly', wings: true, smile: true, paint: true, shirt: '#ff9a2a', shirt2: '#f8f4e8', boots: '#6a4a2a' },
+    royals: { queen: { name: 'Queen <span class="scr">C</span>', title: 'Queen C', hair: '#6a3a1a', dress: '#3aa07a', glasses: true, book: true },
+      princesses: [{ name: 'Princess <span class="scr">R</span>', hair: '#f4d35e', dress: '#ff9a2a', glasses: true }] },
+    words: { currency: { one: 'monarch butterfly', many: 'monarch butterflies', icon: '🦋' }, collect: { one: 'caterpillar', many: 'caterpillars', icon: '🐛' }, foe: { one: 'critter', many: 'critters' }, hub: 'trail', hell: 'the School', chaser: 'Golden Grizzly',
+      extra: { dragons: 'yetis', dragon: 'yeti', 'Dragon': 'Yeti', 'Golden Duck Fountain': 'Butterfly Fountain', slay: 'befriend', slain: 'befriended', slew: 'befriended' } },
+    modes: { hell: 'School Day', golden: 'Grizzly Chase', dragons: 'Summit Hike' },
+    levelNames: { hell: ['The Art Room', 'The Music Room', 'The Library'], dragons: ['Summit I · Big Brown Bear', 'Summit II · The Abominable Snowman', 'Summit III · The Yeti King'] },
+    hub: { style: 'trail', grass: ['#c8b860', '#d0c068', '#bcac56'], grassFx: ['#a89a48', '#e8d888'], path: ['#c89a6a', '#b0845a', '#dcb488'], hedge: ['#6a8a4a', '#8aa860', '#4e6a36', '#3a5228'], patio: ['#b07a4a', '#8a5a32'] },
+    themes: [
+      { name: 'The Art Room', ground: ['#e8dcc4', '#efe4cc', '#e0d4ba'], rock: ['#c8a880', '#8a6a48', '#3a2a1a'], lava: '#ff5ab0', lava2: '#ffd0f0', crust: '#a03a7a', bg: '#1a1012', brick: ['#d8c8b0', '#a08a70', '#4a3a2a'], floor: ['#c8b494', '#d0bc9c', '#bca888'], roof: ['#ff8a5a', '#ffb08a', '#8a3a1a'], stair: ['#f0e4cc', '#b8a488'], rooms: ['Pottery Wheel', 'Paint Closet', 'Kiln Room', 'Glitter Station', 'Easel Row', 'Clay Table', 'Crayon Vault', 'Gallery Wall'] },
+      { name: 'The Music Room', ground: ['#3a3a5a', '#424262', '#343452'], rock: ['#7a6a9a', '#4a3e62', '#1c1628'], lava: '#5a8aff', lava2: '#c8dcff', crust: '#2a3a8a', bg: '#0a0a14', brick: ['#8a7aa8', '#544870', '#221c30'], floor: ['#6a4a2a', '#74522e', '#604224'], roof: ['#2a2a3a', '#f4f4f8', '#101018'], stair: ['#a89ac0', '#6a5e82'], rooms: ['Piano Corner', 'Drum Closet', 'Choir Risers', 'Recorder Storage', 'Practice Room', 'Sheet Music Shelf', 'Tuning Booth', 'Conductor\'s Podium'] },
+      { name: 'The Library', ground: ['#5a3a2a', '#624230', '#523424'], rock: ['#8a6a4a', '#5a4430', '#241a10'], lava: '#ffcf3a', lava2: '#fff2a0', crust: '#8a6a1a', bg: '#120c06', brick: ['#9a7a5a', '#6a5038', '#2a1e14'], floor: ['#7a2a2a', '#843030', '#6e2424'], roof: ['#3a6a3a', '#5a8a4a', '#1a3a1a'], stair: ['#c0a078', '#806448'], rooms: ['Picture Book Nook', 'Reference Desk', 'Quiet Corner', 'Bean Bag Den', 'Atlas Aisle', 'Story Time Rug', 'Book Return', 'Caterpillar Terrarium'] },
+    ],
+    gauntlet: { name: 'Snowy Summit', ground: ['#e8eef8', '#f0f4fc', '#dce4f0'], rock: ['#a8b4c8', '#6a7890', '#2a3040'], lava: '#7ad0ff', lava2: '#e0f6ff', crust: '#3a7ab0', bg: '#0a0e16', lavaF: 0.06, brick: ['#c8d0e0', '#8a94aa', '#3a4254'], floor: ['#d0d8e8', '#d8e0ee', '#c4ccdc'], roof: ['#6a4a2a', '#8a6a3a', '#2a1a0a'], stair: ['#ffffff', '#b8c4d8'], rooms: ['Ranger Hut', 'Ice Cave', 'Cocoa Stand', 'Yeti Den', 'Lookout Point', 'Frozen Waterfall', 'Snowshoe Rack', 'Summit Cairn'] },
+    foes: { imp: { art: 'bluejay' }, slime: { art: 'hive' }, bat: { art: 'bee' }, skel: { art: 'cub' }, brute: { art: 'bigbear' }, whelp: { art: 'crow' }, whelp_frost: { art: 'owl' }, whelp_gold: { art: 'hornet' } },
+    bosses: { scorch: { name: 'BIG BROWN BEAR · JUST WANTS A HUG', short: 'BIG BROWN BEAR', art: 'grizzly' },
+      frost: { name: 'THE ABOMINABLE SNOWMAN · COLD HANDS, WARM HEART', short: 'ABOMINABLE SNOWMAN', art: 'yeti' },
+      aurum: { name: 'THE YETI KING · TOO COOL FOR SCHOOL', short: 'YETI KING', art: 'yetiking' } },
+    orbit: '🐛', friend: '🦋',
+    weapons: ['keytar', 'brush', 'butterflies'], trees: ['wings', 'cocoon', 'kindness'],
+    power: { kind: 'friends', name: 'KINDNESS', icon: '💛', desc: 'Kill with kindness: five butterfly friends circle you and bonk everything near. Double damage while they\'re here.' },
+    perk: { name: 'Too Nice to Beat', icon: '😊', desc: 'Big critters and elites you beat give up and become friends: +1 butterfly (currency) and a small heal each. +15% XP.', apply: (G, p) => { p.friendly = true; p.xpMul *= 1.15; } },
+    story: {
+      intro: [
+        ['princess', 'BBear! Our caterpillars got out of the bug barn and crawled all the way into the School!'],
+        ['queen', 'Birds and bees and bears have moved into the classrooms, and the birds look hungry. Bring every caterpillar home.'],
+        ['casual', 'Nobody eats a caterpillar on my watch. Grab my keyboard, a brush, and the biggest smile I own.'],
+        ['queen', 'Cook something, take a blessing, then the SCHOOL DAY portal. And wear sunscreen. It\'s a sunny one.'],
+      ],
+      interlude: {
+        dragons: [[['princess', 'The bear just wanted a hug! The snowman is next!']], [['casual', 'The Yeti King. I bet he\'s just lonely up there.'], ['queen', 'Be your nice self. It works every time.']]],
+      },
+    },
+    relics: {
+      sets: { symphony: { name: 'Symphony', icon: '🎼', desc: '+15% attack speed and +15% damage, forever.', apply: (G, p) => { p.fireRate *= 1.15; p.dmgMul *= 1.15; } },
+        nature: { name: 'Caterpillar Keeper', icon: '🐛', desc: '+1.5 HP/s regen and +25 max HP, forever.', apply: (G, p) => { p.regen += 1.5; p.maxHp += 25; p.hp += 25; } },
+        heart: { name: 'Art Teacher', icon: '🎨', desc: 'Kindness charges 30% faster and lasts +2s, +20% XP.', apply: (G, p) => { p.rageGain *= 1.3; p.rageDur += 2; p.xpMul *= 1.2; } } },
+      list: [
+        { id: 'grandpiano', cat: 'symphony', icon: '🎹', name: 'Grand Piano', desc: '+10% damage', apply: (G, p) => { p.dmgMul *= 1.1; } },
+        { id: 'baton', cat: 'symphony', icon: '🪄', name: 'Symphony Conductor\'s Baton', desc: '+12% attack speed', apply: (G, p) => { p.fireRate *= 1.12; } },
+        { id: 'bugbarn', cat: 'nature', icon: '🐛', name: 'Bug Barn', desc: '+25 max HP', apply: (G, p) => { p.maxHp += 25; G.heal(25, true); } },
+        { id: 'milkweed', cat: 'nature', icon: '🌱', name: 'Milkweed Sprout', desc: '+1 HP/s regen', apply: (G, p) => { p.regen += 1; } },
+        { id: 'mystery', cat: 'heart', icon: '🖼️', name: 'A Drawing of… Something', desc: 'Not sure what it is, but it\'s art. +20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
+        { id: 'smile', cat: 'heart', icon: '😁', name: 'Winning Smile', desc: '+1 armour. Hard to stay mad at.', apply: (G, p) => { p.armor += 1; } },
+        { id: 'storybook', cat: 'heart', icon: '📖', name: 'Favourite Book', desc: '+10% move speed', apply: (G, p) => { p.speed *= 1.1; } },
+      ],
+    },
+  },
 };
-export const ORDER = ['dacius', 'twobeard', 'kenny', 'barnold', 'thrillhouse'];
+export const ORDER = ['dacius', 'twobeard', 'kenny', 'barnold', 'thrillhouse', 'bbear'];
+
+// A hero with `locked` opens once any hero (any profile) has cleared a Hell Run.
+export const heroOpen = (id, peek) => !CHARACTERS[id].locked || ORDER.some((h) => (peek(h).wins || 0) > 0);
 
 export let CH = CHARACTERS.dacius;
 export function selectCH(id) { CH = CHARACTERS[id] || CHARACTERS.dacius; return CH; }

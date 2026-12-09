@@ -60,9 +60,10 @@ const HUBDEF = { grass: ['#5aa83a', '#62b240', '#56a036'], grassFx: ['#4a9030', 
 // The main building in the top middle of each hero's hub (and its collision boxes). Its door, at DOOR,
 // is how you go back to hero select. Dacius lives in a hobbit hole.
 const LANDMARK = { garden: [{ x: 300, y: 36, w: 140, h: 58 }], hall: [{ x: 296, y: 20, w: 148, h: 74 }], castle: [{ x: 300, y: 24, w: 140, h: 70 }],
-  beach: [{ x: 270, y: 16, w: 290, h: 40 }, { x: 342, y: 56, w: 56, h: 38 }], swamp: [{ x: 338, y: 50, w: 64, h: 44 }, { x: 434, y: 44, w: 84, h: 34 }] };
+  beach: [{ x: 270, y: 16, w: 290, h: 40 }, { x: 342, y: 56, w: 56, h: 38 }], swamp: [{ x: 338, y: 50, w: 64, h: 44 }, { x: 434, y: 44, w: 84, h: 34 }],
+  trail: [{ x: 336, y: 52, w: 68, h: 42 }] };
 const DOOR = { x: 370, y: 104 };
-const HOME = { garden: 'hobbit hole', hall: 'hall', castle: 'castle', beach: 'beach shack', swamp: 'swamp hut' };
+const HOME = { garden: 'hobbit hole', hall: 'hall', castle: 'castle', beach: 'beach shack', swamp: 'swamp hut', trail: 'art cabin' };
 function decor(g, rng, st) {
   if (st === 'swamp') {
     E(g, 476, 62, 46, 20, '#1e3a2a'); E(g, 476, 60, 42, 17, '#2a5a44'); for (let k = 0; k < 7; k++) { const x = 442 + rng() * 68, y = 52 + rng() * 16; E(g, x, y, 4, 2.4, '#5aa040'); R(g, x, y - 1, 1, 2, '#2a5a44'); }
@@ -102,6 +103,18 @@ function decor(g, rng, st) {
     R(g, 358, 10, 24, 26, '#a8442a'); R(g, 358, 10, 24, 2, '#f4f0e8'); R(g, 362, 0, 16, 11, '#f4f0e8'); E(g, 370, 17, 5, 5, '#f4f0e8'); E(g, 370, 17, 3.5, 3.5, '#fff'); R(g, 370, 15, 1, 3, '#222'); R(g, 370, 17, 2, 1, '#222');
     P(g, [362, 0, 370, -14, 378, 0], '#f4f0e8');
     E(g, 486, 104, 9, 10, '#7a5a2a'); E(g, 486, 100, 7, 7, '#9a7a3a'); R(g, 477, 110, 18, 3, '#5a3a1a'); R(g, 484, 98, 1, 10, '#2a1a0a'); R(g, 478, 92, 16, 2, '#5a3a1a');
+  } else if (st === 'trail') { // BBear: a sunny San Diego nature hike, golden hills, ocean far off, an art cabin at the trailhead
+    for (const [x, w, h, c] of [[270, 120, 40, '#b8a050'], [350, 160, 52, '#a89040'], [460, 110, 36, '#b8a050']]) P(g, [x, 60, x + w / 2, 60 - h, x + w, 60], c);
+    for (let k = 0; k < 40; k++) R(g, 280 + rng() * 270, 30 + rng() * 28, 3, 2, rng() < 0.5 ? '#6a8a4a' : '#8aa860'); // sage scrub on the hills
+    E(g, 520, 22, 12, 12, '#ffe86a'); E(g, 520, 22, 9, 9, '#fff6b0'); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; R(g, 520 + Math.cos(a) * 17 - 1, 22 + Math.sin(a) * 17 - 1, 3, 3, '#ffd23a'); } // sunshine
+    for (const [x, y] of [[300, 96], [452, 100]]) { R(g, x - 2, y - 34, 4, 34, '#d8d0c0'); R(g, x - 1, y - 30, 1, 26, '#a89a8a'); for (const [dx, dy] of [[-10, -38], [8, -40], [0, -48], [-6, -30], [10, -30]]) E(g, x + dx, y + dy, 9, 6, dx % 4 ? '#7a9a6a' : '#5a7a4a'); } // eucalyptus
+    R(g, 344, 60, 52, 34, '#a8784a'); for (let y = 62; y < 94; y += 4) R(g, 344, y, 52, 1, '#8a5e36'); R(g, 344, 90, 52, 4, '#6a4428'); // log cabin
+    P(g, [336, 64, 370, 38, 404, 64], '#c84a2a'); P(g, [342, 62, 370, 42, 398, 62], '#e86a3a');
+    R(g, 362, 72, 16, 22, '#5a3a20'); R(g, 374, 82, 2, 2, '#ffd23a'); R(g, 348, 70, 10, 9, '#8ad8ff'); R(g, 382, 70, 10, 9, '#8ad8ff'); R(g, 352, 70, 1, 9, '#fff'); R(g, 386, 70, 1, 9, '#fff');
+    for (const [x, c] of [[350, '#ff5ab0'], [354, '#ffe23a'], [384, '#3ac8ff'], [388, '#5ae05a']]) R(g, x, 77, 2, 2, c); // paint pots in the windows
+    R(g, 412, 70, 2, 24, '#7a5030'); R(g, 404, 66, 26, 9, '#7a5030'); R(g, 406, 68, 22, 5, '#e8d8a8'); R(g, 408, 70, 18, 1, '#6a4428'); // TRAILHEAD sign
+    for (let k = 0; k < 26; k++) { const x = 280 + rng() * 260, y = 98 + rng() * 10; R(g, x, y, 2, 2, rng() < 0.6 ? '#ff8a1a' : '#ffd23a'); R(g, x, y + 2, 1, 2, '#5a7a3a'); } // poppies
+    for (let k = 0; k < 6; k++) { const x = 300 + rng() * 220, y = 40 + rng() * 40; R(g, x, y, 2, 2, '#ff8a1a'); R(g, x + 3, y, 2, 2, '#ff8a1a'); R(g, x + 2, y, 1, 3, '#1a1a1a'); } // monarchs
   } else if (st === 'castle') {
     const wall = '#eef0f8', sh = '#c8cce0', roof = '#4a7ad8', gold = '#ffcf3a';
     R(g, 300, 50, 140, 44, wall); for (let x = 300; x < 440; x += 8) R(g, x, 46, 5, 5, wall); R(g, 300, 88, 140, 6, sh);

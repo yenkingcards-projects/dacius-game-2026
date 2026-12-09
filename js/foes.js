@@ -109,7 +109,7 @@ const emeraldWyrm = dragonPal({ wc: '#0e5a4a', wb: '#063028', bc: '#1aa880', bd:
   for (const [x, y] of [[44, 44], [66, 50], [56, 40]]) { P(g, [x, y + 2, x + 2, y, x + 4, y + 2, x + 2, y + 4], '#c0fff0'); }
 });
 
-// ───────── Wherescuba (Kenny): warzone ─────────
+// ───────── Wheresscuba (Kenny): warzone ─────────
 function bot(g, f) { // 14x16 little AI bot with a scanning visor
   const a = f ? 1 : 0;
   R(g, 3, 13, 3, 3 - a, '#3a3a44'); R(g, 8, 13, 3, 2 + a, '#3a3a44');
@@ -528,6 +528,100 @@ function muckmaw(g, f) { // 112x96 Muckmaw, the three-headed bog hydra. Final bo
   E(g, 84, 66, 3, 3, '#ff8ac0'); E(g, 30, 64, 3, 3, '#fff');
 }
 
+// ───────── BBear: classroom critters (birds that want butterflies, bees, bears) ─────────
+function bluejay(g, f) { // 14x16 a hopping blue jay with a crest
+  const a = f ? 1 : 0;
+  R(g, 5, 13, 1, 3 - a, '#c8902a'); R(g, 8, 13, 1, 2 + a, '#c8902a'); R(g, 4, 15 - a, 3, 1, '#c8902a'); R(g, 7, 14 + a, 3, 1, '#c8902a');
+  P(g, [1, 9, 4, 8, 3, 12], '#2a4a9a'); E(g, 7, 10, 5, 4, '#3a6ad0'); E(g, 8, 11.5, 3.5, 2.2, '#f0f4ff');
+  P(g, [4, 9 + a, 8, 8, 9, 12 + a, 4, 12], '#2a4aa0'); for (let x = 5; x < 9; x += 2) R(g, x, 10 + a, 1, 1, '#141a3a');
+  E(g, 9, 5.5, 3.5, 3.2, '#3a6ad0'); P(g, [7, 3, 6, -1, 10, 3], '#3a6ad0'); R(g, 7, 7, 5, 1, '#141a3a');
+  P(g, [12, 5, 14, 6, 12, 7], '#e8a02a'); R(g, 10, 4, 2, 2, '#fff'); R(g, 11, 4, 1, 2, K);
+}
+function hive(g, f) { // 16x12 a grumpy hopping beehive
+  const k = f ? 1 : 0;
+  E(g, 8, 7 + k, 7, 5 - k, '#e8b03a'); for (let y = 4; y < 12; y += 2) R(g, 2 + Math.abs(7 - y) * 0.4, y + k, 12 - Math.abs(7 - y) * 0.8, 1, '#b07a1a');
+  R(g, 6, 9 + k, 4, 2, '#4a2a0a'); R(g, 4, 5 + k, 2, 2, '#fff'); R(g, 10, 5 + k, 2, 2, '#fff'); R(g, 5, 6 + k, 1, 1, K); R(g, 10, 6 + k, 1, 1, K);
+  E(g, 8, 2 + k, 2, 1.5, '#e8b03a'); R(g, 13, 1, 2, 1, '#ffe23a'); R(g, 14, 0, 1, 1, K);
+}
+function bee(g, f) { // 16x10 a buzzing bumblebee
+  if (!f) { E(g, 6, 2, 3, 2, '#e0f4ff'); E(g, 10, 2, 3, 2, '#c8e8ff'); } else { E(g, 5, 3.5, 3, 1.5, '#c8e8ff'); E(g, 9, 3.5, 3, 1.5, '#e0f4ff'); }
+  E(g, 7, 6, 5, 3.5, '#ffd23a'); R(g, 5, 3, 2, 7, K); R(g, 9, 3, 2, 7, K); P(g, [2, 6, 0, 7, 2, 8], K);
+  E(g, 13, 5.5, 2.6, 2.6, '#2a2a2a'); R(g, 13, 4, 2, 2, '#fff'); R(g, 14, 5, 1, 1, K); R(g, 14, 1, 1, 2, K); R(g, 15, 0, 1, 1, K);
+}
+function cub(g, f) { // 14x20 a bear cub on its hind legs, paws up
+  const a = f ? 1 : 0;
+  R(g, 3, 16, 3, 4 - a, '#6a4220'); R(g, 8, 16, 3, 3 + a, '#6a4220');
+  E(g, 7, 13, 5, 5, '#8a5a32'); E(g, 7, 14, 3, 3, '#c8a070');
+  E(g, 2, 10 + a, 2, 2.5, '#6a4220'); E(g, 12, 10 - a, 2, 2.5, '#6a4220');
+  E(g, 3, 3, 2, 2, '#8a5a32'); E(g, 11, 3, 2, 2, '#8a5a32'); E(g, 3, 3, 1, 1, '#c8a070'); E(g, 11, 3, 1, 1, '#c8a070');
+  E(g, 7, 6.5, 5, 4.5, '#8a5a32'); E(g, 7, 8.5, 2.5, 2, '#c8a070'); R(g, 6, 7, 2, 1, K);
+  R(g, 4, 5, 2, 2, '#fff'); R(g, 8, 5, 2, 2, '#fff'); R(g, 5, 5, 1, 2, K); R(g, 8, 5, 1, 2, K); R(g, 6, 9, 2, 1, '#4a1a0a');
+}
+function bigbear(g, f) { // 32x32 a big grizzly, arms up, roaring
+  const a = f ? 1 : 0;
+  R(g, 8, 25, 7, 7 - a, '#5a3818'); R(g, 18, 25, 7, 6 + a, '#5a3818'); R(g, 7, 30 - a, 9, 2, '#3a2410'); R(g, 17, 30 + a, 9, 2, '#3a2410');
+  E(g, 16, 19, 11, 9, '#7a4e28'); E(g, 16, 21, 7, 6, '#c8a070'); for (let x = 7; x < 26; x += 3) R(g, x, 12 + (x % 2), 1, 2, '#9a6a3a');
+  E(g, 4, 12 - a, 3.5, 6, '#7a4e28'); E(g, 28, 12 + a, 3.5, 6, '#7a4e28');
+  for (const x of [2, 4, 6]) R(g, x, 6 - a, 1, 2, '#f0e8d8'); for (const x of [26, 28, 30]) R(g, x, 6 + a, 1, 2, '#f0e8d8');
+  E(g, 9, 3, 3, 3, '#7a4e28'); E(g, 23, 3, 3, 3, '#7a4e28'); E(g, 9, 3, 1.5, 1.5, '#c8a070'); E(g, 23, 3, 1.5, 1.5, '#c8a070');
+  E(g, 16, 8, 8, 6.5, '#7a4e28'); E(g, 16, 11, 4.5, 3.5, '#c8a070'); E(g, 16, 9.5, 1.8, 1.2, K);
+  P(g, [9, 5, 14, 7, 14, 8, 9, 6.5], '#3a2410'); P(g, [23, 5, 18, 7, 18, 8, 23, 6.5], '#3a2410');
+  R(g, 11, 7, 3, 2, '#fff'); R(g, 18, 7, 3, 2, '#fff'); R(g, 12, 7, 1, 2, K); R(g, 19, 7, 1, 2, K);
+  R(g, 13, 12, 6, f ? 3 : 2, '#5a0a14'); R(g, 13, 12, 1, 1, '#fff'); R(g, 18, 12, 1, 1, '#fff');
+}
+function crow(g, f) { // 22x17 a big crow swooping for butterflies
+  wings(g, f, '#2a2a3a', '#1a1a26', 8, 13, 22);
+  E(g, 11, 10, 6, 4, '#2a2a3a'); P(g, [5, 9, 0, 7, 1, 12, 5, 11], '#1a1a26'); E(g, 16, 8, 3.5, 3.2, '#2a2a3a');
+  P(g, [19, 7, 22, 8.5, 19, 10], '#e8a02a'); R(g, 16, 7, 2, 2, '#ffe23a'); R(g, 17, 7, 1, 2, K);
+  R(g, 9, 14, 1, 3, '#e8a02a'); R(g, 13, 14, 1, 3, '#e8a02a'); R(g, 10, 9, 4, 1, '#4a4a66');
+}
+function owl(g, f) { // 20x16 a snowy owl
+  wings(g, f, '#f0f4ff', '#c8d4e8', 6, 14, 20);
+  E(g, 10, 9.5, 6, 6, '#f0f4ff'); for (const [x, y] of [[7, 11], [10, 13], [13, 10], [8, 8]]) R(g, x, y, 2, 1, '#8a9ab0');
+  P(g, [5, 4, 6, 1, 8, 4], '#f0f4ff'); P(g, [15, 4, 14, 1, 12, 4], '#f0f4ff');
+  E(g, 7.5, 6.5, 2.5, 2.5, '#ffe23a'); E(g, 12.5, 6.5, 2.5, 2.5, '#ffe23a'); R(g, 7, 6, 2, 2, K); R(g, 12, 6, 2, 2, K);
+  P(g, [9, 8, 11, 8, 10, 10.5], '#3a3a3a'); R(g, 7, 15, 2, 1, '#3a3a3a'); R(g, 11, 15, 2, 1, '#3a3a3a');
+}
+function hornet(g, f) { // 20x16 a golden queen hornet with a little crown
+  if (!f) { E(g, 7, 3, 4, 2.5, '#e0f4ff'); E(g, 12, 3, 4, 2.5, '#c8e8ff'); } else { E(g, 6, 5, 4, 1.8, '#c8e8ff'); E(g, 11, 5, 4, 1.8, '#e0f4ff'); }
+  E(g, 8, 10, 6.5, 4.5, '#ffcf3a'); for (const x of [5, 9]) R(g, x, 6, 2, 9, '#4a2a0a'); P(g, [2, 9, 0, 11, 2, 12], '#4a2a0a');
+  E(g, 15.5, 9, 3.5, 3.5, '#e8a02a'); R(g, 15, 8, 2, 2, '#fff'); R(g, 16, 8, 1, 2, K); R(g, 14, 11, 3, 1, '#4a2a0a');
+  R(g, 14, 4, 4, 2, '#ffe23a'); R(g, 14, 3, 1, 1, '#ffe23a'); R(g, 17, 3, 1, 1, '#ffe23a'); R(g, 15.5, 4, 1, 1, '#ff5ab0');
+}
+const bearFace = (g, f) => {
+  P(g, [27, 29, 37, 32, 37, 34, 27, 31], '#3a2410'); P(g, [53, 29, 43, 32, 43, 34, 53, 31], '#3a2410');
+  R(g, 30, 34, 6, 4, '#fff'); R(g, 44, 34, 6, 4, '#fff'); R(g, 32, 35, 2, 3, K); R(g, 45, 35, 2, 3, K);
+  E(g, 40, 41, 4.5, 3, K); R(g, 38, 40, 2, 1, '#6a6a6a'); R(g, 39, 44, 2, 3, K);
+  R(g, 33, 47, 14, f ? 4 : 2, '#5a0a14'); R(g, 34, 47, 2, 1, '#fff'); R(g, 44, 47, 2, 1, '#fff');
+};
+const grizzly = person({
+  skin: '#8a5a32', skinLo: '#c8a070', ear: '#8a5a32', top: '#7a4e28', topHi: '#a0703e', topLo: '#5a3818', pants: '#6a4220', shoes: '#3a2410', hand: '#5a3818',
+  body: (g) => { E(g, 40, 70, 13, 9, '#c8a070'); for (let x = 24; x < 58; x += 5) R(g, x, 56 + (x % 3), 2, 3, '#9a6a3a'); },
+  face: bearFace,
+  hair: (g) => { for (const x of [24, 56]) { E(g, x, 19, 7, 7, '#7a4e28'); E(g, x, 19, 4, 4, '#c8a070'); } for (let x = 28; x < 54; x += 4) R(g, x, 17 + (x % 3), 2, 3, '#a0703e'); },
+  ex: (g, f) => { if (!f) return; for (const x of [10, 70]) for (let k = 0; k < 3; k++) R(g, x - 4 + k * 3, 73, 1, 3, '#f0e8d8'); },
+});
+const yetiFace = (g, f) => {
+  E(g, 40, 38, 14, 11, '#8aa4d0'); E(g, 40, 44, 10, 5, '#a8bce0');
+  P(g, [27, 28, 38, 32, 38, 34, 27, 31], '#e8f0ff'); P(g, [53, 28, 42, 32, 42, 34, 53, 31], '#e8f0ff');
+  R(g, 31, 34, 5, 4, '#fff'); R(g, 44, 34, 5, 4, '#fff'); R(g, 33, 35, 2, 3, '#1a3a8a'); R(g, 45, 35, 2, 3, '#1a3a8a');
+  R(g, 38, 40, 4, 2, '#4a5a8a'); R(g, 32, 45, 16, f ? 5 : 3, '#2a1a3a'); P(g, [33, 45, 35, 45, 34, 49], '#fff'); P(g, [45, 45, 47, 45, 46, 49], '#fff');
+};
+const yetiFur = (g) => { for (let x = 22; x < 60; x += 4) P(g, [x, 24, x + 2, 12 + (x % 3) * 2, x + 4, 24], '#f4f8ff'); E(g, 40, 20, 17, 6, '#eef4ff'); };
+const yeti = person({
+  skin: '#eef4ff', skinLo: '#c8d8f0', ear: '#d8e4f8', top: '#e8f0ff', topHi: '#ffffff', topLo: '#b8c8e0', pants: '#d8e4f4', shoes: '#8aa0c0', hand: '#8aa4d0',
+  body: (g) => { for (let k = 0; k < 14; k++) R(g, 22 + (k * 7) % 36, 56 + (k * 5) % 22, 2, 3, '#c8d8f0'); },
+  face: yetiFace, hair: yetiFur,
+  ex: (g, f) => { for (const [x, y] of [[8, 20], [72, 30], [4, 60], [76, 70]]) { R(g, x, y + (f ? 2 : 0), 2, 2, '#fff'); R(g, x - 1, y + 1 + (f ? 2 : 0), 4, 1, '#d8ecff'); } },
+});
+const yetiking = person({
+  skin: '#eef4ff', skinLo: '#c8d8f0', ear: '#d8e4f8', top: '#e8f0ff', topHi: '#ffffff', topLo: '#b8c8e0', pants: '#d8e4f4', shoes: '#4a6aa0', hand: '#8aa4d0',
+  back: (g, f) => { P(g, [16, 50, 64, 50, 72, 96 - (f ? 2 : 0), 8, 96 + (f ? 2 : 0)], '#2a5ab0'); P(g, [18, 52, 62, 52, 66, 90, 14, 90], '#3a7ad8'); },
+  body: (g) => { R(g, 22, 50, 36, 5, '#ffffff'); for (let x = 24; x < 58; x += 6) R(g, x, 51, 2, 2, '#1a1a1a'); E(g, 40, 66, 5, 5, '#7ae0ff'); R(g, 39, 62, 2, 8, '#c0f4ff'); },
+  face: yetiFace,
+  hair: (g) => { yetiFur(g); R(g, 26, 10, 28, 6, '#7ae0ff'); for (const x of [26, 33, 40, 47]) P(g, [x, 10, x + 3.5, x === 40 ? -2 : 2, x + 7, 10], '#a8f0ff'); R(g, 38, 11, 4, 3, '#ff5ab0'); R(g, 26, 15, 28, 1, '#3aa8d8'); },
+});
+
 export const FOES = {
   bogling: [14, 16, bogling], gator: [22, 12, gator], skeeter: [16, 12, skeeter], ogre: [16, 20, ogre], bigogre: [32, 32, bigogre], bogdrake: [22, 17, bogdrake],
   bogmaw: [112, 84, bogmaw], mudjaw: [112, 84, mudjaw], emeraldwyrm: [112, 84, emeraldWyrm],
@@ -537,5 +631,7 @@ export const FOES = {
   goblinking: [80, 100, goblinKing], mechanic: [80, 100, mechanic], chief: [80, 100, chief],
   zombie: [14, 16, zombie], ghost: [14, 14, ghost], hbat: [16, 10, hbat], zombiegirl: [14, 20, zombiegirl], bigzombie: [32, 32, bigzombie], wisp: [16, 16, wisp], squid: [18, 16, squid], giftbox: [16, 16, giftbox],
   scrooge: [80, 100, scrooge], octoqueen: [112, 84, octoQueen], grinch: [80, 100, grinch],
+  bluejay: [14, 16, bluejay], hive: [16, 12, hive], bee: [16, 10, bee], cub: [14, 20, cub], bigbear: [32, 32, bigbear], crow: [22, 17, crow], owl: [20, 16, owl], hornet: [20, 16, hornet],
+  grizzly: [80, 100, grizzly], yeti: [80, 100, yeti], yetiking: [80, 100, yetiking],
   mossback: [96, 64, mossback], gnarlroot: [80, 100, gnarlroot], hiss: [96, 80, hiss], chomp: [112, 56, chomp], croak: [96, 72, croak], muckmaw: [112, 96, muckmaw],
 };

@@ -141,6 +141,34 @@ export const STORY = {
     epilogue: [['princess', 'Scrooge, the octopus queen AND the Grinch are all your friends?!'], ['queen', 'The Manor rides are open again. Fast pass for the whole family.'], ['casual', 'Class dismissed. Forever. Or until Monday.']],
     skin: { id: 'st_thrillhouse', name: 'Emerald Steel', icon: '💚', desc: 'Emerald plate with polished steel trim. Should have chose it sooner. Earned, not bought.', look: { a: '#1a8a4a', aHi: '#3ac87a', aLo: '#0a4a24', t: '#c8ccd4', tHi: '#ffffff', tLo: '#7a7e88', core: '#7affb0' } },
   },
+  bbear: {
+    chapters: [
+      { title: 'The Art Room',
+        open: [['princess', 'Mossback the Mire Turtle is sitting on the art room door! He\'s squishing the crayons!'], ['casual', 'Hey buddy! You look like you could use a nice drawing. Want to make one together?']],
+        done: [['casual', 'He just… stopped. Put down his shell and asked for the purple crayon.'], ['princess', 'He drew a caterpillar! It\'s really good!']] },
+      { title: 'The Music Room',
+        open: [['queen', 'Granny Gnarlroot has tangled every piano string in the music room.'], ['casual', 'A tangled piano? Oh no. Okay. Deep breath. Nobody hurts a Steinway.']],
+        done: [['casual', 'I played her some Chopin and she sat down and cried happy tears. She wants lessons now.'], ['queen', 'The caterpillar trail goes past the library. Something with scales is hoarding the books.']] },
+      { title: 'The Library',
+        open: [['queen', 'Queen Hiss is shushing everyone in the library. Hissssh.'], ['casual', 'She\'s right that it\'s a library. Let\'s whisper this one.']],
+        done: [['queen', 'Hiss let us borrow her favourite book. She says a big bear on the summit sent the critters to scare you off.'], ['casual', 'A bear? I love bears. I bet he\'s really nice.']] },
+      { title: 'Gator Gulch',
+        open: [['casual', 'King Chomp! What big teeth you have. Have you tried flossing? I can show you.']],
+        done: [['princess', 'He gave up! He said nobody ever offered to help with his teeth before!'], ['casual', 'Everybody deserves a little encouragement.']] },
+      { title: 'Toadstool Bog',
+        open: [['princess', 'Croakzilla swallowed the bug barn! The caterpillars are inside!'], ['casual', 'Gently, gently. We\'re getting them out with kindness.']],
+        done: [['princess', 'He spat it out! Every caterpillar is safe and they\'re making cocoons!'], ['queen', 'One more, BBear. Muckmaw guards the last of them.']] },
+      { title: 'The Mire Heart',
+        open: [['queen', 'Muckmaw. Three heads, and all three are grumpy.'], ['casual', 'Three heads means three times the hugs.']] },
+    ],
+    finale: [
+      ['casual', 'Muckmaw raised all three heads… and then just put them down. He doesn\'t want to fight anymore.'],
+      ['queen', 'He says you were so welcoming he forgot why he was mad. He wants to be your friend.'],
+      ['princess', 'Everyone wants to be BBear\'s friend! And the caterpillars hatched! Look at all the butterflies!'],
+    ],
+    epilogue: [['princess', 'The Yeti King gave up too! He said BBear was the nicest person to ever climb his mountain.'], ['queen', 'He\'s coming down for art class on Tuesdays now.'], ['casual', 'Bring a smock, buddy. We\'re painting sunsets.']],
+    skin: { id: 'st_bbear', name: 'Monarch Gold', icon: '🦋', desc: 'Sunflower-yellow overalls with black monarch trim. Earned on the trail, not bought.', look: { a: '#e8b02a', aHi: '#ffd86a', aLo: '#a07010', t: '#1a1a1a', tHi: '#4a4a4a', tLo: '#000000' } },
+  },
 };
 
 // Chapters this profile has finished: 0–6, plus whether the epilogue is done.

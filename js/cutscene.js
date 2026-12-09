@@ -1,5 +1,5 @@
 // 150th-kill cutscene: a foe swaggers up and the hero finishes it with their own signature move. ~4.4 s, skippable.
-// Each hero has a STYLE: punch (Dacius), clap (Twobeard), snipe (Kenny), slash (Barnold), befriend (Thrillhouse).
+// Each hero has a STYLE: punch (Dacius), clap (Twobeard), snipe (Kenny), slash (Barnold), befriend (Thrillhouse, BBear).
 import { spr } from './sprites.js';
 import { CH } from './characters.js';
 import { sfx } from './audio.js';
@@ -20,6 +20,8 @@ const STYLES = {
     cols: ['#4ae86a', '#a0ff8a', '#ff4a3a', '#ffe08a', '#ffffff'], sub: '…and the mustache is OUT' },
   thrillhouse: { move: 'friend', bg: 'rgba(6,6,16,0.84)', glow: 'rgba(90,216,255,0.4)', floor: ['#14182a', '#4a5a7a'], pow: 'BONK!', powCol: '#5ad8ff',
     cols: ['#ff7ab0', '#5ad8ff', '#3ae07a', '#ffe08a', '#ffffff'], sub: '…and now they are best friends' },
+  bbear: { move: 'friend', bg: 'rgba(16,10,2,0.82)', glow: 'rgba(255,160,40,0.45)', floor: ['#3a2a10', '#c8a050'], pow: 'HUG!', powCol: '#ff8a1a',
+    cols: ['#ff8a1a', '#ffd23a', '#1a1a1a', '#ffffff', '#ff5ab0', '#3ac8ff'], sub: '…it just liked him too much to keep fighting' },
 };
 const sty = () => STYLES[CH.id] || STYLES.dacius;
 

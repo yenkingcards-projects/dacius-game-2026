@@ -31,7 +31,7 @@ Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F spec
 
 Other debug tools:
 - `?debug&god` makes you invulnerable.
-- `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse).
+- `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse, bbear). It skips the lock: Thrillhouse and BBear (`locked` in `characters.js`, `heroOpen()`) open on hero select once any hero has won a Hell Run.
 - Code `SCALES` (debug only) gives +100 scales.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
 
@@ -59,7 +59,7 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
 | `js/scenes.js`, `js/cutscene.js` | Story scenes |
 | `js/story.js` | **Data:** Story Mode. `STORY[hero]`: six chapters (one per Hell Run stage: `title`, `open` lines on first entry, `done` lines after its boss), `finale`, `epilogue` (Gauntlet win) and a story skin. Chapter rewards and the Legend bonus are paid in `meta.js` `settleRun`/`applyMeta`; replay from Records |
-| `js/characters.js` | **Data:** the 5 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
+| `js/characters.js` | **Data:** the 6 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
 | `js/foes.js` | Hand-drawn pixel art for each hero's enemies and bosses (`FOES[name] = [w, h, draw]`). Point a hero's `foes`/`bosses` at them with `art: 'name'` |
 | `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art. **Rigged arms:** the in-run body (`hero`) has no arms; `heroArm()` (2-bone IK, crisp pixel stamps), `heroHand()` and the `caps` pauldron overlay draw them. Weapons in `drawWeapon` only pick hand targets |
 | `js/audio.js` | WebAudio sfx and music (synthesised; no files) |
@@ -122,7 +122,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - **Jump slam** (C, every hero, `startJump`/`updateJump` in `game.js`): not a starting move. The `jump_slam` card (`gift: true`, `cards.js`) replaces one offer at every level-up from `JUMP_AT` (10) until taken. 30s cooldown, so it hits hard: leaps ~5 tiles over cliffs onto higher ground, stops at walls, big slam + wide stun where it lands; landing on a foe stomps it.
 - **Skill shots** (`skillShot`/`updateShots`/`skillReward` in `game.js`): travelling aimed projectiles for hero-power specials (`spec.kind: 'shot'`) and the Headshot tree skill. Landing one gives hitstop, a SKILL SHOT callout, ult + rage and up to half the cooldown back. Keep their cooldowns long (10–14s). Aim: drag on mobile, mouse on desktop (`shotAngle()`).
 - **Hub home:** each hub's main building (`LANDMARK` in `hub.js`) has its door at `DOOR`; walking in is how you get back to hero select. Dacius's is a hobbit hole.
-- **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend). A new hero needs a style.
+- **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend; BBear hugs). A new hero needs a style.
 - **Puzzles:** each seal needs a *specific* skill, so the hero has to think: cracks want a blast (Burst, Jump Slam, Ultimate or a barrel), boulders only Jump Slam or Ultimate, rune bars open when every crystal is lit by aimed skills within 12s. Barrels never hurt the hero. Prizes spawn only when a seal opens (pickup magnets could pull them through walls).
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 

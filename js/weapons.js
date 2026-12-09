@@ -38,7 +38,7 @@ export const WEAPONS = {
     ult: { name: 'Earthquake', icon: '🌍', kind: 'quake', desc: 'Six rolling shockwaves knock everything flying' },
     unlock: { desc: 'Slay any dragon', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
-  // ── Wherescuba ──
+  // ── Wheresscuba ──
   mp5k: {
     name: 'MP5K', icon: '🔫', color: '#9a9aa8', kind: 'gun', draw: 'gun', gun: { len: 0.8, body: '#26262c', band: '#9a9aa8' }, bullet: { col: '#e8e8ff' },
     desc: 'Compact SMG. Shreds up close, crits often. Short range, tiny bullets, huge fire rate.',
@@ -125,6 +125,30 @@ export const WEAPONS = {
     spec: { name: 'Alley-Oop', icon: '🦘', cd: 7, kind: 'leap', desc: 'Jump in and slam dunk the ground' },
     ult: { name: 'Full-Court Press', icon: '🏀', kind: 'bounce', desc: 'Three waves of bouncing balls in every direction' },
     unlock: { desc: 'Defeat any villain', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  // ── BBear ──
+  keytar: {
+    name: 'Keyboard Piano', icon: '🎹', color: '#f4f4f8', kind: 'gun', draw: 'gun', gun: { len: 1.0, body: '#f4f4f8', band: '#1a1a1a' }, bullet: { look: 'note' },
+    desc: 'A classically trained keytar. Plays a melody of music notes that pierce right through critters.',
+    base: (p) => { p.fireRate *= 0.9; p.pierce += 1; },
+    spec: { name: 'Flaps Its Wings', icon: '🦋', cd: 7, kind: 'stun', desc: 'One huge flap of the wings: everything nearby is blown dizzy for 2.5s' },
+    ult: { name: 'Tsunami', icon: '🌊', kind: 'quake', desc: 'Six rolling tidal waves wash every critter away' },
+  },
+  brush: {
+    name: 'Paint Brush', icon: '🖌️', color: '#ff5ab0', kind: 'saber', draw: 'saber', blade: '#ff5ab0',
+    desc: 'Melee. Big sweeping strokes of wet paint. Art class is in session.',
+    base: (p) => { p.maxHp += 15; p.hp += 15; p.armor += 1; p.speed *= 1.04; },
+    spec: { name: 'Color Wheel', icon: '🎨', cd: 5, kind: 'spin', desc: 'A full-circle rainbow swirl of paint' },
+    ult: { name: 'Metamorphosis', icon: '✨', kind: 'dance', desc: 'Burst into butterfly form: 3 seconds untouchable, painting everything around you' },
+    unlock: { desc: 'Clear level 1 of a run', cost: 15, auto: (s) => s.bestLevel >= 1 },
+  },
+  butterflies: {
+    name: 'Butterfly Swarm', icon: '🦋', color: '#ff8a1a', kind: 'gun', draw: 'palm', bullet: { look: 'fly', bounce: 2 },
+    desc: 'Monarch butterflies flutter out of both hands and bounce from critter to critter.',
+    base: (p) => { p.fireRate *= 0.75; p.baseDmg *= 1.3; },
+    spec: { name: 'Butterfly Burst', icon: '💥', cd: 6, kind: 'nova', desc: 'A cloud of butterflies bursts out in every direction' },
+    ult: { name: 'Flying South for the Winter', icon: '🧭', kind: 'missiles', desc: 'A whole migration of homing butterflies hunts every critter nearby' },
+    unlock: { desc: 'Befriend any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
 };
 // ── Trading Post (any hero) ──

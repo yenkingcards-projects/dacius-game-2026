@@ -45,6 +45,7 @@ export function portrait(name, scale = 5) {
 let LK = {};
 function head(g, angry, dungeon) { // big head, centred x=16, y 0..16
   const hs = LK.hairStyle || 'short';
+  if (LK.smile) angry = false; // BBear never frowns, not even in the dungeon
   if (hs === 'mullet') { R(g, 8, 6, 3, 11, LK.hair); R(g, 21, 6, 3, 11, LK.hair); R(g, 9, 14, 14, 3, LK.hair); }
   if (hs === 'buzz') { E(g, 16, 5.5, 7, 4, LK.hair); R(g, 12, 2, 6, 1, LK.hairHi); }
   else { E(g, 16, 5, 7.5, 5, LK.hair); R(g, 12, 0, 6, 1, LK.hairHi); R(g, 10, 2, 2, 1, LK.hairHi); }
@@ -62,7 +63,8 @@ function head(g, angry, dungeon) { // big head, centred x=16, y 0..16
     R(g, 11, 7, 4, 1, LK.hair); R(g, 17, 7, 4, 1, LK.hair);
     R(g, 12, 9, 2, 2, '#fff'); R(g, 18, 9, 2, 2, '#fff'); R(g, 13, 9, 1, 2, '#111'); R(g, 18, 9, 1, 2, '#111');
     R(g, 15, 10, 2, 2, LK.skinLo);
-    R(g, 14, 13, 4, 1, '#7a2a1a'); R(g, 13, 12, 1, 1, '#7a2a1a'); R(g, 18, 12, 1, 1, '#7a2a1a');
+    if (LK.smile) { E(g, 16, 12.8, 4, 2.2, '#7a2a1a'); R(g, 13, 11, 7, 1.4, '#fff'); R(g, 15, 14, 3, 1, '#e86a6a'); R(g, 11, 11, 1, 1, '#7a2a1a'); R(g, 20, 11, 1, 1, '#7a2a1a'); }
+    else { R(g, 14, 13, 4, 1, '#7a2a1a'); R(g, 13, 12, 1, 1, '#7a2a1a'); R(g, 18, 12, 1, 1, '#7a2a1a'); }
   }
   if (LK.mustache === true || (LK.mustache === 'dungeon' && dungeon)) { P(g, [11, 12.5, 16, 10.6, 21, 12.5, 19, 12, 16, 11.8, 13, 12], LK.hair); R(g, 12, 11.5, 8, 1, LK.hair); }
   if (LK.glasses) { const f = '#1a1a1a'; for (const x of [10, 17]) { R(g, x, 8, 5, 1, f); R(g, x, 11, 5, 1, f); R(g, x, 8, 1, 4, f); R(g, x + 4, 8, 1, 4, f); } R(g, 15, 9, 2, 1, f); }
@@ -81,16 +83,29 @@ function emblem(g) {
   } else if (e === 'eagle') {
     P(g, [9.5, 16.5, 16, 19.5, 22.5, 16.5, 20, 21, 16, 23, 12, 21], '#fff'); P(g, [14.5, 21.5, 16, 24.5, 17.5, 21.5], '#fff');
     E(g, 16, 17.6, 1.6, 1.5, '#fff'); R(g, 17, 17.6, 1.5, 1, '#ffcf3a'); R(g, 15.5, 17, 1, 1, '#111');
+  } else if (e === 'butterfly') { // a little monarch
+    for (const sx of [-1, 1]) { E(g, 16 + sx * 3, 18, 3, 2.6, '#ff8a1a'); E(g, 16 + sx * 2.5, 21.4, 2, 1.8, '#ff8a1a'); R(g, 16 + sx * 3 - 0.5, 18, 1, 1, '#1a1a1a'); R(g, 16 + sx * 5.2 - 0.5, 18, 1, 1, '#fff'); }
+    R(g, 15.5, 16.5, 1, 6.5, '#1a1a1a'); R(g, 15, 15.5, 1, 1, '#1a1a1a'); R(g, 17, 15.5, 1, 1, '#1a1a1a');
   } else {
     E(g, 16, 19, 3.6, 3.6, LK.t); E(g, 16, 19, 2.2, 2.2, e === 'gem' ? LK.core : '#ff6a1a'); R(g, 15, 18, 2, 2, LK.tHi);
   }
 }
+function monarchWings(g) { // BBear: orange monarch wings with black veins and white dots, behind the shoulders
+  for (const sx of [-1, 1]) {
+    const x = 16 + sx * 11;
+    E(g, x, 9, 5.2, 7.2, '#1a1a1a'); E(g, x, 9, 4.2, 6.2, '#ff8a1a'); E(g, x + sx, 19, 4, 4.4, '#1a1a1a'); E(g, x + sx, 19, 3, 3.4, '#ffa02a');
+    R(g, x - 0.5, 4, 1, 11, '#1a1a1a'); R(g, x - 3.5, 9, 7, 1, '#1a1a1a'); R(g, x + sx - 0.5, 16, 1, 6, '#1a1a1a');
+    for (const [dx, dy] of [[4, 4], [4.5, 9], [3.5, 14], [3, 21]]) R(g, x + sx * dx - 0.5, dy, 1, 1, '#fff');
+  }
+}
 function armourBody(g, arms = true) { // torso, belt, arms (off for the rigged in-run body), pauldrons, gorget
+  if (LK.wings) monarchWings(g);
   if (arms) {
     R(g, 3, 18, 5, 5, LK.aLo); R(g, 3, 20, 5, 1, LK.t); R(g, 2, 22, 6, 3, LK.a); R(g, 2, 22, 6, 1, LK.aHi);
     R(g, 24, 18, 5, 5, LK.aLo); R(g, 24, 20, 5, 1, LK.t); R(g, 24, 22, 6, 3, LK.a); R(g, 24, 22, 6, 1, LK.aHi);
   }
   E(g, 16, 19, 9, 7, LK.a); E(g, 12.5, 16.5, 4, 2.6, LK.aHi); R(g, 8, 22, 16, 2, LK.aLo);
+  if (LK.paint) { R(g, 11, 14, 2, 9, LK.aLo); R(g, 19, 14, 2, 9, LK.aLo); for (const [x, y, c] of [[10, 21, '#ff5ab0'], [21, 17, '#3ac8ff'], [12, 17, '#ffe23a'], [20, 22, '#5ae05a']]) R(g, x, y, 2, 1, c); } // overall straps + paint splats
   emblem(g);
   R(g, 8, 24, 16, 3, LK.tLo); R(g, 8, 24, 16, 1, LK.t); R(g, 14, 24, 4, 3, LK.tHi); R(g, 15, 25, 2, 1, LK.tLo);
   pauldron(g, 6); pauldron(g, 26);
@@ -150,6 +165,7 @@ function princess(g, q) { // 16x24
   R(g, 5, 4, 6, 6, '#f8d0b0');
   R(g, 6, 6, 1, 1, '#2a3a2a'); R(g, 9, 6, 1, 1, '#2a3a2a'); R(g, 7, 8, 2, 1, '#d04060'); R(g, 5, 7, 1, 1, '#e09070'); R(g, 10, 7, 1, 1, '#e09070');
   R(g, 5, 3, 6, 2, hair);
+  if (q.glasses) for (const x of [5, 8]) { const f = '#9a5a3a'; R(g, x, 5, 3, 1, f); R(g, x, 7, 3, 1, f); R(g, x, 5, 1, 3, f); R(g, x + 2, 5, 1, 3, f); }
   if (q.prince) { R(g, 5, 1, 6, 2, '#ffcf3a'); R(g, 5, 0, 1, 1, '#ffcf3a'); R(g, 10, 0, 1, 1, '#ffcf3a'); }
   else { R(g, 6, 1, 4, 2, '#cfd8ff'); R(g, 7, 0, 2, 1, '#cfd8ff'); }
 }
@@ -412,7 +428,7 @@ export function buildSprites() {
   tint('whelp', 'whelp_frost', '#4ac8ff', 0.5);
   tint('whelp', 'whelp_gold', '#ffcf3a', 0.55);
   for (const k of ['mossback', 'gnarlroot', 'hiss', 'chomp', 'croak', 'muckmaw']) art('boss_' + k, k); // swamp bosses
-  for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9]]) emoji(n, e, sz, sz);
+  for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9], ['b_note', '🎵', 9], ['b_fly', '🦋', 10]]) emoji(n, e, sz, sz);
   BASE = { ...S };
 }
 // copy a sprite and wash it with a colour (keeps shading, swaps the palette)

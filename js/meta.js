@@ -161,6 +161,7 @@ export function settleRun(r) {
   save.runs++; save.ducksHeld += r.ducks; save.totalKills += r.kills; save.dragonKills += r.dragons || 0;
   if (r.mode === 'hell') {
     if (r.result === 'win') save.wins++;
+    if (r.result === 'win' && save.wins === 1 && !ORDER.some((id) => id !== CH.id && (peekProfile(id).wins || 0) > 0)) out.unlocks.push('🔓 New heroes: Thrillhouse and BBear');
     save.bestLevel = Math.max(save.bestLevel, r.level - (r.result === 'win' ? 0 : 1));
     if (r.result === 'win' && r.heat >= save.maxHeat && save.maxHeat < HEAT.length - 1) { save.maxHeat = r.heat + 1; out.unlocks.push(`🌡️ Hell ${HEAT[save.maxHeat].name} unlocked`); }
     if (r.result === 'win' && !save.unlocked.dragons) { save.unlocked.dragons = true; out.unlocks.push('🐉 The Dragon Gauntlet portal is open'); }
