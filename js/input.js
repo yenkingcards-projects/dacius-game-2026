@@ -1,5 +1,8 @@
 // Keyboard + touch joystick + on-screen buttons, merged into one input state.
-export const input = { mx: 0, my: 0, flags: {} };
+import { save, persist } from './save.js';
+// aim: touch aim angle while a skill or the attack button is dragged (null = auto-aim). castAim: the angle a skill
+// shot was released at, read once by the game. aiming: which skill is being dragged. atk: attack button held.
+export const input = { mx: 0, my: 0, flags: {}, aim: null, castAim: null, aiming: null, atk: false };
 export const mouse = { x: 0, y: 0, t: -1e9 }; // last mouse position (client px) and when it moved
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
 const keys = {};
@@ -10,6 +13,7 @@ const MAP = {
   burst: ['KeyE'],
   jump: ['KeyC'],
   ult: ['KeyR'],
+  tree: ['KeyV'],
   act: ['KeyE', 'Enter', 'Space'],
   pause: ['Escape', 'KeyP'],
   map: ['KeyM'],
@@ -66,10 +70,47 @@ export function initTouch() {
   };
   zone.addEventListener('pointerup', end);
   zone.addEventListener('pointercancel', end);
-  const btn = (id, flag) => {
-    const b = document.getElementById(id);
-    b.addEventListener('pointerdown', (e) => { input.flags[flag] = true; e.preventDefault(); e.stopPropagation(); });
+  // Tap = cast at the auto-target. Drag = skill shot: aim with your thumb, release to cast, release on ✖ to cancel.
+  const cancel = document.getElementById('aimCancel');
+  const overCancel = (e) => { const r = cancel.getBoundingClientRect(); return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.75; };
+  const btn = (id, flag, drag) => {
+    const b = document.getElementById(id); let pid = null, ox = 0, oy = 0, moved = false;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); b.classList.add('press');
+      if (!drag) { input.flags[flag] = true; return; }
+      pid = e.pointerId; ox = e.clientX; oy = e.clientY; moved = false; input.aiming = flag;
+      try { b.setPointerCapture(pid); } catch (err) { /* ignore */ }
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pid) return;
+      const dx = e.clientX - ox, dy = e.clientY - oy;
+      if (!moved && Math.hypot(dx, dy) > 14) { moved = true; cancel.classList.add('on'); }
+      if (moved) { input.aim = Math.atan2(dy, dx); cancel.classList.toggle('hot', overCancel(e)); }
+    });
+    const up = (e) => {
+      b.classList.remove('press');
+      if (e.pointerId !== pid) return;
+      pid = null;
+      if (e.type === 'pointerup' && !(moved && overCancel(e))) { input.castAim = moved ? input.aim : null; input.flags[flag] = true; }
+      input.aim = null; input.aiming = null; cancel.classList.remove('on', 'hot');
+    };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', () => { if (pid === null) b.classList.remove('press'); });
   };
-  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnSpec', 'spec'); btn('btnUlt', 'ult'); btn('btnBurst', 'burst'); btn('btnJump', 'jump');
+  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnUlt', 'ult');
+  btn('btnBurst', 'burst'); btn('btnSpec', 'spec', true); btn('btnJump', 'jump', true); btn('btnTree', 'tree', true);
+  // Attack: hold to fire (when AUTO is off), drag while holding to steer your aim.
+  const atk = document.getElementById('btnAtk'); let apid = null, ax = 0, ay = 0;
+  atk.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); apid = e.pointerId; ax = e.clientX; ay = e.clientY; input.atk = true; atk.classList.add('press');
+    try { atk.setPointerCapture(apid); } catch (err) { /* ignore */ }
+  });
+  atk.addEventListener('pointermove', (e) => { if (e.pointerId === apid && Math.hypot(e.clientX - ax, e.clientY - ay) > 14) input.aim = Math.atan2(e.clientY - ay, e.clientX - ax); });
+  const aend = (e) => { if (e.pointerId !== apid) return; apid = null; input.atk = false; if (!input.aiming) input.aim = null; atk.classList.remove('press'); };
+  atk.addEventListener('pointerup', aend); atk.addEventListener('pointercancel', aend);
+  const auto = document.getElementById('btnAuto');
+  const showAuto = () => auto.classList.toggle('full', save.autoAtk !== false);
+  auto.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); save.autoAtk = save.autoAtk === false; persist(); showAuto(); });
+  showAuto();
   document.getElementById('btnPause').addEventListener('click', () => { input.flags.pause = true; });
 }

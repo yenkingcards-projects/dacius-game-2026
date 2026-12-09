@@ -23,6 +23,27 @@ export const TREES = {
   sapphire: { name: 'Sapphire', icon: '🔵', color: '#4a8aff', desc: 'Speed and tides: attack speed, extra shots and tidal waves.', start: 'Starts with +8% move speed.', kit: (G, p) => { p.speed *= 1.08; }, open: ['sp_swift', 'sp_tide'] },
   steel: { name: 'Steel', icon: '⚙️', color: '#c8ccd4', desc: 'Unbreakable: armour, spikes and a fortress of HP.', start: 'Starts with +2 armour.', kit: (G, p) => { p.armor += 2; }, open: ['st_plate', 'st_fort'] },
 };
+// Tree skills: the run's leading tree (most picks, ties go to the starting tree) gives an active skill on the
+// tree button (V / the skill arc on mobile) once it has SKILL_AT picks. More picks in that tree make it hit harder.
+// kind is handled in game.js treeSkill(); aim: true makes it a skill shot (drag to aim on mobile).
+export const SKILL_AT = 2;
+export const TREE_SKILLS = {
+  lead: { kind: 'volley', icon: '🎶', name: 'Psalm Volley', cd: 7, aim: true, desc: 'A tight fan of piercing bullets.' },
+  wrath: { kind: 'quake', icon: '💢', name: 'Ground Pound', cd: 8, desc: 'Slam the ground: big hit, stuns everything close.' },
+  fire: { kind: 'flame', icon: '🔥', name: 'Hellbreath', cd: 7, aim: true, desc: 'A cone of fire that sets demons burning.' },
+  headshot: { kind: 'snipe', icon: '🎯', name: 'Headshot', cd: 7, aim: true, desc: 'One long piercing crit shot.' },
+  trick: { kind: 'ricochet', icon: '🌀', name: 'Trick Shot', cd: 6, aim: true, desc: 'Bullets that bounce from bot to bot.' },
+  stall: { kind: 'fort', icon: '🛡️', name: 'Dig In', cd: 12, desc: 'Brief invulnerability, a heal and a shove.' },
+  scripture: { kind: 'smite', icon: '⚡', name: 'Smite', cd: 7, aim: true, desc: 'Lightning strikes where you aim.' },
+  prayer: { kind: 'heal', icon: '🙏', name: 'Grace', cd: 14, desc: 'Heal a chunk and shine for a moment.' },
+  service: { kind: 'helpers', icon: '🤝', name: 'Helping Hands', cd: 9, desc: 'A friendly clap that stuns and patches you up.' },
+  amber: { kind: 'flame', icon: '🟠', name: 'Sun Flare', cd: 7, aim: true, desc: 'A cone of amber fire.' },
+  amethyst: { kind: 'smite', icon: '🟣', name: 'Violet Bolt', cd: 7, aim: true, desc: 'Arcane lightning where you aim.' },
+  emerald: { kind: 'heal', icon: '🟢', name: 'Regrow', cd: 14, desc: 'Leafy healing burst.' },
+  ruby: { kind: 'snipe', icon: '🔴', name: 'Ruby Lance', cd: 7, aim: true, desc: 'A piercing crit lance.' },
+  sapphire: { kind: 'wave', icon: '🔵', name: 'Tidal Wave', cd: 8, aim: true, desc: 'A wide wave that washes foes away.' },
+  steel: { kind: 'fort', icon: '⚙️', name: 'Iron Wall', cd: 12, desc: 'Brief invulnerability, a heal and a shove.' },
+};
 // A tree as the current hero sees it (Twobeard renames the shared trees).
 export const treeInfo = (k) => ({ ...TREES[k], ...((CH.treeSkin || {})[k] || {}) });
 export const heroTrees = () => CH.trees.filter((k) => TREES[k]);

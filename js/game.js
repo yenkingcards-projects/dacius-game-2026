@@ -4,7 +4,7 @@ import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
 import { HellCut, BruteCut, CdCut } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
-import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES } from './cards.js';
+import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, heroTrees, treeInfo } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
 import { STORY } from './story.js';
@@ -155,7 +155,7 @@ export class Game {
 
   // ───────── flow ─────────
   async start() {
-    UI.setAbilities(WEAPONS[this.weapon]);
+    UI.setAbilities(WEAPONS[this.weapon]); this.tskill = null; this.p.treeCdT = 0; this.updateTreeSkill(true);
     for (const id of this.queued) { const c = byId[id]; if (c) await this.take(c, true); }
     const n = this.levels.length;
     for (let i = 0; i < n; i++) {
@@ -351,6 +351,7 @@ export class Game {
       this.bonusOn[key] = true; if (b.apply) b.apply(this, this.p);
       if (silent) UI.toast(`${b.icon} Tree bonus: ${b.name}`); else { sfx.infinite(); UI.banner(`${b.icon} TREE BONUS: ${b.name.toUpperCase()}`, b.desc, 2800, 'inf'); }
     }
+    if (c.tree) this.updateTreeSkill(silent);
     if (!this.infinite) for (const cb of COMBOS) if (this.has(cb.a) && this.has(cb.b)) {
       this.infinite = true; this.combo = cb; UI.infBadge(true);
       await UI.infinite(cb);
@@ -445,7 +446,7 @@ export class Game {
     const p = this.p, hs = this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
     const mx = input.mx, my = input.my;
     this.zHint = p.zs;
-    this.mAim = this.mouseAim();
+    this.mAim = this.mouseAim(); this.castA = input.castAim; input.castAim = null; // a released skill shot's angle, this frame only
     if (consume('map')) this.hideMap = !this.hideMap;
     if (consume('jump') && p.jumpCdT <= 0 && !p.mv && !p.jump && p.car <= 0) this.startJump();
     if (consume('dash') && p.dashCdT <= 0 && !p.mv && !p.jump) {
@@ -475,6 +476,9 @@ export class Game {
     if (p.windT > 0) { p.windT -= dt; if (p.windT <= 0) this.hammerSmash(); }
     if (consume('spec') && p.specCdT <= 0 && !p.mv && !p.jump && p.car <= 0) this.special();
     if (consume('ult') && this.ult >= 100 && !this.ultFx) this.ultimate();
+    p.treeCdT -= dt;
+    if (consume('tree') && this.tskill && p.treeCdT <= 0 && !p.mv && !p.jump && p.car <= 0) this.treeSkill();
+    this.castA = null;
     this.updateUlt(dt);
     if (!p.jump) {
       this.world.collide(p);
@@ -530,7 +534,8 @@ export class Game {
   }
   // Desktop: if the mouse moved in the last 2.5s, it steers your attacks (aim assist picks demons near the cursor's direction).
   mouseAim() {
-    if (isTouch || !this.vw || performance.now() - mouse.t > 2500) return null;
+    if (isTouch) return input.aim; // thumb dragging a skill or the attack button
+    if (!this.vw || performance.now() - mouse.t > 2500) return null;
     const c = this.cvs || (this.cvs = document.getElementById('game')), b = c.getBoundingClientRect(), p = this.p;
     const wx = this.cam.x - this.vw / 2 + (mouse.x - b.left) / b.width * this.vw, wy = this.cam.y - this.vh / 2 + (mouse.y - b.top) / b.height * this.vh;
     return Math.atan2(wy - (p.y - 11 - p.zs), wx - p.x);
@@ -1035,7 +1040,7 @@ export class Game {
     // minigun
     this.targetT -= dt;
     if (this.targetT <= 0 || (this.target && this.target.dead)) { this.target = this.findTarget(); this.targetT = 0.1; }
-    const tg = this.target;
+    const tg = isTouch && save.autoAtk === false && !input.atk ? null : this.target; // AUTO off: hold the attack button
     p.fireT -= dt;
     if (tg && this.wpn.kind === 'gun') {
       p.aim = Math.atan2(tg.y - tg.hy - (p.y - 11), tg.x - p.x);
@@ -1250,7 +1255,7 @@ export class Game {
       this.hurt(best, dmg, { color: '#9af0ff', noText: Math.random() < 0.6 }); cur = best;
     }
   }
-  aimAngle() { const p = this.p, tg = this.target; return tg && !tg.dead ? Math.atan2(tg.y - p.y, tg.x - p.x) : this.mAim !== null ? this.mAim : input.mx || input.my ? Math.atan2(input.my, input.mx) : p.face > 0 ? 0 : Math.PI; }
+  aimAngle() { const p = this.p, tg = this.target; if (this.castA != null) return this.castA; return tg && !tg.dead ? Math.atan2(tg.y - p.y, tg.x - p.x) : this.mAim !== null ? this.mAim : input.mx || input.my ? Math.atan2(input.my, input.mx) : p.face > 0 ? 0 : Math.PI; }
   bladeCol() { return this.redSaber ? '#ff3a3a' : this.wpn.blade || '#5aff6a'; }
   // stun pulse used by claps, laughs, dances and pop quizzes
   clap(r, dmg, frz, quiet) {
@@ -1265,7 +1270,7 @@ export class Game {
   // Walls stop the jump. You can't be touched in the air, so it also hops over the Golden demon.
   startJump() {
     const p = this.p, w = this.world, l = Math.hypot(input.mx, input.my);
-    const a = l ? Math.atan2(input.my, input.mx) : this.mAim ?? p.aim, dist = 84;
+    const a = this.castA ?? (l ? Math.atan2(input.my, input.mx) : this.mAim ?? p.aim), dist = 84;
     let tx = p.x, ty = p.y;
     for (let d = 4; d <= dist; d += 4) { const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (w.tileAt(x, y) === 2) break; tx = x; ty = y; }
     p.jump = { t: 0, T: 0.5, sx: p.x, sy: p.y, tx, ty, z0: p.zs, z1: w.zAt(tx, ty) };
@@ -1336,6 +1341,46 @@ export class Game {
       this.near(x, y, 60, (e) => { const d2 = (e.x - x) ** 2 + (e.y - y) ** 2; if (d2 < bd) { bd = d2; best = e; } });
       if (best) { this.hurt(best, p.baseDmg * 2.5, { kb: 60, canCrit: true, noText: Math.random() < 0.5 }); this.spark(best.x, best.y - best.hy, 3, '#ff9ad0', 60, 0.3, 2, true); }
     }
+  }
+  // Tree skill: the run's leading tree (most picks; ties go to the starting tree) once it has SKILL_AT picks.
+  updateTreeSkill(silent) {
+    let best = null, bn = 0;
+    for (const t of heroTrees()) { const n = treeCount(this, t) + (t === this.tree ? 0.5 : 0); if (TREE_SKILLS[t] && n > bn) { bn = n; best = t; } }
+    const k = bn >= SKILL_AT ? best : null;
+    if (k === this.tskill) return;
+    this.tskill = k; UI.setTreeSkill(k ? TREE_SKILLS[k] : null, k ? treeInfo(k) : null);
+    if (k && !silent) { const S = TREE_SKILLS[k]; sfx.relic(); UI.banner(`${S.icon} NEW SKILL: ${S.name.toUpperCase()}`, `${S.desc} (${isTouch ? 'tree button' : 'V'})`, 2600, 'inf'); }
+  }
+  treeSkill() {
+    const p = this.p, k = this.tskill, S = TREE_SKILLS[k], col = treeInfo(k).color, pw = 1 + 0.15 * Math.max(0, treeCount(this, k) - SKILL_AT);
+    const a = this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a), D = p.baseDmg * pw;
+    p.treeCdT = S.cd; if (S.aim) p.aim = a;
+    this.text(p.x, p.y - 34, 0, col, true, S.icon + ' ' + S.name);
+    const sk = S.kind;
+    if (sk === 'volley') { for (let i = 0; i < 12; i++) this.bullet(p.x, p.y - 11, a + (i - 5.5) * 0.05, 1.4 * pw, p.zs, false, { pierce: p.pierce + 4 }); p.muzzle = 0.2; this.shake = 4; sfx.boom(); }
+    else if (sk === 'ricochet') { for (let i = 0; i < 5; i++) this.bullet(p.x, p.y - 11, a + (i - 2) * 0.18, 1.8 * pw, p.zs, false, { bounce: 4 }); p.muzzle = 0.15; sfx.boom(); }
+    else if (sk === 'quake') { const R = 80 * p.area; this.meleeHit(p.x, p.y, R, D * 8, 220); this.clap(R, 0, 1.5, true); this.ring(p.x, p.y, R, col); this.ring(p.x, p.y, R * 0.6, '#fff'); this.burst(p.x, p.y, 22, '#c9a07a', 140, 0.6); p.swing = 0.25; this.shake = 7; sfx.boom(); }
+    else if (sk === 'flame') {
+      const R = 110 * p.area, ids = new Set();
+      this.meleeHit(p.x, p.y, R, D * 5, 90, { cone: 0.55, a, ids, quiet: true });
+      for (const e of ids) if (!e.dead) { e.burnT = 3; e.burnDps = Math.max(e.burnDps || 0, (6 + p.burn) * pw); }
+      for (let i = 0; i < 26; i++) { const aa = a + rand(-0.5, 0.5), v = rand(140, 320); this.spark(p.x + ca * 8, p.y - 10 + sa * 8, 1, pick(['#ffcf4a', '#ff7a1a', '#ff3a1a', col]), 0, 0.45, 3, true, -40, Math.cos(aa) * v, Math.sin(aa) * v); }
+      this.shake = 3; sfx.boom();
+    } else if (sk === 'snipe') {
+      const ids = new Set(), L2 = 320; for (let i = 1; i <= 16; i++) this.meleeHit(p.x + ca * i * 20, p.y + sa * i * 20, 14, D * 12, 120, { ids, crit: true });
+      this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.3, c: col }); p.muzzle = 0.2; this.shake = 6; sfx.boom();
+    } else if (sk === 'smite') {
+      const tg = this.castA == null && this.target && !this.target.dead ? this.target : null, d = tg ? 0 : 110;
+      const x = tg ? tg.x : p.x + ca * d, y = tg ? tg.y : p.y + sa * d, R = 42 * p.area;
+      this.meleeHit(x, y, R, D * 10, 80, { crit: true });
+      for (let i = 0; i < 3; i++) { const bx = x + rand(-R, R) * 0.6, by = y + rand(-R, R) * 0.4; this.bolts.push({ pts: [[bx + rand(-10, 10), by - 130], [bx + rand(-8, 8), by - 70], [bx + rand(-6, 6), by - 30], [bx, by]], t: 0.2, c: col }); }
+      this.ring(x, y, R, col); this.burst(x, y, 14, col, 120, 0.5); this.shake = 5; sfx.smash();
+    } else if (sk === 'wave') {
+      const ids = new Set(); for (let i = 1; i <= 8; i++) { const x = p.x + ca * i * 16, y = p.y + sa * i * 16; this.meleeHit(x, y, 18 + i * 3, D * 5, 260, { ids, quiet: true }); if (i % 2 === 0) this.ring(x, y, 14 + i * 3, col); }
+      this.burst(p.x + ca * 60, p.y + sa * 60, 20, '#bfe8ff', 160, 0.5); this.shake = 4; sfx.smash();
+    } else if (sk === 'fort') { p.inv = Math.max(p.inv, 1.6); this.heal(p.maxHp * 0.15 * pw); this.aoe(p.x, p.y, 70 * p.area, 10 + this.lvl * 2, 240); this.ring(p.x, p.y, 70 * p.area, col); sfx.smash(); }
+    else if (sk === 'heal') { this.heal(p.maxHp * 0.3 * pw); p.inv = Math.max(p.inv, 0.8); this.ring(p.x, p.y, 60, col); for (let i = 0; i < 16; i++) this.spark(p.x + rand(-14, 14), p.y - rand(0, 30), 1, pick([col, '#ffffff']), 20, 0.7, 2, true, -60); sfx.relic(); }
+    else if (sk === 'helpers') { this.clap(110 * p.area, D * 3, 2); this.heal(p.maxHp * 0.1 * pw); this.ring(p.x, p.y, 110 * p.area, col); }
   }
   // F: weapon special
   special() {
@@ -1762,6 +1807,7 @@ export class Game {
   }
   drawPlayer(ctx) {
     const p = this.p, y = p.y - p.zs;
+    if (input.aiming) this.drawAim(ctx, p, y);
     if (p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0) return;
     const flip = this.target || this.mAim !== null ? Math.cos(p.aim) < 0 : p.face < 0;
     if (p.car > 0) { drawSedan(ctx, p.x, y + 1, p.face, true); drawGun(ctx, p.x + 2, y - 15, p.aim, p.muzzle > 0); return; }
@@ -1784,6 +1830,19 @@ export class Game {
       heroArm(ctx, ox, shY, ox - 2 * fs, oy, -fs, fl); heroHand(ctx, ox - 2 * fs, oy, fl);
       heroArm(ctx, nx, shY, hx, hy2, fs, fl); caps(); heroHand(ctx, hx, hy2, fl);
     }
+  }
+  // skill-shot preview while a thumb drags a skill button: arrow for aimed skills, landing ring for the jump
+  drawAim(ctx, p, y) {
+    const f = input.aiming, a = input.aim, S = f === 'tree' && this.tskill ? TREE_SKILLS[this.tskill] : null;
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = ctx.fillStyle = S ? treeInfo(this.tskill).color : f === 'jump' ? '#8aff6a' : '#ffe07a'; ctx.lineWidth = 2;
+    const cy = y - 8;
+    if (a === null || (f === 'tree' && S && !S.aim)) { ctx.beginPath(); ctx.arc(p.x, cy, (S && S.kind === 'quake' ? 80 : 56) * p.area, 0, TAU); ctx.stroke(); }
+    else if (f === 'jump') { const d = 84, x = p.x + Math.cos(a) * d, yy = cy + Math.sin(a) * d; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(x, yy); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, yy, 44 * p.area, 0, TAU); ctx.stroke(); }
+    else if (S && S.kind === 'flame') { ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.arc(p.x, cy, 110 * p.area, a - 0.55, a + 0.55); ctx.closePath(); ctx.globalAlpha = 0.22; ctx.fill(); }
+    else if (S && S.kind === 'smite') { ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * 110, cy + Math.sin(a) * 110, 42 * p.area, 0, TAU); ctx.stroke(); }
+    else { const L = 140, x = p.x + Math.cos(a) * L, yy = cy + Math.sin(a) * L; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(x, yy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 8, yy + Math.sin(a) * 8); ctx.lineTo(x + Math.cos(a + 2.5) * 10, yy + Math.sin(a + 2.5) * 10); ctx.lineTo(x + Math.cos(a - 2.5) * 10, yy + Math.sin(a - 2.5) * 10); ctx.fill(); }
+    ctx.restore();
   }
   // little cooldown dials under the hero: dash (orange, left) and burst (blue, right) fill clockwise as they recharge
   drawDials(ctx, p, y) {

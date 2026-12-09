@@ -54,15 +54,41 @@ body.touch .keys { display: none; }
   background: radial-gradient(circle, #fff1 0, #fff2 60%, #fff3 100%); border: 3px solid #fff6; box-shadow: 0 4px 0 #0006; opacity: .65; }
 #joy.active { opacity: 1; }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #bbb); border: 3px solid #555; box-shadow: 0 3px 0 #0008; }
-.tbtn { position: absolute; border-radius: 50%; border: 4px solid #000; box-shadow: 0 4px 0 #000a; touch-action: none; }
-#btnRage { right: max(22px, env(safe-area-inset-right)); bottom: 86px; width: 78px; height: 78px; border-color: #7a2a00; filter: grayscale(.7) brightness(.7); }
+/* Touch layout, MOBA style: a big attack button in the corner, four skills on an arc around it (ult on top),
+   dash + jump as the "battle spell" row, rage up top. Each button is placed by its centre (--x from the right
+   edge, --y from the bottom) and size (--s), all scaled by --k. Skills are drag-to-aim (input.js). */
+#controls { --k: 1; --sr: env(safe-area-inset-right, 0px); }
+@media (max-height: 400px) { #controls { --k: .86; } }
+@media (max-height: 340px) { #controls { --k: .76; } }
+.tbtn { position: absolute; border-radius: 50%; border: 4px solid #000; box-shadow: 0 4px 0 #000a; touch-action: none; color: #fff; padding: 0; display: grid; place-items: center;
+  --x: 88; --y: 84; --s: 60; right: calc(var(--sr) + (var(--x) - var(--s) / 2) * var(--k) * 1px); bottom: calc((var(--y) - var(--s) / 2) * var(--k) * 1px);
+  width: calc(var(--s) * var(--k) * 1px); height: calc(var(--s) * var(--k) * 1px); font-size: calc(var(--s) * var(--k) * .42px); }
+.tbtn.press { transform: scale(.92); filter: brightness(1.3); }
+#btnAtk, #btnAct { --x: 88; --y: 84; --s: 104; font-size: calc(var(--k) * 44px); background: radial-gradient(circle at 50% 35%, #ff8a4a, #b0280a 70%); border-color: #3a0a00; box-shadow: 0 0 0 3px #ffb04a66, 0 5px 0 #000a; }
+#btnAct { background: linear-gradient(#ffd23a, #ff8a1a); border-color: #000; }
+#btnAuto { --x: 176; --y: 22; --s: 52; height: calc(var(--k) * 24px); bottom: calc(10px * var(--k)); border-radius: 12px; border-width: 3px; font-weight: 900; font-size: calc(var(--k) * 11px); line-height: 1; letter-spacing: .5px; background: #2a2a34; color: #fff8; }
+#btnAuto.full { background: linear-gradient(#5aff8a, #1a9a4a); color: #000; }
+#btnSpec { --x: 212; --y: 84; --s: 62; --dc: #ffe07a; background: linear-gradient(#8a4aaa, #2a1434); }
+#btnBurst { --x: 193; --y: 146; --s: 60; background: linear-gradient(#3a8aaa, #123a4a); }
+#btnTree { --x: 142; --y: 195; --s: 60; --dc: #ffb02e; background: linear-gradient(var(--tc, #555), #1a1a22); }
+#btnTree.locked { filter: grayscale(1) brightness(.55); font-size: calc(var(--k) * 20px); }
+#btnUlt { --x: 74; --y: 208; --s: 64; background: linear-gradient(#ffd23a, #a05a08); filter: grayscale(.8) brightness(.6); }
+#btnUlt.full { filter: none; box-shadow: 0 0 0 3px #ffcf4a, 0 0 20px #ffcf4a; animation: pulse .5s infinite alternate; }
+#btnDash { --x: 298; --y: 42; --s: 60; background: linear-gradient(#6a6a7a, #2a2a34); }
+#btnJump { --x: 366; --y: 40; --s: 54; background: linear-gradient(#4aaa3a, #14401a); }
+#btnRage { --x: 284; --y: 130; --s: 62; border-color: #7a2a00; filter: grayscale(.7) brightness(.7); }
 #btnRage.full { filter: none; border-color: var(--gold); box-shadow: 0 0 0 3px #ff6a1a, 0 0 24px #ff6a1a; animation: pulse .5s infinite alternate; }
-#btnDash { right: max(112px, calc(env(safe-area-inset-right) + 90px)); bottom: 22px; width: 60px; height: 60px; font-size: 26px; background: linear-gradient(#6a6a7a, #2a2a34); }
-#btnAct { right: max(24px, env(safe-area-inset-right)); bottom: 30px; width: 74px; height: 74px; font-size: 32px; background: linear-gradient(#ffd23a, #ff8a1a); }
-body.in-run #btnRage { display: block; }
-body.touch.in-run #joyzone, body.touch.in-run #joy, body.touch.in-run #btnDash,
-body.touch.in-hub #joyzone, body.touch.in-hub #joy, body.touch.in-hub #btnAct { display: block; }
-body:not(.touch) #btnRage { width: 62px; height: 62px; bottom: 24px; }
+.tbtn.sk.dial::after { inset: -4px; }
+.tbtn.sk.dial:not(.cool):not(.locked) { border-color: var(--dc); }
+#aimCancel { position: absolute; right: calc(var(--sr) + 250px * var(--k)); bottom: calc(230px * var(--k)); width: calc(56px * var(--k)); height: calc(56px * var(--k)); border-radius: 50%;
+  border: 3px solid #fff8; background: #0008; color: #fff; font-size: calc(24px * var(--k)); place-items: center; pointer-events: none; }
+#aimCancel.on { display: grid; }
+#aimCancel.hot { background: #c0202a; border-color: #fff; transform: scale(1.15); }
+body.in-run #btnRage { display: grid; }
+body.touch.in-run #joyzone, body.touch.in-run #joy, body.touch.in-run #controls .tbtn.sk, body.touch.in-run #btnAtk, body.touch.in-run #btnAuto,
+body.touch.in-hub #joyzone, body.touch.in-hub #joy, body.touch.in-hub #btnAct { display: grid; }
+body.touch.in-run #joyzone, body.touch.in-hub #joyzone, body.touch.in-run #joy, body.touch.in-hub #joy { display: block; }
+body:not(.touch) #btnRage { --x: 53; --y: 55; --s: 62; }
 
 /* ── prompt / banner / toast ── */
 #prompt { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: #000c; border: 2px solid var(--gold); border-radius: 12px; padding: 7px 16px; font-weight: 700; font-size: 15px; white-space: nowrap; pointer-events: none; }
@@ -192,7 +218,7 @@ button.dec { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 
 /* ── title ── */
 #title { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 4vw; padding: 14px; }
-#title .hero { height: min(84vh, 520px); max-width: 46vw; object-fit: cover; border-radius: 18px; border: 4px solid #000; box-shadow: 0 0 40px #ff4a0088, 0 10px 0 #000; }
+#title .tart { display: block; width: auto; height: auto; max-height: min(84vh, 560px); max-width: 48vw; aspect-ratio: 462 / 480; border-radius: 18px; border: 4px solid #000; box-shadow: 0 0 40px #ff4a0088, 0 10px 0 #000; }
 .tbox { text-align: center; max-width: 440px; }
 .logo { font-family: var(--hd); font-size: clamp(36px, 11vh, 80px); line-height: .9; color: var(--gold); text-shadow: 0 5px 0 #7a1a00, 0 0 30px #ff4a00; }
 .logo small { display: block; font-size: .32em; color: #ffd0b0; text-shadow: 0 3px 0 #5a0a00; margin-top: 8px; }
@@ -208,7 +234,7 @@ button.dec { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 @media (max-height: 420px) {
   .portrait { width: 44px; height: 44px; } .bar { width: 120px; } .bar.xp { width: 104px; } .name { font-size: 12px; }
-  .rage-title { font-size: 13px; } .card { min-height: 0; padding-top: 6px; } #title .hero { height: 88vh; }
+  .rage-title { font-size: 13px; } .card { min-height: 0; padding-top: 6px; } #title .tart { max-height: 90vh; }
 }
 
 @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.5); } }
@@ -245,19 +271,11 @@ body.touch .abil { display: none; }
 .dial { --cd: 0; --dc: #ffb04a; }
 .dial.burst { --dc: #7ae0ff; }
 .dial.jump { --dc: #8aff6a; }
+.dial.tsk { --dc: #ffb02e; }
 .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; background: conic-gradient(#000c calc(var(--cd) * 360deg), transparent 0); }
 .ab.dial { border-color: var(--dc); }
 .ab.dial.cool { border-color: #000; }
 .ab.dial em { position: absolute; z-index: 3; font-style: normal; font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#btnBurst { right: max(184px, calc(env(safe-area-inset-right) + 164px)); bottom: 104px; width: 52px; height: 52px; font-size: 22px; background: linear-gradient(#3a8aaa, #123a4a); }
-body.touch.in-run #btnBurst { display: block; }
-#btnJump { right: max(30px, calc(env(safe-area-inset-right) + 10px)); bottom: 174px; width: 52px; height: 52px; font-size: 22px; background: linear-gradient(#4aaa3a, #14401a); }
-body.touch.in-run #btnJump { display: block; }
-#btnSpec { right: max(108px, calc(env(safe-area-inset-right) + 86px)); bottom: 96px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#6a3a7a, #2a1434); filter: grayscale(.6) brightness(.7); }
-#btnSpec.full { filter: none; }
-#btnUlt { right: max(180px, calc(env(safe-area-inset-right) + 160px)); bottom: 30px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#ffd23a, #a05a08); filter: grayscale(.8) brightness(.6); }
-#btnUlt.full { filter: none; box-shadow: 0 0 0 3px #ffcf4a, 0 0 20px #ffcf4a; animation: pulse .5s infinite alternate; }
-body.touch.in-run #btnSpec, body.touch.in-run #btnUlt { display: block; }
 
 /* ── flower wishes + prestige ── */
 .frow .fwish { grid-column: 2 / -1; font-size: 11px; color: #fff9; text-align: left; }

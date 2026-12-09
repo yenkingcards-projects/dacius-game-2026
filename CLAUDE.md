@@ -25,7 +25,7 @@ Debug keys (only with `?debug`, during a run):
 | `E` | start a random event |
 | `X` | +10 scales |
 
-Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F special, R ultimate, Q rage, M map. Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
+Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F special, V tree skill, R ultimate, Q rage, M map. Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
 | `G` / `D` | teleport to the guitar / CD |
 
 Other debug tools:
@@ -96,6 +96,10 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 **Add an upgrade or achievement.** Append to `UPGRADES` (then apply it in `applyMeta`) or to `DECREES` (`check(run, save)`) in `meta.js`.
 
 **Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought.
+
+**Mobile controls** are MOBA style (`index.html` `#controls`, CSS under "Touch layout", `input.js` `initTouch`): a big attack button (hold to fire when AUTO is off, drag to steer), four skills on an arc (special, burst, tree skill, ult on top), dash + jump as a spell row. Special, jump and tree skill are drag-to-aim skill shots (`input.castAim`, preview in `drawAim`); release on ✖ cancels. Place a button with `--x/--y/--s` (centre from the right/bottom, size).
+
+**Add a tree skill.** Add an entry to `TREE_SKILLS` in `cards.js` (keyed by tree). The run's leading tree gives its skill once it has `SKILL_AT` picks; new `kind`s go in `treeSkill()` in `game.js`.
 
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
 

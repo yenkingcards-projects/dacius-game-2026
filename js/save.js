@@ -1,7 +1,7 @@
 // Persistent progress (localStorage). Add a new field to DEF and it is picked up automatically.
 const KEY = 'dacius-rage-2026';
 const DEF = {
-  ducksHeld: 0, ducksDelivered: 0, brother: false, runs: 0, wins: 0, bestLevel: 0, muted: false, seenIntro: false,
+  ducksHeld: 0, ducksDelivered: 0, brother: false, runs: 0, wins: 0, bestLevel: 0, muted: false, autoAtk: true, seenIntro: false,
   scales: 0,            // 🐲 dragon scales: meta currency, mostly from Dragon's Maw
   upgrades: {},         // Royal Armoury ranks { id: rank }
   relics: {},           // easter eggs found { id: timesFound }

@@ -1,6 +1,6 @@
 // DOM overlay: HUD, card picks, dialogs, banners. Crisp text on top of the pixel canvas.
 import { portrait } from './sprites.js';
-import { CARDS, COMBOS, TREE_BONUS, treeCount, tierNeed, treeInfo, heroTrees } from './cards.js';
+import { CARDS, COMBOS, TREE_BONUS, TREE_SKILLS, treeCount, tierNeed, treeInfo, heroTrees } from './cards.js';
 import { CH, tr } from './characters.js';
 import { isTouch, fmtTime } from './util.js';
 import { EVENTS } from './events.js';
@@ -190,6 +190,14 @@ export function setAbilities(W) {
   $('#btnSpec').textContent = W.spec.icon; $('#btnUlt').textContent = W.ult.icon;
   $('#abSpec').title = `${W.spec.name}: ${W.spec.desc}`; $('#abUlt').title = `${W.ult.name}: ${W.ult.desc}`;
 }
+// Tree skill button (mobile arc) and HUD dial (V). S = TREE_SKILLS entry or null (locked), T = treeInfo.
+export function setTreeSkill(S, T) {
+  const b = $('#btnTree'), ab = $('#abTree');
+  b.textContent = S ? S.icon : '🔒'; b.classList.toggle('locked', !S); $('#abTreeI').textContent = S ? S.icon : '🔒'; ab.classList.toggle('locked', !S);
+  b.style.setProperty('--tc', S ? T.color : '#555'); b.style.setProperty('--dc', S ? T.color : '#555'); ab.style.setProperty('--dc', S ? T.color : '#555');
+  const tip = S ? `${S.name}: ${S.desc}` : 'Tree skill: take 2 cards from one skill tree to unlock it';
+  b.setAttribute('aria-label', tip); ab.title = tip;
+}
 export function infBadge(on) { $('#infBadge').classList.toggle('hidden', !on); }
 
 const hc = {};
@@ -215,12 +223,12 @@ export function hud(G) {
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
   set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = Math.max(0, G.p.jumpCdT / G.p.jumpCd);
-  for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd]]) {
+  const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;
+  for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['abTree', td, G.p.treeCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd], ['btnTree', td], ['btnSpec', sp]]) {
     const el = $('#' + id); if (!el) continue;
     el.style.setProperty('--cd', Math.min(1, f).toFixed(3)); el.classList.toggle('cool', f > 0);
     if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : '');
   }
-  const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0;
   set('abSpecCd', 'h', (sp * 100).toFixed(0) + '%'); set('abSpec', 'c', sp <= 0); set('btnSpec', 'c', sp <= 0);
   set('abUltFill', 'h', G.ult.toFixed(0) + '%'); set('abUlt', 'c', G.ult >= 100); set('btnUlt', 'c', G.ult >= 100);
   if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');
