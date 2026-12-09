@@ -222,7 +222,13 @@ export function hud(G) {
   set('hScales', 't', `${G.scales}`);
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
   set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
-  const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = Math.max(0, G.p.jumpCdT / G.p.jumpCd);
+  const jl = !G.p.canJump; // Jump Slam is locked until its card (level 10)
+  if (hc.jl !== jl) {
+    hc.jl = jl; $('#abJump').classList.toggle('locked', jl); $('#btnJump').classList.toggle('locked', jl);
+    $('#btnJump').textContent = jl ? '🔒' : '🦘'; $('#abJump span').textContent = jl ? '🔒' : '🦘';
+    $('#abJump').title = jl ? 'Jump Slam: a card for it shows up at level 10' : 'Jump Slam (C): 30s cooldown';
+  }
+  const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;
   for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['abTree', td, G.p.treeCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd], ['btnTree', td], ['btnSpec', sp]]) {
     const el = $('#' + id); if (!el) continue;

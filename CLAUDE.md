@@ -95,9 +95,9 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add an upgrade or achievement.** Append to `UPGRADES` (then apply it in `applyMeta`) or to `DECREES` (`check(run, save)`) in `meta.js`.
 
-**Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought.
+**Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought. `power: true` lists it under Hero Powers (superhero-style weapons with skill-shot specials; new `fx` go in `shotHit`/`shotEnd`/`drawShot`).
 
-**Mobile controls** are MOBA style (`index.html` `#controls`, CSS under "Touch layout", `input.js` `initTouch`): a big attack button (hold to fire when AUTO is off, drag to steer), four skills on an arc (special, burst, tree skill, ult on top), dash + jump as a spell row. Special, jump and tree skill are drag-to-aim skill shots (`input.castAim`, preview in `drawAim`); release on ✖ cancels. Place a button with `--x/--y/--s` (centre from the right/bottom, size).
+**Mobile controls** are MOBA style (`index.html` `#controls`, CSS under "Touch layout", `input.js` `initTouch`): a big attack button (hold to fire when AUTO is off, drag to steer), four skills on a tight arc ~100px from its centre (special, burst, tree skill, ult on top); a locked skill shrinks to a small grey circle (`.locked`), dash + jump as a spell row. Special, jump and tree skill are drag-to-aim skill shots (`input.castAim`, preview in `drawAim`); release on ✖ cancels. Place a button with `--x/--y/--s` (centre from the right/bottom, size).
 
 **Add a tree skill.** Add an entry to `TREE_SKILLS` in `cards.js` (keyed by tree). The run's leading tree gives its skill once it has `SKILL_AT` picks; new `kind`s go in `treeSkill()` in `game.js`.
 
@@ -115,7 +115,9 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).
 - **Orbiting buddies:** at most ONE ever orbits (`nd = Math.min(1, …)` in `game.js`). Extra copies add power, not more orbiters. The first orbit card is weighted ×0.12 in `offer()` so it's a lucky find. Don't give orbiters from relics or starting kits.
-- **Jump slam** (C, every hero, `startJump`/`updateJump` in `game.js`): leaps ~5 tiles over cliffs onto higher ground, stops at walls, clubs where it lands; landing on a foe stomps it.
+- **Jump slam** (C, every hero, `startJump`/`updateJump` in `game.js`): not a starting move. The `jump_slam` card (`gift: true`, `cards.js`) replaces one offer at every level-up from `JUMP_AT` (10) until taken. 30s cooldown, so it hits hard: leaps ~5 tiles over cliffs onto higher ground, stops at walls, big slam + wide stun where it lands; landing on a foe stomps it.
+- **Skill shots** (`skillShot`/`updateShots`/`skillReward` in `game.js`): travelling aimed projectiles for hero-power specials (`spec.kind: 'shot'`) and the Headshot tree skill. Landing one gives hitstop, a SKILL SHOT callout, ult + rage and up to half the cooldown back. Keep their cooldowns long (10–14s). Aim: drag on mobile, mouse on desktop (`shotAngle()`).
+- **Hub home:** each hub's main building (`LANDMARK` in `hub.js`) has its door at `DOOR`; walking in is how you get back to hero select. Dacius's is a hobbit hole.
 - **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend). A new hero needs a style.
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 

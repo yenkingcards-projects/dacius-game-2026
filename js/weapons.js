@@ -9,6 +9,9 @@
 //   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce|storm, drop: sprite for rain }
 //   zap: hits can arc lightning to nearby foes. reach: saber reach multiplier (big blades). len: drawn blade length
 //   shop: { cost } = traded for currency at the Trading Post (hub). Any hero can use a shop weapon once it's owned.
+//   power: true = a superhero power (own Trading Post section). draw 'palm' = energy from both hands.
+//   Skill-shot specials: spec.kind 'shot' with fx (laser|frost|goo|shield|gravity|mallet), sp (speed), range, r (hit radius),
+//   dmg (× base damage), bounce. They travel, so they have to be aimed; landing one refunds cooldown (skillShot in game.js).
 import { CH } from './characters.js';
 
 export const WEAPONS = {
@@ -141,6 +144,55 @@ Object.assign(WEAPONS, {
     spec: { name: 'Thunder Spin', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle lightning slash' },
     ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
     shop: { cost: 40 },
+  },
+  // ── Hero Powers: superhero-style weapons. Every special is a long-cooldown skill shot. ──
+  palms: {
+    name: 'Plasma Palms', icon: '🔥', color: '#ff5a2a', kind: 'gun', draw: 'palm', bullet: { col: '#ff6a3a', w: 3 }, power: true,
+    desc: 'Blast plasma from both hands. Shots pierce and set foes burning.',
+    base: (p) => { p.fireRate *= 0.8; p.baseDmg *= 1.4; p.pierce += 1; p.burn += 4; p.range *= 1.1; },
+    spec: { name: 'Solar Beam', icon: '☀️', cd: 12, kind: 'shot', fx: 'laser', sp: 640, range: 340, r: 12, dmg: 14, desc: 'Aim a searing beam that pierces everything in a long line and burns it' },
+    ult: { name: 'Supernova Stare', icon: '🔆', kind: 'sweep', desc: 'A giant laser sweeps all the way around you for 3 seconds' },
+    shop: { cost: 35 },
+  },
+  frost: {
+    name: 'Frost Fists', icon: '❄️', color: '#9ae8ff', kind: 'fists', draw: 'fists', rate: 1.5, cone: 1, dmg: 1.25, power: true,
+    desc: 'Melee. Icy punches that can freeze foes solid. Tough.',
+    base: (p) => { p.maxHp += 20; p.hp += 20; p.armor += 1; p.chill += 0.12; },
+    spec: { name: 'Glacier Spear', icon: '🧊', cd: 12, kind: 'shot', fx: 'frost', sp: 430, range: 270, r: 12, dmg: 12, desc: 'Hurl an ice spear that freezes every foe it passes, then bursts into a frost nova' },
+    ult: { name: 'Deep Freeze', icon: '🥶', kind: 'freeze', desc: 'Everything freezes for 4 seconds while you heal 30%' },
+    shop: { cost: 35 },
+  },
+  goo: {
+    name: 'Goo Slinger', icon: '🕸️', color: '#7aff5a', kind: 'gun', draw: 'palm', bullet: { col: '#8aff5a', w: 3 }, power: true,
+    desc: 'Rapid sticky goo shots. Weak alone, great at holding a crowd in place.',
+    base: (p) => { p.fireRate *= 1.25; p.baseDmg *= 0.8; p.chill += 0.05; },
+    spec: { name: 'Goo Net', icon: '🕸️', cd: 11, kind: 'shot', fx: 'goo', sp: 400, range: 290, r: 11, dmg: 8, desc: 'A goo glob that splats on the first foe into a big net that sticks everything for 3s' },
+    ult: { name: 'Goo Storm', icon: '💚', kind: 'rain', desc: 'Goo bombs rain down on every foe nearby' },
+    shop: { cost: 30 },
+  },
+  shield: {
+    name: 'Ricochet Shield', icon: '🛡️', color: '#ffcf4a', kind: 'fists', draw: 'fists', rate: 1.3, cone: 1.1, dmg: 1.4, power: true,
+    desc: 'Melee. Shield bashes. The heaviest armour in the shop.',
+    base: (p) => { p.maxHp += 40; p.hp += 40; p.armor += 3; p.speed *= 0.97; },
+    spec: { name: 'Shield Toss', icon: '🥏', cd: 10, kind: 'shot', fx: 'shield', sp: 470, range: 220, r: 10, dmg: 11, bounce: 6, desc: 'Throw your shield. It bounces between up to 7 foes, stunning each one' },
+    ult: { name: 'Shield Flurry', icon: '👊', kind: 'fury', desc: '3 seconds of untouchable shield bashing' },
+    shop: { cost: 40 },
+  },
+  gravity: {
+    name: 'Gravity Gauntlet', icon: '🌌', color: '#b07aff', kind: 'gun', draw: 'palm', bullet: { col: '#c09aff', w: 4 }, power: true,
+    desc: 'Slow, crushing gravity bolts that punch through lines of foes.',
+    base: (p) => { p.fireRate *= 0.6; p.baseDmg *= 1.9; p.pierce += 1; p.kbMul = 2; },
+    spec: { name: 'Black Hole', icon: '🕳️', cd: 14, kind: 'shot', fx: 'gravity', sp: 190, range: 210, r: 14, dmg: 6, desc: 'Launch a slow black hole. It drags foes in along its path, then implodes' },
+    ult: { name: 'Gravity Crush', icon: '🌍', kind: 'quake', desc: 'Six crushing gravity waves knock everything flying' },
+    shop: { cost: 45 },
+  },
+  mallet: {
+    name: 'Storm Mallet', icon: '🔨', color: '#7ac8ff', kind: 'hammer', draw: 'hammer', zap: true, power: true,
+    desc: 'Melee AoE. A lightning mallet: huge smashes that arc to nearby foes.',
+    base: (p) => { p.maxHp += 40; p.hp += 40; p.armor += 2; p.speed *= 0.95; p.baseDmg *= 1.1; },
+    spec: { name: 'Mallet Boomerang', icon: '🪃', cd: 10, kind: 'shot', fx: 'mallet', sp: 390, range: 210, r: 13, dmg: 10, desc: 'Hurl the mallet. It smashes through foes, then flies back and hits them again' },
+    ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
+    shop: { cost: 45 },
   },
 });
 export const weaponOpen = (save, id) => WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);

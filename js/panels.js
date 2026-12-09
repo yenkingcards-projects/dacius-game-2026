@@ -96,12 +96,14 @@ export function tradingPost() {
         return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
           ${on ? '<span class="state">Wearing</span>' : k.story && !own ? '<span class="state lock">Story reward</span>' : `<button class="btn price ${own ? 'alt' : ''}" data-s="${id}" ${!own && !can ? 'disabled' : ''}>${own ? 'Wear' : `${cur.icon} ${k.cost}`}</button>`}</div>`;
       }).join('');
-      const wps = SHOP_WEAPONS.map((id) => {
+      const wrow = (id) => {
         const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
         return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span></div>
           ${own ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>${cur.icon} ${w.shop.cost}</button>`}</div>`;
-      }).join('');
+      };
+      const wps = SHOP_WEAPONS.filter((id) => !WEAPONS[id].power).map(wrow).join(''), pows = SHOP_WEAPONS.filter((id) => WEAPONS[id].power).map(wrow).join('');
       const pn = openPanel(`${head('Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
+        <h3 class="ph3">Hero Powers</h3><div class="shop">${pows}</div>
         <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
         <h3 class="ph3">Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));

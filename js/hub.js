@@ -47,7 +47,7 @@ const BLOCK = [
   ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
-const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10]];
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
 const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
 
@@ -57,17 +57,43 @@ const TREE_CARD = (k, t) => {
     desc: `${t.desc}<br><b>${t.start}</b><br><small>🎓 Mastery ${m}/5${m ? ': ' + perks.slice(0, m).join(' · ') : ''}${m < 5 ? `<br>Next: ${perks[m]}` : ''}</small>` };
 };
 const HUBDEF = { grass: ['#5aa83a', '#62b240', '#56a036'], grassFx: ['#4a9030', '#78c450'], path: ['#cdb88c', '#b8a274', '#ddd0a8'], hedge: ['#2f6a24', '#3a7e2c', '#24561c', '#1c4416'], patio: ['#b0603a', '#8a4a2a'] };
-// Landmark in the top middle of each hero's hub (and its collision box).
-const LANDMARK = { hall: { x: 296, y: 20, w: 148, h: 74 }, castle: { x: 300, y: 24, w: 140, h: 70 }, beach: { x: 270, y: 16, w: 290, h: 40 }, swamp: { x: 360, y: 44, w: 84, h: 34 } };
+// The main building in the top middle of each hero's hub (and its collision boxes). Its door, at DOOR,
+// is how you go back to hero select. Dacius lives in a hobbit hole.
+const LANDMARK = { garden: [{ x: 300, y: 36, w: 140, h: 58 }], hall: [{ x: 296, y: 20, w: 148, h: 74 }], castle: [{ x: 300, y: 24, w: 140, h: 70 }],
+  beach: [{ x: 270, y: 16, w: 290, h: 40 }, { x: 342, y: 56, w: 56, h: 38 }], swamp: [{ x: 338, y: 50, w: 64, h: 44 }, { x: 434, y: 44, w: 84, h: 34 }] };
+const DOOR = { x: 370, y: 104 };
+const HOME = { garden: 'hobbit hole', hall: 'hall', castle: 'castle', beach: 'beach shack', swamp: 'swamp hut' };
 function decor(g, rng, st) {
   if (st === 'swamp') {
-    E(g, 402, 62, 46, 20, '#1e3a2a'); E(g, 402, 60, 42, 17, '#2a5a44'); for (let k = 0; k < 7; k++) { const x = 368 + rng() * 68, y = 52 + rng() * 16; E(g, x, y, 4, 2.4, '#5aa040'); R(g, x, y - 1, 1, 2, '#2a5a44'); }
-    for (const [x, y] of [[300, 40], [520, 46], [460, 100]]) { R(g, x - 2, y, 4, 22, '#4a3a22'); E(g, x, y - 4, 16, 10, '#2a4a1a'); E(g, x - 6, y - 8, 9, 7, '#3a5e22'); for (let k = 0; k < 5; k++) R(g, x - 12 + k * 6, y + 2, 1, 6 + (k % 3) * 3, '#6a8a4a'); }
-    for (let k = 0; k < 9; k++) { const x = 360 + rng() * 90, y = 74 + rng() * 6; R(g, x, y - 10, 1, 10, '#5a7a3a'); R(g, x - 1, y - 13, 3, 5, '#6a4020'); }
+    E(g, 476, 62, 46, 20, '#1e3a2a'); E(g, 476, 60, 42, 17, '#2a5a44'); for (let k = 0; k < 7; k++) { const x = 442 + rng() * 68, y = 52 + rng() * 16; E(g, x, y, 4, 2.4, '#5aa040'); R(g, x, y - 1, 1, 2, '#2a5a44'); }
+    for (const [x, y] of [[300, 40], [560, 46], [470, 104]]) { R(g, x - 2, y, 4, 22, '#4a3a22'); E(g, x, y - 4, 16, 10, '#2a4a1a'); E(g, x - 6, y - 8, 9, 7, '#3a5e22'); for (let k = 0; k < 5; k++) R(g, x - 12 + k * 6, y + 2, 1, 6 + (k % 3) * 3, '#6a8a4a'); }
+    for (let k = 0; k < 9; k++) { const x = 434 + rng() * 90, y = 74 + rng() * 6; R(g, x, y - 10, 1, 10, '#5a7a3a'); R(g, x - 1, y - 13, 3, 5, '#6a4020'); }
+    // ramshackle swamp hut
+    R(g, 342, 58, 56, 36, '#5a4428'); for (let y = 60; y < 94; y += 5) R(g, 342, y, 56, 1, '#3e2e1a'); R(g, 350, 58, 2, 36, '#3e2e1a'); R(g, 388, 58, 2, 36, '#3e2e1a');
+    P(g, [334, 62, 366, 34, 406, 60, 402, 64, 338, 66], '#3a5a2a'); P(g, [340, 60, 366, 38, 398, 58], '#4a7a34'); for (let k = 0; k < 10; k++) R(g, 340 + k * 6, 62 + (k % 3), 2, 4, '#2a4a1a');
+    R(g, 388, 30, 6, 16, '#6a6a5a'); R(g, 386, 28, 10, 3, '#4a4a3a'); // crooked stovepipe
+    R(g, 360, 74, 20, 20, '#2a1a0e'); E(g, 370, 74, 10, 6, '#2a1a0e'); R(g, 376, 82, 2, 2, '#c9a14a');
+    E(g, 354, 70, 4, 4, '#3e2e1a'); E(g, 354, 70, 3, 3, '#ffd86a'); E(g, 388, 72, 4, 4, '#3e2e1a'); E(g, 388, 72, 3, 3, '#ffd86a');
+  } else if (st === 'garden') { // Dacius's hobbit hole: a round green door in a grassy hill
+    g.save(); g.beginPath(); g.rect(280, 0, 180, 95); g.clip();
+    E(g, 370, 100, 81, 67, '#1e4a16'); E(g, 370, 101, 78, 64, '#3a8a2a'); E(g, 370, 104, 74, 59, '#6cc04a'); E(g, 362, 96, 50, 34, '#7ccc56');
+    for (let k = 0; k < 160; k++) { const a = Math.PI + rng() * Math.PI, r = Math.sqrt(rng()) * 0.95; R(g, 370 + Math.cos(a) * 72 * r, 104 + Math.sin(a) * 57 * r, 2, 1, rng() < 0.5 ? '#8ad866' : '#4a9a34'); }
+    for (let k = 0; k < 14; k++) { const a = Math.PI * 1.08 + rng() * Math.PI * 0.84, x = 370 + Math.cos(a) * 66, y = 102 + Math.sin(a) * 53; R(g, x, y, 2, 2, ['#ff6a8a', '#ffd23a', '#ffffff', '#b08aff'][k % 4]); }
+    E(g, 370, 80, 20, 20, '#8a8070'); E(g, 370, 80, 18, 18, '#a89e8a'); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; R(g, 370 + Math.cos(a) * 19 - 1, 80 + Math.sin(a) * 19 - 1, 2, 2, '#6a6050'); }
+    E(g, 370, 80, 15, 15, '#2e8a3a'); for (let x = 358; x < 384; x += 5) R(g, x, 66, 1, 28, '#1e6a2a'); E(g, 370, 80, 2.5, 2.5, '#ffd23a'); E(g, 369.5, 79.5, 1, 1, '#fff6a0');
+    for (const wx of [330, 410]) { E(g, wx, 72, 9, 9, '#6a4428'); E(g, wx, 72, 7, 7, '#ffe8a0'); R(g, wx - 7, 72, 14, 1, '#6a4428'); R(g, wx, 65, 1, 14, '#6a4428'); R(g, wx - 9, 82, 18, 4, '#7a4a28'); for (let k = 0; k < 5; k++) R(g, wx - 7 + k * 3.5, 80, 2, 2, k % 2 ? '#ff5a7a' : '#ffd23a'); }
+    R(g, 352, 92, 36, 3, '#9a9080');
+    g.restore();
+    R(g, 402, 30, 9, 16, '#8a6a5a'); R(g, 400, 28, 13, 3, '#5a4a3a'); for (let y = 33; y < 46; y += 4) R(g, 402, y, 9, 1, '#6a4a3a'); // chimney
+    R(g, 440, 78, 2, 16, '#5a3a20'); R(g, 435, 72, 12, 7, '#c83a2a'); R(g, 435, 72, 12, 2, '#e85a4a'); // mailbox
   } else if (st === 'beach') {
     for (let y = 16; y < 56; y += 4) R(g, 270, y, 290, 4, ['#1a5a8a', '#2a6a9a', '#3a7aaa', '#4a8aba', '#5a9aca', '#6aaad6', '#7abae0', '#8ac8e8', '#a0d8f0', '#c0e8f8'][((y - 16) / 4) | 0]);
     for (let x = 270; x < 560; x += 3) R(g, x, 54 + Math.round(Math.sin(x * 0.12) * 1.5), 3, 2, '#ffffff');
     for (const [x, y] of [[296, 100], [540, 104]]) { for (let k = 0; k < 7; k++) R(g, x + Math.round(Math.sin(k * 0.5) * 3), y - k * 4, 3, 4, '#8a5a2a'); for (const a of [-2.6, -2.0, -1.2, -0.5]) { for (let k = 0; k < 6; k++) R(g, x + 1 + Math.cos(a) * k * 2.4, y - 28 + Math.sin(a) * k * 1.2 + k * k * 0.25, 3, 2, '#2a8a3a'); } }
+    R(g, 344, 60, 52, 34, '#c8955a'); for (let x = 344; x < 396; x += 4) R(g, x, 60, 1, 34, '#a0703a'); R(g, 344, 90, 52, 4, '#8a5a2a'); // beach shack
+    P(g, [334, 64, 370, 34, 406, 64], '#d8b860'); P(g, [340, 62, 370, 38, 400, 62], '#e8cc78'); for (let x = 336; x < 406; x += 3) R(g, x, 63, 1, 4 + (x % 2), '#b8963e');
+    R(g, 362, 72, 16, 22, '#6a3a1a'); R(g, 374, 82, 2, 2, '#ffd23a'); R(g, 348, 70, 9, 8, '#5ac0e0'); R(g, 383, 70, 9, 8, '#5ac0e0'); R(g, 352, 70, 1, 8, '#fff'); R(g, 387, 70, 1, 8, '#fff');
+    R(g, 354, 50, 32, 7, '#ff6a3a'); R(g, 356, 52, 28, 1, '#fff'); R(g, 356, 54, 18, 1, '#fff'); // surf sign
     E(g, 470, 96, 13, 5, '#ff5a5a'); R(g, 469, 96, 2, 14, '#ddd'); E(g, 470, 95, 13, 3, '#ffffff'); R(g, 420, 92, 4, 16, '#ff9a3a'); R(g, 420, 92, 4, 2, '#fff');
   } else if (st === 'hall') {
     R(g, 296, 34, 148, 60, '#a8442a'); for (let y = 36; y < 94; y += 3) R(g, 296, y, 148, 1, '#8a3420');
@@ -104,7 +130,7 @@ export class Hub {
         this.spots.push({ x, y, h: rng() });
       }
     }
-    this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] ? [LANDMARK[CH.hub.style]] : []);
+    this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
     this.snow = CH.hub.style === 'castle';
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
     this.fx = [];
@@ -121,7 +147,7 @@ export class Hub {
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
-      { id: 'hero', x: 301, y: 392, r: 16, label: () => `🔄 Switch hero (playing ${CH.name})` },
+      { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
   }
@@ -198,8 +224,6 @@ export class Hub {
     if (!this.dragonsOpen()) for (let k = 0; k < 9; k++) { E(g, 420 - 18 + k * 4.5, 330 + (k % 2) * 3 + Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); E(g, 420 - 18 + k * 4.5, 354 - (k % 2) * 3 - Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); }
     // trophy shelf (garage)
     R(g, 160, 92, 46, 18, '#5a3a22'); R(g, 160, 92, 46, 2, '#8a5a32'); R(g, 160, 100, 46, 1, '#3a2414'); R(g, 160, 108, 46, 2, '#3a2414');
-    // signs
-    R(g, 300, 380, 2, 14, '#6a4228'); R(g, 290, 374, 22, 10, '#a07040'); R(g, 293, 377, 16, 1, '#5a3a20'); R(g, 293, 380, 12, 1, '#5a3a20');
   }
 
   update(dt) {
@@ -228,6 +252,8 @@ export class Hub {
       if (f.x < 30 || f.x > PW - 30 || f.y < 30 || f.y > PH - 30) f.a += Math.PI;
     }
     if (Math.random() < dt * 8) this.fx.push({ x: 95 + rand(-8, 8), y: 44, vx: rand(-4, 4), vy: -16, t: 0, max: 1.6, c: 'smoke' });
+    const chim = { garden: [406, 26], swamp: [391, 26] }[CH.hub.style];
+    if (chim && Math.random() < dt * 5) this.fx.push({ x: chim[0] + rand(-2, 2), y: chim[1], vx: rand(-3, 5), vy: -14, t: 0, max: 1.8, c: 'smoke' });
     for (const q of PORTALS) if (Math.random() < dt * 6 && (q.id !== 'dragons' || this.dragonsOpen())) { const a = rand(TAU), d = rand(30, 46); this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
     for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.grav) f.vy += f.grav * dt; if (f.t > f.max) this.fx.splice(i, 1); }
   }

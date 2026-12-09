@@ -4,7 +4,7 @@ import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
 import { HellCut, BruteCut, CdCut } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
-import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, heroTrees, treeInfo } from './cards.js';
+import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
 import { STORY } from './story.js';
@@ -121,7 +121,7 @@ export class Game {
     this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,
-      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 1.6, burstCd: 1, burstCdT: 0, jumpCd: 3.5, jumpCdT: 0, area: 1, burn: 0, explode: 0,
+      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 1.6, burstCd: 1, burstCdT: 0, jumpCd: 30, jumpCdT: 0, canJump: false, area: 1, burn: 0, explode: 0,
       lavaImmune: false, thorns: 0, rageDur: 7, baseDmg: 6, inv: 0, dashT: 0, dashCdT: 0, dvx: 0, dvy: 0, face: 1, aim: 0, fireT: 0, volleys: 0,
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
@@ -176,7 +176,7 @@ export class Game {
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
-    this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
+    this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.target = null; this.targetT = 0;
@@ -361,8 +361,9 @@ export class Game {
   }
   async doLevelUp() {
     this.busy = true;
-    const cards = offer(this, 3 + this.p.luck);
-    const c = await UI.chooseCard({ title: `Level ${this.lvl - this.pendingLv + 1}!`, sub: this.brother ? '🤜🤛' : '', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(0) });
+    const cards = offer(this, 3 + this.p.luck), lv = this.lvl - this.pendingLv + 1;
+    if (lv >= JUMP_AT && !this.p.canJump && cards.length) cards[cards.length - 1] = byId.jump_slam; // Jump Slam is offered every level-up from 10 until taken
+    const c = await UI.chooseCard({ title: `Level ${lv}!`, sub: this.brother ? '🤜🤛' : '', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(0) });
     await this.take(c); clearFlags();
     this.pendingLv--; this.busy = false;
   }
@@ -430,6 +431,7 @@ export class Game {
     this.updateEnemies(dt);
     this.updateWeapons(dt);
     this.updateBullets(dt);
+    this.updateShots(dt);
     this.updateEBullets(dt);
     this.updatePickups(dt);
     this.updateRooms(dt);
@@ -448,7 +450,7 @@ export class Game {
     this.zHint = p.zs;
     this.mAim = this.mouseAim(); this.castA = input.castAim; input.castAim = null; // a released skill shot's angle, this frame only
     if (consume('map')) this.hideMap = !this.hideMap;
-    if (consume('jump') && p.jumpCdT <= 0 && !p.mv && !p.jump && p.car <= 0) this.startJump();
+    if (consume('jump') && p.canJump && p.jumpCdT <= 0 && !p.mv && !p.jump && p.car <= 0) this.startJump();
     if (consume('dash') && p.dashCdT <= 0 && !p.mv && !p.jump) {
       const l = Math.hypot(mx, my);
       const dx = l ? mx / l : Math.cos(p.aim), dy = l ? my / l : Math.sin(p.aim);
@@ -1264,6 +1266,78 @@ export class Game {
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.golden.stun = Math.max(this.golden.stun, frz * 0.6);
     if (!quiet) { this.ring(p.x, p.y, r, '#bfe8ff'); sfx.smash(); }
   }
+  // Aim for skill shots: a drag on mobile, the mouse on desktop, otherwise the usual auto-aim.
+  shotAngle() { return this.castA ?? this.mAim ?? this.aimAngle(); }
+  // Skill shots: big aimed projectiles from hero-power specials (and the Headshot tree skill). They travel, so you
+  // have to aim them. Landing one pays off: hitstop, a SKILL SHOT callout, ult + rage and part of the cooldown back.
+  // o: { a, sp, range, r, dmg, col, fx: laser|frost|goo|shield|gravity|mallet|lance, bounce, cd: 'spec'|'tree' }
+  skillShot(o) {
+    const p = this.p;
+    this.shots.push({ x: p.x + Math.cos(o.a) * 10, y: p.y + Math.sin(o.a) * 10, z: p.zs, vx: Math.cos(o.a) * o.sp, vy: Math.sin(o.a) * o.sp, d: 0, t: 0, n: 0, ids: new Set(), trail: [], ...o });
+    p.aim = o.a; p.muzzle = 0.2; p.punch = p.punchT0 = 0.12; p.swing = 0.25; this.shake = Math.max(this.shake, 3); sfx.whoosh();
+  }
+  updateShots(dt) {
+    const p = this.p, W = this.world;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i]; s.t += dt;
+      if (s.fx === 'mallet' && !s.back && s.d >= s.range) { s.back = true; s.ids.clear(); sfx.whoosh(); } // boomerang: fly home, hitting everything again
+      if (s.back) { const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1; s.vx = (dx / d) * s.sp * 1.15; s.vy = (dy / d) * s.sp * 1.15; if (d < 12 || s.t > 3) s.done = true; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.d += Math.hypot(s.vx, s.vy) * dt; s.z += (W.hAt(s.x, s.y) * LH - s.z) * Math.min(1, dt * 5);
+      s.trail.push([s.x, s.y - s.z]); if (s.trail.length > (s.fx === 'laser' || s.fx === 'lance' ? 12 : 7)) s.trail.shift();
+      if (!s.back && (s.d >= s.range || W.tileAt(s.x, s.y) === 2)) { if (s.fx === 'mallet') { s.back = true; s.ids.clear(); } else s.done = true; }
+      if (s.fx === 'gravity') this.near(s.x, s.y, 90, (e) => { if (e.boss || e.golden || e.dead) return; const dx = s.x - e.x, dy = s.y - e.y, d = Math.hypot(dx, dy); if (d < 90 && d > 4) { e.kx += (dx / d) * 900 * dt; e.ky += (dy / d) * 900 * dt; } });
+      if (s.fx === 'gravity' && Math.random() < 0.6) { const a = rand(TAU); this.spark(s.x + Math.cos(a) * 30, s.y - s.z - 10 + Math.sin(a) * 18, 1, s.col, 0, 0.3, 2, true, 0, -Math.cos(a) * 90, -Math.sin(a) * 60); }
+      const hit = (e) => {
+        if (s.done || e.dead || s.ids.has(e) || Math.hypot(e.x - s.x, e.y - s.y) > s.r + e.r) return;
+        s.ids.add(e); s.n++; this.shotHit(s, e);
+      };
+      if (!s.done) { this.near(s.x, s.y, s.r + 30, hit); if (this.boss && !this.boss.dead) hit(this.boss); }
+      if (s.done) { this.shotEnd(s); this.shots.splice(i, 1); }
+    }
+  }
+  shotHit(s, e) {
+    const p = this.p, crit = s.fx === 'lance' || s.fx === 'laser';
+    this.hurt(e, s.dmg, { canCrit: true, forceCrit: crit, kb: s.fx === 'gravity' ? 0 : 130, kbA: Math.atan2(s.vy, s.vx), color: s.col });
+    if (!e.boss && !e.golden) {
+      if (s.fx === 'frost') e.frz = Math.max(e.frz || 0, this.time + 2.5);
+      if (s.fx === 'shield' || s.fx === 'mallet') e.frz = Math.max(e.frz || 0, this.time + 0.8);
+    }
+    if (s.fx === 'laser' && !e.dead) { e.burnT = 3; e.burnDps = Math.max(e.burnDps || 0, p.baseDmg * 2); }
+    if (s.fx === 'mallet' && this.wpn.zap) this.zap(e, s.dmg * 0.5);
+    this.burst(e.x, e.y - (e.hy || 6), 6, s.col, 90, 0.3); sfx.hit();
+    if (s.fx === 'goo') s.done = true;
+    if (s.fx === 'shield') { // ricochet to the nearest foe it hasn't hit yet
+      let nx = null, nd = 150 * 150;
+      if (s.bounce > 0) this.near(e.x, e.y, 150, (o) => { if (o.dead || o.golden || s.ids.has(o)) return; const d2 = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d2 < nd) { nd = d2; nx = o; } });
+      if (nx) { s.bounce--; s.d = 0; s.x = e.x; s.y = e.y; const a = Math.atan2(nx.y - e.y, nx.x - e.x); s.vx = Math.cos(a) * s.sp; s.vy = Math.sin(a) * s.sp; this.ring(e.x, e.y, 12, s.col); }
+      else s.done = true;
+    }
+  }
+  shotEnd(s) {
+    const p = this.p; this.zHint = s.z;
+    if (s.fx === 'goo') { // a sticky net where it splats
+      const R = 64 * p.area, ids = new Set(s.ids); s.n += this.meleeHit(s.x, s.y, R, s.dmg * 0.5, 0, { ids, quiet: true });
+      this.near(s.x, s.y, R + 12, (e) => { if (!e.boss && !e.golden && Math.hypot(e.x - s.x, e.y - s.y) < R + e.r) e.frz = Math.max(e.frz || 0, this.time + 3); });
+      this.ring(s.x, s.y, R, s.col); this.ring(s.x, s.y, R * 0.6, '#d8ffc8'); this.burst(s.x, s.y, 20, s.col, 120, 0.6); sfx.smash();
+    } else if (s.fx === 'frost') {
+      const R = 54 * p.area, ids = new Set(s.ids); s.n += this.meleeHit(s.x, s.y, R, s.dmg * 0.6, 60, { ids, quiet: true });
+      this.near(s.x, s.y, R + 12, (e) => { if (!e.boss && !e.golden && Math.hypot(e.x - s.x, e.y - s.y) < R + e.r) e.frz = Math.max(e.frz || 0, this.time + 2); });
+      this.ring(s.x, s.y, R, s.col); this.burst(s.x, s.y, 18, '#e8faff', 120, 0.6); sfx.smash();
+    } else if (s.fx === 'gravity') { // implode
+      const R = 76 * p.area, ids = new Set(); s.n += this.meleeHit(s.x, s.y, R, s.dmg * 3, 0, { ids, crit: true });
+      this.ring(s.x, s.y, R, s.col); this.ring(s.x, s.y, R * 0.5, '#ffffff'); this.burst(s.x, s.y, 26, s.col, 160, 0.6); this.shake = Math.max(this.shake, 7); sfx.boom();
+    }
+    this.zHint = p.zs;
+    if (s.n) this.skillReward(s.n, s.col, s.cd);
+  }
+  skillReward(n, col, cd) {
+    const p = this.p, big = n >= 4, back = Math.min(0.5, 0.12 * n); // up to half the cooldown back
+    this.stop(big ? 0.09 : 0.06); this.shake = Math.max(this.shake, big ? 8 : 5);
+    this.text(p.x, p.y - 46, 0, big ? '#ffffff' : col, true, big ? `🎯 PERFECT SHOT ×${n}!` : `🎯 SKILL SHOT${n > 1 ? ' ×' + n : ''}!`);
+    if (cd === 'spec') p.specCdT *= 1 - back; else if (cd === 'tree') p.treeCdT *= 1 - back;
+    this.ult = Math.min(100, this.ult + 3 * n * p.ultGain); if (!this.rageOn) this.rage = Math.min(100, this.rage + 2 * n * p.rageGain);
+    sfx.skill(); if (big) this.ring(p.x, p.y, 40, col);
+  }
   // E: Burst, a shockwave around you on a short cooldown (always shorter than the dash)
   // Jump Slam (C, every hero): leap up to ~5 tiles, over cliffs and onto higher ground, and club everything
   // where you land. Landing right on a foe stomps it (double damage, frozen). Falling from higher up hits harder.
@@ -1289,16 +1363,18 @@ export class Game {
     const i = w.idx(p.x, p.y);
     if (i >= 0) p.lv = w.st[i] ? (w.sk[i] ? w.hi[i] : w.lo[i]) : w.hgt[i];
     w.collide(p); p.zs = w.zAt(p.x, p.y, p.lv); this.zHint = p.zs;
-    const drop = Math.max(0, j.z0 - j.z1) / LH, dmg = (26 + this.lvl * 5) * (1 + 0.4 * drop) * (p.lv > 0 ? 1.25 : 1), r = 44 * p.area;
+    const drop = Math.max(0, j.z0 - j.z1) / LH, dmg = (70 + this.lvl * 12 + p.baseDmg * 10) * (1 + 0.4 * drop) * (p.lv > 0 ? 1.25 : 1), r = 64 * p.area;
     this.near(p.x, p.y, 20, (en) => { // stomp whoever we landed on
       if (en.boss || en.golden || Math.hypot(en.x - p.x, en.y - p.y) > en.r + 6) return;
       this.hurt(en, dmg, { kb: 60 }); en.frz = Math.max(en.frz || 0, this.time + 0.8); this.text(en.x, en.y - 18, 0, '#8aff6a', true, 'STOMP!');
     });
-    this.aoe(p.x, p.y, r, dmg, 200);
+    this.aoe(p.x, p.y, r, dmg, 260);
+    this.near(p.x, p.y, r * 1.5 + 12, (en) => { if (!en.boss && !en.golden && Math.hypot(en.x - p.x, en.y - p.y) < r * 1.5) en.frz = Math.max(en.frz || 0, this.time + 1.2); }); // the shockwave stuns a wider ring
+    this.ring(p.x, p.y, r * 1.5, '#d8ffc8');
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.golden.stun = Math.max(this.golden.stun, 1);
     this.ring(p.x, p.y, r, '#8aff6a'); this.ring(p.x, p.y, r * 0.6, '#ffffff');
     this.burst(p.x, p.y, 18, '#c8b088', 120, 0.5);
-    this.shake = 5 + drop * 2; this.stop(0.05); sfx.smash();
+    this.shake = 9 + drop * 2; this.stop(0.08); sfx.smash(); sfx.boom();
   }
   burstCdMax() { return Math.min(this.p.burstCd, this.p.dashCd * 0.8); }
   burstAttack() {
@@ -1353,30 +1429,30 @@ export class Game {
   }
   treeSkill() {
     const p = this.p, k = this.tskill, S = TREE_SKILLS[k], col = treeInfo(k).color, pw = 1 + 0.15 * Math.max(0, treeCount(this, k) - SKILL_AT);
-    const a = this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a), D = p.baseDmg * pw;
+    const a = S.aim ? this.shotAngle() : this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a), D = p.baseDmg * pw;
     p.treeCdT = S.cd; if (S.aim) p.aim = a;
     this.text(p.x, p.y - 34, 0, col, true, S.icon + ' ' + S.name);
     const sk = S.kind;
-    if (sk === 'volley') { for (let i = 0; i < 12; i++) this.bullet(p.x, p.y - 11, a + (i - 5.5) * 0.05, 1.4 * pw, p.zs, false, { pierce: p.pierce + 4 }); p.muzzle = 0.2; this.shake = 4; sfx.boom(); }
-    else if (sk === 'ricochet') { for (let i = 0; i < 5; i++) this.bullet(p.x, p.y - 11, a + (i - 2) * 0.18, 1.8 * pw, p.zs, false, { bounce: 4 }); p.muzzle = 0.15; sfx.boom(); }
+    if (sk === 'volley') { for (let i = 0; i < 18; i++) this.bullet(p.x, p.y - 11, a + (i - 8.5) * 0.04, 2.2 * pw, p.zs, false, { pierce: p.pierce + 5 }); p.muzzle = 0.2; this.shake = 5; sfx.boom(); }
+    else if (sk === 'ricochet') { for (let i = 0; i < 7; i++) this.bullet(p.x, p.y - 11, a + (i - 3) * 0.15, 2.6 * pw, p.zs, false, { bounce: 5 }); p.muzzle = 0.15; sfx.boom(); }
     else if (sk === 'quake') { const R = 80 * p.area; this.meleeHit(p.x, p.y, R, D * 8, 220); this.clap(R, 0, 1.5, true); this.ring(p.x, p.y, R, col); this.ring(p.x, p.y, R * 0.6, '#fff'); this.burst(p.x, p.y, 22, '#c9a07a', 140, 0.6); p.swing = 0.25; this.shake = 7; sfx.boom(); }
     else if (sk === 'flame') {
       const R = 110 * p.area, ids = new Set();
-      this.meleeHit(p.x, p.y, R, D * 5, 90, { cone: 0.55, a, ids, quiet: true });
+      this.meleeHit(p.x, p.y, R, D * 8, 90, { cone: 0.55, a, ids, quiet: true });
       for (const e of ids) if (!e.dead) { e.burnT = 3; e.burnDps = Math.max(e.burnDps || 0, (6 + p.burn) * pw); }
+      if (ids.size) this.skillReward(ids.size, col, 'tree');
       for (let i = 0; i < 26; i++) { const aa = a + rand(-0.5, 0.5), v = rand(140, 320); this.spark(p.x + ca * 8, p.y - 10 + sa * 8, 1, pick(['#ffcf4a', '#ff7a1a', '#ff3a1a', col]), 0, 0.45, 3, true, -40, Math.cos(aa) * v, Math.sin(aa) * v); }
       this.shake = 3; sfx.boom();
-    } else if (sk === 'snipe') {
-      const ids = new Set(), L2 = 320; for (let i = 1; i <= 16; i++) this.meleeHit(p.x + ca * i * 20, p.y + sa * i * 20, 14, D * 12, 120, { ids, crit: true });
-      this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.3, c: col }); p.muzzle = 0.2; this.shake = 6; sfx.boom();
-    } else if (sk === 'smite') {
+    } else if (sk === 'snipe') { this.skillShot({ a, sp: 760, range: 360, r: 12, dmg: D * 18, col, fx: 'lance', cd: 'tree' }); sfx.boom(); }
+    else if (sk === 'smite') {
       const tg = this.castA == null && this.target && !this.target.dead ? this.target : null, d = tg ? 0 : 110;
       const x = tg ? tg.x : p.x + ca * d, y = tg ? tg.y : p.y + sa * d, R = 42 * p.area;
-      this.meleeHit(x, y, R, D * 10, 80, { crit: true });
+      const n = this.meleeHit(x, y, R, D * 15, 80, { crit: true }); if (n) this.skillReward(n, col, 'tree');
       for (let i = 0; i < 3; i++) { const bx = x + rand(-R, R) * 0.6, by = y + rand(-R, R) * 0.4; this.bolts.push({ pts: [[bx + rand(-10, 10), by - 130], [bx + rand(-8, 8), by - 70], [bx + rand(-6, 6), by - 30], [bx, by]], t: 0.2, c: col }); }
       this.ring(x, y, R, col); this.burst(x, y, 14, col, 120, 0.5); this.shake = 5; sfx.smash();
     } else if (sk === 'wave') {
-      const ids = new Set(); for (let i = 1; i <= 8; i++) { const x = p.x + ca * i * 16, y = p.y + sa * i * 16; this.meleeHit(x, y, 18 + i * 3, D * 5, 260, { ids, quiet: true }); if (i % 2 === 0) this.ring(x, y, 14 + i * 3, col); }
+      const ids = new Set(); for (let i = 1; i <= 8; i++) { const x = p.x + ca * i * 16, y = p.y + sa * i * 16; this.meleeHit(x, y, 18 + i * 3, D * 8, 260, { ids, quiet: true }); if (i % 2 === 0) this.ring(x, y, 14 + i * 3, col); }
+      if (ids.size) this.skillReward(ids.size, col, 'tree');
       this.burst(p.x + ca * 60, p.y + sa * 60, 20, '#bfe8ff', 160, 0.5); this.shake = 4; sfx.smash();
     } else if (sk === 'fort') { p.inv = Math.max(p.inv, 1.6); this.heal(p.maxHp * 0.15 * pw); this.aoe(p.x, p.y, 70 * p.area, 10 + this.lvl * 2, 240); this.ring(p.x, p.y, 70 * p.area, col); sfx.smash(); }
     else if (sk === 'heal') { this.heal(p.maxHp * 0.3 * pw); p.inv = Math.max(p.inv, 0.8); this.ring(p.x, p.y, 60, col); for (let i = 0; i < 16; i++) this.spark(p.x + rand(-14, 14), p.y - rand(0, 30), 1, pick([col, '#ffffff']), 20, 0.7, 2, true, -60); sfx.relic(); }
@@ -1388,7 +1464,8 @@ export class Game {
     p.specCdT = W.spec.cd * p.specMul;
     this.text(p.x, p.y - 34, 0, '#ffe07a', true, W.spec.icon + ' ' + W.spec.name);
     const sk = W.spec.kind;
-    if (sk === 'noscope') { for (let r = 0; r < 2; r++) for (let k = 0; k < 20; k++) this.bullet(p.x, p.y - 11, (k / 20) * TAU + r * 0.15, 1.6, p.zs, true); p.spin = 0.4; this.shake = 4; sfx.boom(); }
+    if (sk === 'shot') { const S = W.spec; this.skillShot({ a: this.shotAngle(), sp: S.sp, range: S.range, r: S.r, dmg: p.baseDmg * S.dmg, col: W.color, fx: S.fx, bounce: S.bounce || 0, cd: 'spec' }); }
+    else if (sk === 'noscope') { for (let r = 0; r < 2; r++) for (let k = 0; k < 20; k++) this.bullet(p.x, p.y - 11, (k / 20) * TAU + r * 0.15, 1.6, p.zs, true); p.spin = 0.4; this.shake = 4; sfx.boom(); }
     else if (sk === 'trick') { for (let k = 0; k < 6; k++) this.bullet(p.x, p.y - 11, a + (k - 2.5) * 0.2, 2.2, p.zs, false, { bounce: 4 }); p.muzzle = 0.15; sfx.boom(); }
     else if (sk === 'nova') { for (let k = 0; k < 52; k++) this.bullet(p.x, p.y - 11, (k / 52) * TAU, 1.3, p.zs, false, { look: W.bullet && W.bullet.look, pierce: p.pierce + 3 }); this.shake = 4; sfx.boom(); }
     else if (sk === 'beam') {
@@ -1421,7 +1498,7 @@ export class Game {
     UI.banner(`${W.ult.icon} ${W.ult.name.toUpperCase()}!`, '', 1400, 'rage');
     const uk = W.ult.kind;
     this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: W.ult.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
-      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : { k: 'freeze', t: 4, acc: 0 };
+      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : uk === 'sweep' ? { k: 'sweep', t: 3, acc: 0, a: p.aim } : { k: 'freeze', t: 4, acc: 0 };
     if (uk === 'freeze') { for (const e of this.enemies) if (!e.boss && !e.dead) e.frz = this.time + 4; if (this.golden) this.golden.stun = 3; this.heal(p.maxHp * 0.3, true); this.ring(p.x, p.y, 200, '#bfefff'); }
     this.ring(p.x, p.y, 70, '#ffe07a');
   }
@@ -1464,6 +1541,14 @@ export class Game {
           this.burst(e.x, e.y - 4, 6, '#9af0ff', 80, 0.35);
         }
         if (Math.random() < 0.5) sfx.smash(); this.shake = Math.max(this.shake, 2);
+      }
+      else if (f.k === 'sweep' && f.acc <= 0) { // a giant laser turning a full circle and a half
+        f.acc = 0.05; f.a += 0.16; p.aim = f.a; const ca = Math.cos(f.a), sa = Math.sin(f.a), ids = new Set(), L2 = 230, c = this.wpn.color;
+        for (let k = 1; k <= 13; k++) this.meleeHit(p.x + ca * k * 18, p.y + sa * k * 18, 14, p.baseDmg * 2.2, 40, { ids, quiet: true });
+        for (const e of ids) if (!e.dead) { e.burnT = 2; e.burnDps = Math.max(e.burnDps || 0, p.baseDmg); }
+        this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.07, c, w: 6 });
+        this.spark(p.x + ca * rand(20, L2), p.y - 11 + sa * rand(20, L2), 1, pick([c, '#ffffff', '#ffcf4a']), 40, 0.3, 2, true);
+        p.muzzle = 0.06; this.shake = Math.max(this.shake, 2);
       }
       else if (f.k === 'bounce' && f.acc <= 0 && f.n < 3) { f.acc = 0.4; f.n++; for (let k = 0; k < 14; k++) this.bullet(p.x, p.y - 11, (k / 14) * TAU + f.n * 0.2, 1.6, p.zs, false, { look: 'ball', bounce: 6 }); sfx.boom(); }
       else if (f.k === 'quake' && f.acc <= 0 && f.n < 6) {
@@ -1727,10 +1812,11 @@ export class Game {
     ctx.globalAlpha = 1;
     for (const r of this.rockets) { const y = r.y - p.zs; ctx.fillStyle = '#ddd'; ctx.fillRect(r.x - 2, y - 2, 4, 4); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(r.x - 1, y - 1, 2, 2); }
     for (const n of this.nades) { const k = n.t / n.dur, x = lerp(n.sx, n.tx, k), y = lerp(n.sy - p.zs, n.ty - zt(n.tx, n.ty), k) - Math.sin(k * Math.PI) * 40; ctx.fillStyle = '#4a6a2a'; ctx.fillRect(x - 2, y - 2, 5, 5); }
+    for (const s of this.shots) this.drawShot(ctx, s);
     for (const r of this.rings) { const k = r.t / 0.35; ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.c; ctx.lineWidth = 3 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(r.x, r.y - r.z, r.r * (0.3 + 0.7 * k), r.r * 0.6 * (0.3 + 0.7 * k), 0, 0, TAU); ctx.stroke(); }
     ctx.globalAlpha = 1;
     for (const b of this.bolts) {
-      ctx.strokeStyle = b.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.pts[0][0], b.pts[0][1] - p.zs);
+      ctx.strokeStyle = b.c; ctx.lineWidth = b.w || 2; ctx.beginPath(); ctx.moveTo(b.pts[0][0], b.pts[0][1] - p.zs);
       for (let i = 1; i < b.pts.length; i++) { const [x0, y0] = b.pts[i - 1], [x1, y1] = b.pts[i]; ctx.lineTo((x0 + x1) / 2 + rand(-6, 6), (y0 + y1) / 2 + rand(-6, 6) - p.zs); ctx.lineTo(x1, y1 - zt(x1, y1 + 10)); }
       ctx.stroke();
     }
@@ -1805,6 +1891,21 @@ export class Game {
     this.aoe(p.x, p.y, 130 * p.area, 60 + this.lvl * 4, 260); this.ring(p.x, p.y, 130 * p.area, '#ffcf4a'); this.burst(p.x, p.y - 10, 40, '#ff7a1a', 180, 0.7);
     UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Tap your face!' : 'Press Q!', 2200, 'rage');
   }
+  drawShot(ctx, s) {
+    const x = s.x, y = s.y - s.z - 10, a = Math.atan2(s.vy, s.vx), c = s.col, tr = s.trail;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let k = 1; k < tr.length; k++) { ctx.globalAlpha = (k / tr.length) * 0.6; ctx.strokeStyle = c; ctx.lineWidth = s.r * (s.fx === 'laser' || s.fx === 'lance' ? 0.7 : 1) * (k / tr.length); ctx.beginPath(); ctx.moveTo(tr[k - 1][0], tr[k - 1][1] - 10); ctx.lineTo(tr[k][0], tr[k][1] - 10); ctx.stroke(); }
+    ctx.globalAlpha = 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, s.r * 1.4 + Math.sin(s.t * 30) * 1.5, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.translate(x, y);
+    if (s.fx === 'shield') { ctx.rotate(s.t * 18); ctx.fillStyle = '#8a5a1a'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff6c0'; ctx.fillRect(-1, -6, 2, 12); ctx.fillRect(-6, -1, 12, 2); ctx.fillStyle = '#c87a1a'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, TAU); ctx.fill(); }
+    else if (s.fx === 'mallet') { ctx.rotate(s.t * 20); ctx.fillStyle = '#6a4428'; ctx.fillRect(-1.5, -2, 3, 14); ctx.fillStyle = '#8a9aaa'; ctx.fillRect(-7, -8, 14, 8); ctx.fillStyle = '#c8d8e8'; ctx.fillRect(-7, -8, 14, 2); ctx.fillStyle = c; ctx.fillRect(-2, -6, 4, 4); }
+    else if (s.fx === 'frost') { ctx.rotate(a); ctx.fillStyle = '#e8faff'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -4); ctx.lineTo(-10, 0); ctx.lineTo(-6, 4); ctx.closePath(); ctx.fill(); ctx.fillStyle = c; ctx.fillRect(-6, -1, 14, 2); }
+    else if (s.fx === 'gravity') { ctx.fillStyle = '#0a0414'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, s.t * 6, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 9, s.t * 9, s.t * 9 + 2); ctx.stroke(); }
+    else if (s.fx === 'goo') { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, 0, 7 + Math.sin(s.t * 20), 6 - Math.sin(s.t * 20), a, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8ffd8'; ctx.fillRect(-3, -3, 2, 2); }
+    else { ctx.rotate(a); ctx.fillStyle = '#ffffff'; ctx.fillRect(-10, -2, 20, 4); ctx.fillStyle = c; ctx.fillRect(-14, -1, 26, 2); } // laser + lance
+    ctx.restore();
+  }
   drawPlayer(ctx) {
     const p = this.p, y = p.y - p.zs;
     if (input.aiming) this.drawAim(ctx, p, y);
@@ -1834,10 +1935,11 @@ export class Game {
   // skill-shot preview while a thumb drags a skill button: arrow for aimed skills, landing ring for the jump
   drawAim(ctx, p, y) {
     const f = input.aiming, a = input.aim, S = f === 'tree' && this.tskill ? TREE_SKILLS[this.tskill] : null;
+    if ((f === 'jump' && !p.canJump) || (f === 'tree' && !S)) return;
     ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = ctx.fillStyle = S ? treeInfo(this.tskill).color : f === 'jump' ? '#8aff6a' : '#ffe07a'; ctx.lineWidth = 2;
     const cy = y - 8;
     if (a === null || (f === 'tree' && S && !S.aim)) { ctx.beginPath(); ctx.arc(p.x, cy, (S && S.kind === 'quake' ? 80 : 56) * p.area, 0, TAU); ctx.stroke(); }
-    else if (f === 'jump') { const d = 84, x = p.x + Math.cos(a) * d, yy = cy + Math.sin(a) * d; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(x, yy); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, yy, 44 * p.area, 0, TAU); ctx.stroke(); }
+    else if (f === 'jump') { const d = 84, x = p.x + Math.cos(a) * d, yy = cy + Math.sin(a) * d; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(x, yy); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, yy, 64 * p.area, 0, TAU); ctx.stroke(); }
     else if (S && S.kind === 'flame') { ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.arc(p.x, cy, 110 * p.area, a - 0.55, a + 0.55); ctx.closePath(); ctx.globalAlpha = 0.22; ctx.fill(); }
     else if (S && S.kind === 'smite') { ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * 110, cy + Math.sin(a) * 110, 42 * p.area, 0, TAU); ctx.stroke(); }
     else { const L = 140, x = p.x + Math.cos(a) * L, yy = cy + Math.sin(a) * L; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(x, yy); ctx.stroke();
@@ -1846,7 +1948,7 @@ export class Game {
   }
   // little cooldown dials under the hero: dash (orange, left) and burst (blue, right) fill clockwise as they recharge
   drawDials(ctx, p, y) {
-    const d = [[p.dashCdT / p.dashCd, '#ffb04a', -11], [p.jumpCdT / p.jumpCd, '#8aff6a', 0], [p.burstCdT / this.burstCdMax(), '#7ae0ff', 11]];
+    const d = [[p.dashCdT / p.dashCd, '#ffb04a', -11], [p.canJump ? p.jumpCdT / p.jumpCd : 0, '#8aff6a', 0], [p.burstCdT / this.burstCdMax(), '#7ae0ff', 11]];
     for (const [f, c, ox] of d) {
       if (f <= 0) continue;
       const x = p.x + ox, yy = y + 9;
@@ -1883,6 +1985,14 @@ export class Game {
       const h = [near[0] + Math.cos(a) * (4 + 6 * k), near[1] + 5 + Math.sin(a) * 4 - 4 * (1 - k) + sway];
       arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho); hand(h);
       spr(ctx, 'b_' + this.wpn.bullet.look, h[0] + Math.cos(a) * 3, h[1] + 4, 0, flip, false, 1.3);
+    } else if (dw === 'palm') { // energy powers: both palms push toward the aim, a glowing ball between them
+      const a = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, k = clamp(p.muzzle / 0.06, 0, 1), ca = Math.cos(a), sa = Math.sin(a), ext = 8 + 4 * k;
+      const cx = p.x + ca * ext, cy = shY + 7 + sa * ext * 0.6 + sway * 0.5, h1 = [cx - sa * 3 - ca * 2, cy + ca * 2], h2 = [cx + sa * 3 - ca * 2, cy - ca * 2];
+      arm(off, h1, -fs); arm(near, h2, fs); caps();
+      const bx = cx + ca * 4, by = cy + sa * 3, c = this.wpn.color;
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c + '77'; ctx.beginPath(); ctx.arc(bx, by, 4.5 + k * 3 + Math.sin(this.time * 12), 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 1.8 + k, 0, TAU); ctx.fill();
+      hand(h1); hand(h2);
     } else if (dw === 'gun2') { // a shotgun in each hand, grip in the fist
       const a = p.aim, ys = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), kick = p.muzzle > 0 ? 1.5 : 0;
       for (const [sh, side, f, dy] of [[off, -fs, 0.7, 11], [near, fs, 1, 5]]) { // off gun lower, behind the hip, so both barrels show

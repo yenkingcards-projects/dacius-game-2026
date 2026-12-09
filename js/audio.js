@@ -82,6 +82,7 @@ export const sfx = {
   honk() { if (!ac) return; const t = ac.currentTime; [0, 0.22].forEach((d) => { tone(349, 0.18, 'square', 0.12, 0, sfxG, t + d); tone(440, 0.18, 'square', 0.1, 0, sfxG, t + d); }); },
   relic() { if (!ac || !thr('r', 60)) return; const t = ac.currentTime; [0, 7, 12, 16].forEach((n, i) => tone(660 * Math.pow(2, n / 12), 0.1, 'triangle', 0.09, 0, sfxG, t + i * 0.05)); },
   portal() { if (!ac) return; tone(110, 1.2, 'sawtooth', 0.15, 440); noise(1, 0.15, 1200, 'bandpass'); },
+  skill() { if (!ac || !thr('ss', 120)) return; const t = ac.currentTime; [0, 7, 12, 19].forEach((n, i) => tone(784 * Math.pow(2, n / 12), 0.12, 'square', 0.07, 0, sfxG, t + i * 0.05)); },
   heart() { if (!ac) return; tone(660, 0.1, 'triangle', 0.1, 990); },
   grow() { if (!ac) return; const t = ac.currentTime; [0, 2, 4, 7, 9, 12].forEach((n, i) => tone(392 * Math.pow(2, n / 12), 0.18, 'triangle', 0.1, 0, sfxG, t + i * 0.09)); },
 };
