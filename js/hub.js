@@ -282,7 +282,7 @@ export class Hub {
       } else if (id === 'trade') {
         if (await tradingPost()) applyHeroSprites(CH);
       } else if (id === 'fountain') {
-        await records();
+        if (await records() === 'prestige') { this.bake(); UI.banner(`⭐ PRESTIGE ${save.prestige}`, 'Foes are faster and tougher now. Good luck!', 3200, 'win'); }
       } else if (id === 'sedan') {
         sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
       } else if (id === 'hero') {

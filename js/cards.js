@@ -14,7 +14,7 @@ export const TREES = {
   // Barnold
   scripture: { name: 'Scripture', icon: '📖', color: '#ffe07a', desc: 'Read the Word: holy smites, pillars of fire, the sword of the Spirit.', start: 'Starts with Smite.', kit: (G) => { G.w.lightning = 1; }, open: ['verse', 'pillar'] },
   prayer: { name: 'Prayer', icon: '🙏', color: '#9ad8ff', desc: 'Healing, shields of faith and a guardian angel.', start: 'Starts with +1 HP/s regen.', kit: (G, p) => { p.regen += 1; }, open: ['grace', 'fasting'] },
-  service: { name: 'Acts of Service', icon: '🤝', color: '#ff9a5a', desc: 'Helping hands: orbiting footballs, dance breaks, carpools and chill.', start: 'Starts with a Team Huddle football.', kit: (G) => { G.w.ducks = 1; }, open: ['hands', 'dancebreak'] },
+  service: { name: 'Acts of Service', icon: '🤝', color: '#ff9a5a', desc: 'Helping hands: orbiting footballs, dance breaks, carpools and chill.', start: 'Starts with +1 armour.', kit: (G, p) => { p.armor++; }, open: ['hands', 'dancebreak'] },
   // Thrillhouse: six gem paths, three tiers each
   amber: { name: 'Amber', icon: '🟠', color: '#ffb02e', desc: 'Warm and sticky: burning hits, fossilizing freezes, sun flamers.', start: 'Hits burn (+4/s).', kit: (G, p) => { p.burn += 4; }, open: ['am_glow', 'am_sun'] },
   amethyst: { name: 'Amethyst', icon: '🟣', color: '#c08aff', desc: 'Arcane focus: chain lightning and violet storms.', start: 'Starts with Arcane Shard lightning.', kit: (G) => { G.w.lightning = 1; }, open: ['at_focus', 'at_storm'] },
@@ -72,7 +72,7 @@ export const CARDS = [
   // ── LADDER STALL (Wherescuba) ──
   { id: 'ls_hp', tree: 'stall', tier: 1, rar: 'common', max: 5, icon: '🪜', name: 'Top of the Ladder', desc: '+20 max HP, heal 20', apply: (G, p) => { p.maxHp += 20; G.heal(20, true); } },
   { id: 'ls_plate', tree: 'stall', tier: 1, rar: 'common', max: 5, icon: '🦺', name: 'Plate Carrier', desc: '+1 armour, +5% damage', apply: (G, p) => { p.armor++; p.dmgMul *= 1.05; } },
-  { id: 'catsquad', tree: 'stall', tier: 2, rar: 'epic', max: 5, icon: '🐈', name: 'Cat Squad', desc: 'Cats orbit you and swat bots. +1 cat per level.', apply: (G) => { G.w.ducks++; } },
+  { id: 'catsquad', tree: 'stall', tier: 2, rar: 'epic', max: 5, icon: '🐈', name: 'Cat Squad', desc: 'A cat orbits you and swats bots. Each level swats harder.', apply: (G) => { G.w.ducks++; } },
   { id: 'ls_snack', tree: 'stall', tier: 2, rar: 'rare', max: 3, icon: '🥤', name: 'Snack Break', desc: '+0.8 HP/s regen', apply: (G, p) => { p.regen += 0.8; } },
   { id: 'camper', tree: 'stall', tier: 3, rar: 'rare', max: 3, icon: '⛺', name: 'Camper', desc: '+20% damage, +15% range', apply: (G, p) => { p.dmgMul *= 1.2; p.range *= 1.15; } },
   { id: 'spray', tree: 'stall', tier: 3, rar: 'epic', max: 5, icon: '💦', name: 'Spray Bottle', desc: 'A spritz shockwave knocks bots back (works on bad cats too).', apply: (G) => { G.w.pound++; } },
@@ -96,11 +96,11 @@ export const CARDS = [
   // ── ACTS OF SERVICE (Barnold) ──
   { id: 'hands', tree: 'service', tier: 1, rar: 'common', max: 4, icon: '🤲', name: 'Helping Hands', desc: '+40% pickup range', apply: (G, p) => { p.pickup *= 1.4; } },
   { id: 'volunteer', tree: 'service', tier: 1, rar: 'common', max: 3, icon: '🙋', name: 'Volunteer', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
-  { id: 'huddle', tree: 'service', tier: 2, rar: 'rare', max: 5, icon: '🏈', name: 'Team Huddle', desc: '+1 orbiting football that bonks goblins.', apply: (G) => { G.w.ducks++; } },
+  { id: 'huddle', tree: 'service', tier: 2, rar: 'rare', max: 5, icon: '🏈', name: 'Team Huddle', desc: 'An orbiting football bonks goblins. Each level bonks harder.', apply: (G) => { G.w.ducks++; } },
   { id: 'netflix', tree: 'service', tier: 2, rar: 'epic', max: 1, icon: '🍿', name: 'Netflix & Chill', desc: 'Everybody chills: goblins move 20% slower and hits can freeze (8%).', apply: (G, p) => { G.slow *= 0.8; p.chill += 0.08; } },
   { id: 'dancebreak', tree: 'service', tier: 3, rar: 'epic', max: 5, icon: '🕺', name: 'Dance Break', desc: 'Bust a move: a dance pulse stuns goblins around you. Bigger per level.', apply: (G) => { G.w.laugh++; } },
   { id: 'carpool', tree: 'service', tier: 3, rar: 'rare', max: 3, icon: '🚐', name: 'Carpool', desc: '+12% move speed, dash cooldown −20%', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.8; } },
-  { id: 'servant', tree: 'service', tier: 4, rar: 'legendary', max: 1, icon: '👐', name: 'Servant Leader', desc: '+2 orbiting footballs, heal 1 HP per kill, +25% damage.', apply: (G, p) => { G.w.ducks += 2; p.killHeal += 1; p.dmgMul *= 1.25; } },
+  { id: 'servant', tree: 'service', tier: 4, rar: 'legendary', max: 1, icon: '👐', name: 'Servant Leader', desc: 'Orbiting football (+2 power), heal 1 HP per kill, +25% damage.', apply: (G, p) => { G.w.ducks += 2; p.killHeal += 1; p.dmgMul *= 1.25; } },
   // ── GEM PATHS (Thrillhouse) ──
   { id: 'am_glow', tree: 'amber', tier: 1, rar: 'common', max: 5, icon: '🟠', name: 'Amber Glow', desc: 'Hits burn +5/s', apply: (G, p) => { p.burn += 5; } },
   { id: 'am_fossil', tree: 'amber', tier: 2, rar: 'rare', max: 3, icon: '🦴', name: 'Fossilize', desc: 'Hits have a 10% chance to freeze', apply: (G, p) => { p.chill += 0.1; } },
@@ -110,7 +110,7 @@ export const CARDS = [
   { id: 'at_storm', tree: 'amethyst', tier: 3, rar: 'epic', max: 3, icon: '🌩️', name: 'Violet Storm', desc: 'Lightning +2 levels, +5% crit chance', apply: (G, p) => { G.w.lightning += 2; p.crit += 0.05; } },
   { id: 'em_vigor', tree: 'emerald', tier: 1, rar: 'common', max: 5, icon: '🟢', name: 'Emerald Vigor', desc: '+20 max HP, heal 20', apply: (G, p) => { p.maxHp += 20; G.heal(20, true); } },
   { id: 'em_ever', tree: 'emerald', tier: 2, rar: 'rare', max: 3, icon: '🌲', name: 'Evergreen', desc: '+0.8 HP/s regen, heal 0.3 per kill', apply: (G, p) => { p.regen += 0.8; p.killHeal += 0.3; } },
-  { id: 'em_grove', tree: 'emerald', tier: 3, rar: 'epic', max: 3, icon: '🐿️', name: 'Emerald Grove', desc: '+2 orbiting squirrels', apply: (G) => { G.w.ducks += 2; } },
+  { id: 'em_grove', tree: 'emerald', tier: 3, rar: 'epic', max: 3, icon: '🐿️', name: 'Emerald Grove', desc: 'An orbiting squirrel (+2 power)', apply: (G) => { G.w.ducks += 2; } },
   { id: 'rb_edge', tree: 'ruby', tier: 1, rar: 'common', max: 5, icon: '🔴', name: 'Ruby Edge', desc: '+12% damage', apply: (G, p) => { p.dmgMul *= 1.12; } },
   { id: 'rb_blood', tree: 'ruby', tier: 2, rar: 'rare', max: 3, icon: '🩸', name: 'Blood Ruby', desc: '+10% crit chance, +50% crit damage', apply: (G, p) => { p.crit += 0.1; p.critMul += 0.5; } },
   { id: 'rb_rage', tree: 'ruby', tier: 3, rar: 'epic', max: 3, icon: '💖', name: 'Heart of Ruby', desc: 'Friends come 60% faster and stay +2s. +15% damage.', apply: (G, p) => { p.rageGain *= 1.6; p.rageDur += 2; p.dmgMul *= 1.15; } },
@@ -134,7 +134,7 @@ export const CARDS = [
   { id: 'sabatons', rar: 'common', max: 4, icon: '👟', name: 'Swift Sabatons', desc: '+10% move speed', apply: (G, p) => { p.speed *= 1.1; } },
   { id: 'magnet', rar: 'common', max: 3, icon: '🧲', name: 'Duck Magnet', desc: '+40% pickup range', apply: (G, p) => { p.pickup *= 1.4; } },
   { id: 'snack', rar: 'common', max: 99, icon: '🍗', name: 'Royal Snack', desc: 'Heal 40% HP', apply: (G, p) => { G.heal(p.maxHp * 0.4, true); } },
-  { id: 'ducky', rar: 'rare', max: 5, icon: '🐤', name: 'Rubber Ducky', desc: 'Orbiting rubber ducks bonk demons. +1 duck per level.', apply: (G) => { G.w.ducks++; } },
+  { id: 'ducky', rar: 'rare', max: 5, icon: '🐤', name: 'Rubber Ducky', desc: 'An orbiting rubber duck bonks demons. Each level bonks harder.', apply: (G) => { G.w.ducks++; } },
   { id: 'scholar', rar: 'common', max: 3, icon: '📚', name: 'Scholar of Hell', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
   { id: 'feather', rar: 'rare', max: 1, icon: '🪶', name: 'Lucky Feather', desc: 'Level-ups show 4 cards', apply: (G, p) => { p.luck++; } },
   { id: 'wind', rar: 'rare', max: 3, icon: '💨', name: 'Second Wind', desc: 'Dash cooldown −20%, +0.6 HP/s regen', apply: (G, p) => { p.dashCd *= 0.8; p.regen += 0.6; } },
@@ -144,8 +144,8 @@ export const CARDS = [
   { id: 'mirror', rar: 'combo', max: 1, icon: '🪞', name: 'Echo Mirror', desc: '15% of hits echo a second time.', flavor: 'What if something doubled the echo?', apply: () => {} },
   { id: 'kiss', rar: 'combo', max: 1, icon: '💋', name: "Princess's Kiss", desc: 'Every kill heals 1 HP.', flavor: 'Royalty loves a loop.', apply: () => {} },
   { id: 'decree', rar: 'combo', max: 1, icon: '📯', name: "Queen's Decree", desc: 'Healing smites the nearest demon for 10× the amount.', flavor: 'By royal order, health is a weapon.', apply: () => {} },
-  { id: 'mitosis', rar: 'combo', max: 1, icon: '🐣', name: 'Duck Mitosis', desc: '+1 orbit duck. Ducks sometimes lay new ducks on hit.', flavor: 'Ducks make ducks make…', apply: (G) => { G.extraDucks++; } },
-  { id: 'egg', rar: 'combo', max: 1, icon: '🥚', name: 'Golden Egg', desc: '+1 orbit duck. Each orbit duck adds +25% duck damage.', flavor: 'More ducks, more damage, more…', apply: (G) => { G.extraDucks++; } },
+  { id: 'mitosis', rar: 'combo', max: 1, icon: '🐣', name: 'Duck Mitosis', desc: 'Orbit duck power +1. It sometimes grows stronger on hit.', flavor: 'Ducks make ducks make…', apply: (G) => { G.extraDucks++; } },
+  { id: 'egg', rar: 'combo', max: 1, icon: '🥚', name: 'Golden Egg', desc: 'Orbit duck power +1. Each power adds +25% duck damage.', flavor: 'More ducks, more damage, more…', apply: (G) => { G.extraDucks++; } },
   // ── ROYAL BOONS (Queen L & Princess A) ──
   { id: 'favor', rar: 'royal', max: 1, icon: '👑', name: "Queen's Favor", desc: '+30% damage', apply: (G, p) => { p.dmgMul *= 1.3; } },
   { id: 'ribbon', rar: 'royal', max: 1, icon: '🎀', name: "Princess's Ribbon", desc: '+1 bullet per shot, +10% fire rate', apply: (G, p) => { p.projectiles++; p.fireRate *= 1.1; } },
@@ -154,7 +154,7 @@ export const CARDS = [
   { id: 'ward', rar: 'royal', max: 1, icon: '🌹', name: 'Garden Ward', desc: '+2 armor, +1 HP/s regen', apply: (G, p) => { p.armor += 2; p.regen += 1; } },
   { id: 'treasury', rar: 'royal', max: 1, icon: '💰', name: 'Royal Treasury', desc: '+35% XP, +30% pickup range', apply: (G, p) => { p.xpMul *= 1.35; p.pickup *= 1.3; } },
   { id: 'lullaby', rar: 'royal', max: 1, icon: '🎶', name: 'Lullaby of Thorns', desc: 'All demons move 15% slower', apply: (G) => { G.slow *= 0.85; } },
-  { id: 'escort', rar: 'royal', max: 1, icon: '🦆', name: 'Golden Escort', desc: '+2 orbit ducks', apply: (G) => { G.w.ducks += 2; } },
+  { id: 'escort', rar: 'royal', max: 1, icon: '🦆', name: 'Golden Escort', desc: 'An orbit duck (+2 power)', apply: (G) => { G.w.ducks += 2; } },
     // ── DRAGON'S MAW EXCLUSIVES (only offered on boss levels) ──
   { id: 'scalebreaker', rar: 'epic', max: 3, boss: true, icon: '🐲', name: 'Scalebreaker', desc: '+35% damage to dragons and whelps', apply: (G, p) => { p.dragonDmg = (p.dragonDmg || 1) * 1.35; } },
   // ── HELL MODIFIERS (drawn at the start of every level) ──
@@ -235,12 +235,12 @@ export const TREE_BONUS = {
   ],
   service: [
     { at: 3, icon: '🧺', name: 'Potluck', desc: '+25% XP, +25% pickup range.', apply: (G, p) => { p.xpMul *= 1.25; p.pickup *= 1.25; } },
-    { at: 6, icon: '🏈', name: 'Two-Minute Drill', desc: '+2 orbiting footballs.', apply: (G) => { G.w.ducks += 2; } },
+    { at: 6, icon: '🏈', name: 'Two-Minute Drill', desc: '+15% damage.', apply: (G, p) => { p.dmgMul *= 1.15; } },
     { at: 9, icon: '❤️', name: 'Love Your Neighbour', desc: 'Heal 1 HP per kill, +20% damage.', apply: (G, p) => { p.killHeal += 1; p.dmgMul *= 1.2; } },
   ],
   amber: [{ at: 3, icon: '🔥', name: 'Ember Core', desc: '+8 burn damage.', apply: (G, p) => { p.burn += 8; } }, { at: 6, icon: '🦟', name: 'Trapped in Amber', desc: 'Freeze chance +8%.', apply: (G, p) => { p.chill += 0.08; } }],
   amethyst: [{ at: 3, icon: '🔮', name: 'Third Eye', desc: '+8% crit chance.', apply: (G, p) => { p.crit += 0.08; } }, { at: 6, icon: '🌩️', name: 'Tempest', desc: 'Lightning +2 levels.', apply: (G) => { G.w.lightning += 2; } }],
-  emerald: [{ at: 3, icon: '🌱', name: 'Sprout', desc: '+40 max HP.', apply: (G, p) => { p.maxHp += 40; G.heal(40, true); } }, { at: 6, icon: '🌳', name: 'Old Growth', desc: '+2 HP/s regen, +1 squirrel.', apply: (G, p) => { p.regen += 2; G.w.ducks++; } }],
+  emerald: [{ at: 3, icon: '🌱', name: 'Sprout', desc: '+40 max HP.', apply: (G, p) => { p.maxHp += 40; G.heal(40, true); } }, { at: 6, icon: '🌳', name: 'Old Growth', desc: '+2 HP/s regen, +10% damage.', apply: (G, p) => { p.regen += 2; p.dmgMul *= 1.1; } }],
   ruby: [{ at: 3, icon: '💥', name: 'Brilliant Cut', desc: '+15% damage.', apply: (G, p) => { p.dmgMul *= 1.15; } }, { at: 6, icon: '❤️‍🔥', name: 'Burning Heart', desc: '+25% damage, +50% crit damage.', apply: (G, p) => { p.dmgMul *= 1.25; p.critMul += 0.5; } }],
   sapphire: [{ at: 3, icon: '💨', name: 'Riptide', desc: '+10% move speed, −20% dash cooldown.', apply: (G, p) => { p.speed *= 1.1; p.dashCd *= 0.8; } }, { at: 6, icon: '🌊', name: 'High Tide', desc: '+20% attack speed, +1 projectile.', apply: (G, p) => { p.fireRate *= 1.2; p.projectiles++; } }],
   steel: [{ at: 3, icon: '🛡️', name: 'Tempered', desc: '+2 armour.', apply: (G, p) => { p.armor += 2; } }, { at: 6, icon: '🗡️', name: 'Emerald Steel Would Be Proud', desc: '+3 armour, +20% damage.', apply: (G, p) => { p.armor += 3; p.dmgMul *= 1.2; } }],
@@ -265,6 +265,7 @@ function comboPick(G, pool) {
   return cp.find((c) => G.owned[PARTNER[c.id]]) || pick(cp);
 }
 
+const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'ducky', 'escort', 'mitosis', 'egg']);
 export function offer(G, n, boost = 0) {
   const pool = CARDS.filter((c) => avail(G, c));
   const w = (c) => {
@@ -272,6 +273,7 @@ export function offer(G, n, boost = 0) {
     if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 2; return x; }
     if (c.tree) x *= c.tree === G.tree ? 2.2 : CH.trees.length > 3 ? 0.45 : 0.7;
     if (boost && c.rar !== 'common') x *= 1 + boost;
+    if (ORB.has(c.id) && !(G.w.ducks + G.extraDucks)) x *= 0.12; // the first orbiting buddy is a lucky find
     if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.5 ? 45 : 6;
     return x;
   };

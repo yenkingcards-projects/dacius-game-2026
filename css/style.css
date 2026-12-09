@@ -244,12 +244,15 @@ body.touch .abil { display: none; }
 /* cooldown dials (dash + burst): a dark wedge that unwinds clockwise as the move recharges */
 .dial { --cd: 0; --dc: #ffb04a; }
 .dial.burst { --dc: #7ae0ff; }
+.dial.jump { --dc: #8aff6a; }
 .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none; background: conic-gradient(#000c calc(var(--cd) * 360deg), transparent 0); }
 .ab.dial { border-color: var(--dc); }
 .ab.dial.cool { border-color: #000; }
 .ab.dial em { position: absolute; z-index: 3; font-style: normal; font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #btnBurst { right: max(184px, calc(env(safe-area-inset-right) + 164px)); bottom: 104px; width: 52px; height: 52px; font-size: 22px; background: linear-gradient(#3a8aaa, #123a4a); }
 body.touch.in-run #btnBurst { display: block; }
+#btnJump { right: max(30px, calc(env(safe-area-inset-right) + 10px)); bottom: 174px; width: 52px; height: 52px; font-size: 22px; background: linear-gradient(#4aaa3a, #14401a); }
+body.touch.in-run #btnJump { display: block; }
 #btnSpec { right: max(108px, calc(env(safe-area-inset-right) + 86px)); bottom: 96px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#6a3a7a, #2a1434); filter: grayscale(.6) brightness(.7); }
 #btnSpec.full { filter: none; }
 #btnUlt { right: max(180px, calc(env(safe-area-inset-right) + 160px)); bottom: 30px; width: 56px; height: 56px; font-size: 24px; background: linear-gradient(#ffd23a, #a05a08); filter: grayscale(.8) brightness(.6); }
@@ -318,7 +321,12 @@ body.touch.in-run #btnSpec, body.touch.in-run #btnUlt { display: block; }
 .card .ctop:empty { display: none; }
 .card { justify-content: flex-start; }
 
-@media (max-height: 420px) { .hdetail .htg { display: none; } .hdetail { min-height: 0; margin-top: var(--s2); } }
+/* Hero select never scrolls the page: one row of heroes that slides sideways if it must, one short line, PLAY always visible. */
+.heroes-panel .heroes { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 8px 4px 6px; scrollbar-width: thin; }
+.heroes-panel .hero { flex: 0 0 auto; width: clamp(108px, 17vw, 160px); }
+.heroes-panel .hport canvas { height: min(14vh, 100px); }
+.hdetail { min-height: 0; }
+@media (max-height: 420px) { .hdetail { margin-top: var(--s2); } .heroes-panel .phead { min-height: 32px; margin-bottom: 0; } .heroes-panel .hero .chips { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

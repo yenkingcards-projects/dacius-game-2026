@@ -189,8 +189,8 @@ export function hud(G) {
   set('hScales', 't', `${G.scales}`);
   const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
   set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
-  const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax());
-  for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['btnDash', dd], ['btnBurst', bd]]) {
+  const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = Math.max(0, G.p.jumpCdT / G.p.jumpCd);
+  for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd]]) {
     const el = $('#' + id); if (!el) continue;
     el.style.setProperty('--cd', Math.min(1, f).toFixed(3)); el.classList.toggle('cool', f > 0);
     if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : '');

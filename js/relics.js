@@ -38,6 +38,7 @@ export function setRelicSkin(ch) {
 }
 setRelicSkin({});
 export const setDone = (cat) => { const l = RELICS.filter((r) => r.cat === cat); return l.length > 0 && l.every((r) => save.relics[r.id]); };
+export const relicList = (ch) => (ch.relics ? ch.relics.list : BASE_RELICS);
 export const relicsFound = () => RELICS.filter((r) => save.relics[r.id]).length;
 
 // Hide relics: summits (height 2) first, then plateaus, then room corners. Unfound relics are favoured.

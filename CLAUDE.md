@@ -25,7 +25,7 @@ Debug keys (only with `?debug`, during a run):
 | `E` | start a random event |
 | `X` | +10 scales |
 
-Player keys: WASD move, Space dash, E burst (AOE shockwave), F special, R ultimate, Q rage, M map. Dash and burst cooldowns show as dials in the HUD and under the hero.
+Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F special, R ultimate, Q rage, M map. Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
 | `G` / `D` | teleport to the guitar / CD |
 
 Other debug tools:
@@ -47,7 +47,7 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
-| `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()` |
+| `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐: resets Armoury/mastery/tiers/currency, foes tougher; button in Records) |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
 | `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
 | `js/shop.js` | **Data:** Trading Post armour `SKINS` (colour overrides of the hero's `look`), bought with the hero's currency at the hub stall |
@@ -110,6 +110,9 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden. If it stays within 24px for 10s (not counting stuns), it reappears 380–520px away (`relocateGolden`).
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).
+- **Orbiting buddies:** at most ONE ever orbits (`nd = Math.min(1, …)` in `game.js`). Extra copies add power, not more orbiters. The first orbit card is weighted ×0.12 in `offer()` so it's a lucky find. Don't give orbiters from relics or starting kits.
+- **Jump slam** (C, every hero, `startJump`/`updateJump` in `game.js`): leaps ~5 tiles over cliffs onto higher ground, stops at walls, clubs where it lands; landing on a foe stomps it.
+- **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend). A new hero needs a style.
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 
 ## Code conventions

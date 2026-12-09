@@ -3,7 +3,7 @@
 // profile (currency, garden, armoury, mastery), see save.js.
 //
 // To add a hero: copy a block below, change the fields, and add it to ORDER. Fields:
-//   name, short (used in dialogue), icon, color, tagline
+//   name, short (used in dialogue), icon, color, tagline, blurb (one short line for hero select)
 //   look: armour (a aHi aLo), trim (t tHi tLo), skin skinLo, hair hairHi hairStyle (short|mullet|buzz|spiky),
 //         beard (stub|two|none) stub, mustache (true|'dungeon'), glasses, emblem (flame|cat|eagle|gem) core,
 //         shirt shirt2 (garden clothes), boots
@@ -25,6 +25,7 @@
 
 export const CHARACTERS = {
   dacius: {
+    blurb: 'Minigun, fists, hammer. Rage builds fast.',
     name: 'Dacius Rage', short: 'Dacius', icon: '🔥', color: '#ff4a1a',
     tagline: 'The original. Red plate, a minigun named Gerald, and a temper that sets Hell on fire.',
     look: { a: '#b8241a', aHi: '#ec4a36', aLo: '#7a140c', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#2a1610', hairHi: '#55301c', hairStyle: 'short', beard: 'stub', stub: '#9a6a52', emblem: 'flame', shirt: '#ff8fb0', shirt2: '#f2efe6', boots: '#2a1a1c' },
@@ -39,6 +40,7 @@ export const CHARACTERS = {
   },
 
   twobeard: {
+    blurb: 'Quick feet. Every dash claps and stuns.',
     name: 'Twobeard', short: 'Twobeard', icon: '👏', color: '#3a7aff',
     tagline: 'Same moves as Dacius, blue plate, two beards. Faster on his feet and every dash is a clap.',
     look: { a: '#2a5ac8', aHi: '#5a9aff', aLo: '#183a8a', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3418', hairHi: '#8a5a2a', hairStyle: 'short', beard: 'two', stub: '#6a4020', emblem: 'gem', core: '#4ac8ff', shirt: '#3aa05a', shirt2: '#e8f0e0', boots: '#1a2a3a' },
@@ -89,6 +91,7 @@ export const CHARACTERS = {
   },
 
   kenny: {
+    blurb: 'Crits hit 3×. Hack freezes every bot.',
     name: 'Wherescuba', short: 'Kenny', icon: '🐈', color: '#e8e8ee',
     tagline: 'Black-and-white cat-crest armour, a mullet, fresh hoop shoes. Headshots only. His three cats are missing.',
     look: { a: '#2a2a30', aHi: '#5a5a66', aLo: '#141418', t: '#e8e8ee', tHi: '#ffffff', tLo: '#8a8a96', skin: '#e8b88a', skinLo: '#c08a5a', hair: '#141414', hairHi: '#3a3a3a', hairStyle: 'mullet', beard: 'none', emblem: 'cat', shirt: '#6a6a76', shirt2: '#e8e8ee', boots: '#d8303a' },
@@ -125,16 +128,16 @@ export const CHARACTERS = {
       },
     },
     relics: {
-      sets: { printer: { name: 'Print Farm', icon: '🖨️', desc: 'Start every run with a free orbiting cat and +10% damage.', apply: (G, p) => { G.w.ducks++; p.dmgMul *= 1.1; } },
+      sets: { printer: { name: 'Print Farm', icon: '🖨️', desc: '+18% damage every run.', apply: (G, p) => { p.dmgMul *= 1.18; } },
         kicks: { name: 'Sneakerhead', icon: '👟', desc: '+12% move speed and −20% dash cooldown, forever.', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.8; } },
-        cats: { name: 'Crazy Cat Guy', icon: '🐈', desc: '+2 orbiting cats every run.', apply: (G) => { G.w.ducks += 2; } } },
+        cats: { name: 'Crazy Cat Guy', icon: '🐈', desc: '+12% speed and +10% damage every run.', apply: (G, p) => { p.speed *= 1.12; p.dmgMul *= 1.1; } } },
       list: [
         { id: 'printer3d', cat: 'printer', icon: '🖨️', name: '3D Printer', desc: '+10% damage', apply: (G, p) => { p.dmgMul *= 1.1; } },
         { id: 'filament', cat: 'printer', icon: '🧵', name: 'Spool of Filament', desc: 'Bullets pierce +1', apply: (G, p) => { p.pierce++; } },
         { id: 'jordans', cat: 'kicks', icon: '👟', name: 'Grail Sneakers', desc: '+12% move speed', apply: (G, p) => { p.speed *= 1.12; } },
         { id: 'slides', cat: 'kicks', icon: '🩴', name: 'Beach Slides', desc: 'Dash cooldown −25%', apply: (G, p) => { p.dashCd *= 0.75; } },
         { id: 'sponge', cat: 'kicks', icon: '🧽', name: 'Yellow Sponge Plush', desc: '+20% XP. He\'s ready.', apply: (G, p) => { p.xpMul *= 1.2; } },
-        { id: 'catnip', cat: 'cats', icon: '🌿', name: 'Catnip', desc: '+1 orbiting cat', apply: (G) => { G.w.ducks++; } },
+        { id: 'catnip', cat: 'cats', icon: '🌿', name: 'Catnip', desc: '+8% damage', apply: (G, p) => { p.dmgMul *= 1.08; } },
         { id: 'kitten', cat: 'cats', icon: '🐱', name: 'Another Cat', desc: '+25 max HP', apply: (G, p) => { p.maxHp += 25; G.heal(25, true); } },
         { id: 'laser', cat: 'cats', icon: '🔴', name: 'Laser Pointer', desc: '+10% crit chance', apply: (G, p) => { p.crit += 0.1; } },
       ],
@@ -142,6 +145,7 @@ export const CHARACTERS = {
   },
 
   barnold: {
+    blurb: 'Laser sword. Gets back up once a run.',
     name: 'Barnold', short: 'Barnold', icon: '🦅', color: '#3ac85a',
     tagline: 'Green plate, white eagle, laser sword that burns from green to red. The mustache only comes out in the dungeon.',
     look: { a: '#2a8a3a', aHi: '#4ac85a', aLo: '#145a20', t: '#e8e8e8', tHi: '#ffffff', tLo: '#8a9a8a', skin: '#7a4a2a', skinLo: '#5a3218', hair: '#141010', hairHi: '#2e2420', hairStyle: 'buzz', beard: 'none', mustache: 'dungeon', emblem: 'eagle', shirt: '#2a3a8a', shirt2: '#e8e8e8', boots: '#1a1a1a' },
@@ -187,7 +191,7 @@ export const CHARACTERS = {
         { id: 'socks', cat: 'drip', icon: '🧦', name: 'Fresh Socks', desc: '+10% move speed', apply: (G, p) => { p.speed *= 1.1; } },
         { id: 'tickets', cat: 'world', icon: '🎫', name: 'Plane Tickets', desc: 'Dash cooldown −25%', apply: (G, p) => { p.dashCd *= 0.75; } },
         { id: 'baguette', cat: 'world', icon: '🥖', name: 'French Baguette', desc: '+25 max HP', apply: (G, p) => { p.maxHp += 25; G.heal(25, true); } },
-        { id: 'camel', cat: 'world', icon: '🐫', name: 'Camel Plushie', desc: '+1 orbiting football', apply: (G) => { G.w.ducks++; } },
+        { id: 'camel', cat: 'world', icon: '🐫', name: 'Camel Plushie', desc: '+8% damage', apply: (G, p) => { p.dmgMul *= 1.08; } },
         { id: 'snowball', cat: 'world', icon: '❄️', name: 'Snowball', desc: 'Hits have a 6% chance to freeze', apply: (G, p) => { p.chill += 0.06; } },
         { id: 'pencil', cat: 'studio', icon: '✏️', name: 'Apple Pencil', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
         { id: 'grumpy', cat: 'studio', icon: '😾', name: 'Grumpy Cat Shirt', desc: '+1 armour', apply: (G, p) => { p.armor += 1; } },
@@ -196,6 +200,7 @@ export const CHARACTERS = {
   },
 
   thrillhouse: {
+    blurb: 'Beaten big foes become friends.',
     name: 'Thrillhouse', short: 'Thrillhouse', icon: '💎', color: '#c8ccd4',
     tagline: 'Silver knight, English teacher, six gem paths. Big zombies he beats become friends and wander off happy.',
     look: { a: '#a0a8b4', aHi: '#e0e6ee', aLo: '#5a6270', t: '#5ad8ff', tHi: '#c0f4ff', tLo: '#2a6a8a', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3a20', hairHi: '#8a5a32', hairStyle: 'spiky', beard: 'stub', stub: '#8a6a52', emblem: 'gem', core: '#3ae07a', shirt: '#8a2a3a', shirt2: '#f2efe6', boots: '#3a3a44' },
@@ -232,10 +237,10 @@ export const CHARACTERS = {
       lose: (r) => (['emerald', 'steel'].includes(r.tree) ? null : [['casual', '…Should have chose Emerald Steel.']]),
     },
     relics: {
-      sets: { totems: { name: 'Totem Pole', icon: '🐿️', desc: '+2 orbiting squirrels every run.', apply: (G) => { G.w.ducks += 2; } },
+      sets: { totems: { name: 'Totem Pole', icon: '🐿️', desc: '+20% damage every run.', apply: (G, p) => { p.dmgMul *= 1.2; } },
         gear: { name: 'Fully Sleeved', icon: '🎒', desc: '+1 card at every level-up, forever.', apply: (G, p) => { p.luck++; } } },
       list: [
-        { id: 'squirrel', cat: 'totems', icon: '🐿️', name: 'Squirrel Totem', desc: '+1 orbiting squirrel', apply: (G) => { G.w.ducks++; } },
+        { id: 'squirrel', cat: 'totems', icon: '🐿️', name: 'Squirrel Totem', desc: '+8% damage', apply: (G, p) => { p.dmgMul *= 1.08; } },
         { id: 'rat', cat: 'totems', icon: '🐀', name: 'The Banned Rat', desc: '+15% damage. Banned for a reason.', apply: (G, p) => { p.dmgMul *= 1.15; } },
         { id: 'deckbox', cat: 'gear', icon: '🗃️', name: 'Deck Box', desc: '+1 armour', apply: (G, p) => { p.armor += 1; } },
         { id: 'backpack', cat: 'gear', icon: '🎒', name: 'Galactic Backpack', desc: '+40% pickup range', apply: (G, p) => { p.pickup *= 1.4; } },

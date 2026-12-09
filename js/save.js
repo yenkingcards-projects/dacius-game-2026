@@ -19,6 +19,8 @@ const DEF = {
   skin: 'default',      // skin being worn (shop.js SKINS)
   story: { ch: 0, epi: false }, // Story Mode: chapters finished (0–6) and the Gauntlet epilogue (story.js)
   seenCh: {},           // chapter openings already played { index: true }
+  prestige: 0, prestigeWins: 0,          // ⭐ prestige count: Armoury, mastery and Hell Tiers reset; foes get tougher (meta.js)
+  peak: { heat: 0, ups: 0, mastery: 0 }, // best ever before a prestige, so % complete never goes down
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
 const MKEY = KEY + ':meta';

@@ -9,7 +9,7 @@ import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
-import { settleRun, legends } from './meta.js';
+import { settleRun, legends, completion } from './meta.js';
 import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
@@ -55,7 +55,7 @@ function showTitle() {
   scene = new TitleScene();
   UI.hudShow(false, 'title');
   document.getElementById('title').classList.remove('hidden');
-  document.getElementById('tStats').innerHTML = save.runs ? `<div class="chips">${UI.chip(`🐤 ${save.ducksDelivered + save.ducksHeld}`)}${UI.chip(`🐉 ${save.dragonKills}`)}${UI.chip(`🐲 ${save.scales}`, 'gold')}${UI.chip(`🎸 ${relicsFound()}/${RELICS.length}`)}</div>` : '';
+  document.getElementById('tStats').innerHTML = save.runs ? `<div class="chips">${UI.chip(`🐤 ${save.ducksDelivered + save.ducksHeld}`)}${UI.chip(`🐉 ${save.dragonKills}`)}${UI.chip(`🐲 ${save.scales}`, 'gold')}${UI.chip(`🎸 ${relicsFound()}/${RELICS.length}`)}${UI.chip(`✅ ${completion().pct}%`, 'mint')}${save.prestige ? UI.chip(`⭐ ${save.prestige}`, 'gold') : ''}</div>` : '';
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 }
 // Hero select: tap a hero to see what they do, then confirm. Every hero has their own save; Fellowship comes from the others.
@@ -66,7 +66,7 @@ function heroSelect() {
       return `<button class="hero ${id === CH.id ? 'cur' : ''}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
         <div class="hport"></div><div class="hname">${c.name}</div>
         <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.map((w) => WEAPONS[w].icon).join('')}</span></div>
-        <div class="hstat">${pf.runs ? `📖 ${storyCount(pf)}/${STORY_LEN}${storyDone(pf) ? ' 🏰' : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
+        <div class="hstat">${pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
     const f = fellowship(peekProfile), lg = legends();
     const pn = UI.openPanel(`${UI.head('Choose Your Hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
@@ -76,7 +76,7 @@ function heroSelect() {
       sel = id; const c = CHARACTERS[id];
       pn.querySelectorAll('.hero').forEach((b) => b.classList.toggle('sel', b.dataset.id === id));
       const d = pn.querySelector('.hdetail'); d.style.setProperty('--hc', c.color);
-      d.innerHTML = `<span class="htg">${c.tagline}<br></span><b>${c.power.icon} ${c.power.name}</b> ${c.power.desc} · <b>${c.perk.icon} ${c.perk.name}</b> ${c.perk.desc}`;
+      d.innerHTML = `<b>${c.power.icon} ${c.power.name}</b> · <b>${c.perk.icon} ${c.perk.name}</b> · ${c.blurb}`;
       pn.querySelector('#hGo').textContent = `PLAY ${c.short || c.name}`.toUpperCase();
     };
     pn.querySelectorAll('.hero').forEach((b) => {

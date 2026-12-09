@@ -2,7 +2,7 @@
 import { openPanel, closePanel, PRINCESS, head, chip } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
-import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES } from './meta.js';
+import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
 import { SKINS } from './shop.js';
 import { CH } from './characters.js';
@@ -139,6 +139,7 @@ export function garage() {
   });
 }
 
+// resolves 'prestige' if the player prestiged the hero
 export function records() {
   return new Promise((res) => {
     const stats = [['Runs', save.runs], ['Bosses', save.dragonKills], ['Wins', save.wins], ['Ducks', save.ducksDelivered], ['Kills', save.totalKills], ['Chase', `${save.bestGolden}s`], ['Gauntlets', save.gauntletWins], ['Tier', save.maxHeat]];
@@ -152,13 +153,24 @@ export function records() {
     const S = STORY[CH.id], sv = storyOf(save);
     const chs = S.chapters.map((c, i) => [i + 1, c.title, i < sv.ch, [...(c.open || []), ...(c.done || (i === 5 ? S.finale : []))]]).concat([['★', 'Epilogue', sv.epi, S.epilogue]]);
     const book = chs.map(([n, t, on], i) => `<button class="dec ${on ? 'on' : ''}" data-ch="${i}" ${on ? '' : 'disabled'}><span>${on ? '📖' : '🔒'}</span><b>${n}. ${on ? t : '???'}</b><small>${on ? 'Replay' : i < 6 ? `Clear stage ${n} of the ${CH.modes.hell}` : `Win the ${CH.modes.dragons}`}</small></button>`).join('');
-    const pn = openPanel(`${head('⛲ Records')}
+    const cp = completion(), pr = save.prestige || 0, cur = CH.words.currency;
+    const PL = { story: '📖 Story', tiers: '🌡️ Tiers', relics: '🎸 Relics', decrees: '📜 Decrees', armoury: '🛡️ Armoury', mastery: '🎓 Mastery', garden: '🌸 Garden' };
+    const comp = Object.entries(cp.parts).map(([k, v]) => `<div><b>${Math.floor(Math.min(1, v) * 100)}%</b><span>${PL[k]}</span></div>`).join('');
+    const pn = openPanel(`${head('⛲ Records', chip(`✅ ${cp.pct}%`, 'mint') + (pr ? chip(`⭐ ${pr}`, 'gold') : ''))}
+      <div class="stats">${comp}</div>
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
       <h3 class="ph3">📖 Story · ${storyCount(save)}/${STORY_LEN}</h3><div class="decs">${book}</div>
       <h3 class="ph3">🎓 Mastery</h3><div class="mast">${mast}</div>
       <h3 class="ph3">📜 Decrees · ${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</h3><div class="decs">${dec}</div>
+      <h3 class="ph3">⭐ Prestige ${pr + 1}</h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics and skins stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
+      <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${canPrestige() ? `⭐ PRESTIGE` : `Win a ${CH.modes.hell} first`}</button></p>
       <div class="btns"><button class="btn" id="pClose">Close</button></div>`, 'menu');
     pn.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', async () => { const c = chs[+b.dataset.ch]; closePanel(); await sayAll(c[3]); records().then(res); }));
+    const pb = pn.querySelector('#pPrestige');
+    if (pb) pb.onclick = () => {
+      if (!pb.dataset.sure) { pb.dataset.sure = 1; pb.textContent = 'Tap again: really start over?'; sfx.card(); return; }
+      prestige(); sfx.infinite(); closePanel(); res('prestige');
+    };
     closeBtn(pn, res);
   });
 }

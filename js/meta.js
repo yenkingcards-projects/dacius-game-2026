@@ -1,12 +1,12 @@
 // Meta progression between runs: Royal Armoury upgrades (bought with 🐲 dragon scales),
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
 import { save, persist, peekProfile } from './save.js';
-import { RELICS, RELIC_SETS, setDone } from './relics.js';
+import { RELICS, RELIC_SETS, setDone, relicList } from './relics.js';
 import { TREES, byId, heroTrees } from './cards.js';
-import { CH, fellowship } from './characters.js';
+import { CH, CHARACTERS, fellowship } from './characters.js';
 import { FLOWERS } from './flowers.js';
 import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
-import { STORY, CH_REWARD, EPI_REWARD, storyOf, storyDone } from './story.js';
+import { STORY, CH_REWARD, EPI_REWARD, STORY_LEN, storyOf, storyDone, storyCount } from './story.js';
 import { ORDER } from './characters.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
@@ -94,6 +94,40 @@ export function applyMeta(G) {
   if (h >= 4) G.foeSpd = 1.1;
   if (h >= 6) G.mod.eliteMul *= 1.5;
   if (h >= 7) G.noInterludeHeal = true;
+  const pr = save.prestige || 0; // ⭐ prestige: everything is faster, tougher and meaner
+  if (pr) { G.mod.hpMul *= 1 + 0.4 * pr; G.heatDmg *= 1 + 0.2 * pr; G.foeSpd = (G.foeSpd || 1) * (1 + 0.12 * pr); G.mod.spawnMul *= 1 + 0.1 * pr; G.bigMul = 1 + 0.5 * pr; }
+}
+
+// ── Prestige: start the hero over (Armoury, mastery, Hell Tiers, currency) for a ⭐. Story, relics, skins,
+// weapons, decrees and the garden stay. Each ⭐: foes +40% HP, +20% damage, +12% speed, +10% spawns, more
+// big foes; currency earned +30%. Needs one Hell Run win. ──
+export const PRESTIGE_DESC = 'Foes +40% HP, +20% damage, +12% speed, more big ones. +30% currency.';
+export const canPrestige = () => save.wins > (save.prestigeWins || 0); // a new Hell Run win since the last ⭐
+const lvOf = (xp) => { let l = 0; while (l < 5 && xp >= MASTERY_XP[l + 1]) l++; return l; };
+const treesOf = (id) => CHARACTERS[id].trees.filter((k) => TREES[k]);
+const sumUps = (s) => UPGRADES.reduce((a, u) => a + Math.min(u.max, (s.upgrades || {})[u.id] || 0), 0);
+const sumMast = (s, id) => treesOf(id).reduce((a, k) => a + lvOf((s.mastery || {})[k] || 0), 0);
+export function prestige() {
+  const pk = save.peak || {};
+  save.peak = { heat: Math.max(pk.heat || 0, save.maxHeat), ups: Math.max(pk.ups || 0, sumUps(save)), mastery: Math.max(pk.mastery || 0, sumMast(save, CH.id)) };
+  save.prestige = (save.prestige || 0) + 1; save.upgrades = {}; save.mastery = {}; save.maxHeat = 0; save.scales = 0; save.prestigeWins = save.wins;
+  persist();
+}
+
+// ── % complete for a hero's profile (any profile: works on peekProfile too). Seven equal parts. ──
+export function completion(s = save, id = CH.id) {
+  const ch = CHARACTERS[id] || CH, pk = s.peak || {}, rl = relicList(ch), last = FLOWERS[FLOWERS.length - 1].at;
+  const parts = {
+    story: storyCount(s) / STORY_LEN,
+    tiers: Math.max(s.maxHeat || 0, pk.heat || 0) / (HEAT.length - 1),
+    relics: rl.filter((r) => (s.relics || {})[r.id]).length / rl.length,
+    decrees: DECREES.filter((d) => (s.decrees || {})[d.id]).length / DECREES.length,
+    armoury: Math.max(sumUps(s), pk.ups || 0) / UPGRADES.reduce((a, u) => a + u.max, 0),
+    mastery: Math.max(sumMast(s, id), pk.mastery || 0) / (5 * treesOf(id).length),
+    garden: s.gardenStars ? 1 : Math.min(1, (s.ducksDelivered || 0) / last),
+  };
+  const v = Object.values(parts), pct = Math.floor((v.reduce((a, b) => a + Math.min(1, b), 0) / v.length) * 100);
+  return { pct, parts };
 }
 
 // ── Royal Decrees (achievements). check(run, save) runs after every run. reward = scales. ──
@@ -148,7 +182,7 @@ export function settleRun(r) {
   save.mastery[r.tree] = (save.mastery[r.tree] || 0) + xp;
   out.mastery = { tree: r.tree, xp, before, after: masteryLevel(r.tree) };
   // scales
-  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')));
+  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')) * (1 + 0.3 * (save.prestige || 0)));
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
