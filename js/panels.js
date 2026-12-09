@@ -30,11 +30,11 @@ export function flowerBook() {
         <div class="fwish ${w ? 'done' : ''}">${got ? `${w ? '🌟' : '💭'} ${f.wish.desc} <span>${w ? '✔' : `🐲 ${f.wish.reward}`}</span>` : '💭 ???'}</div></div>`;
     }).join('');
     const done = gardenDone(n), wishes = FLOWERS.filter((f) => save.wishes[f.n]).length;
-    const pn = openPanel(`${head(`🌸 Flower Book`)}
+    const pn = openPanel(`${head('Flower Book')}
       <div class="chips">${chip(`🐤 ${n}`, 'gold')}${chip(`🌟 ${wishes}/${FLOWERS.length}`, 'mint')}${next ? chip(`Next: ${next.n} · ${next.at - n} 🐤`) : chip('All blooming', 'hot')}${stars ? chip(`⭐ ${stars} · +${stars * 10}% 🐤 +${stars * 5}% dmg`, 'gold') : ''}</div>
       <div class="book">${rows}</div>
-      ${done ? `<p class="psub">🌱 Replant: restart flowers for ⭐ (+10% 🐤, +5% damage, forever).</p>` : ''}
-      <div class="btns">${done ? '<button class="btn" id="pReplant">🌱 Replant</button>' : ''}<button class="btn ${done ? 'alt' : ''}" id="pClose">Done</button></div>`, 'menu');
+      ${done ? `<p class="psub">Replant to restart the flowers for a ⭐: +10% 🐤 and +5% damage, forever.</p>` : ''}
+      <div class="btns">${done ? '<button class="btn" id="pReplant">Replant</button>' : ''}<button class="btn ${done ? 'alt' : ''}" id="pClose">Back</button></div>`, 'menu');
     closeBtn(pn, res);
     const rp = pn.querySelector('#pReplant');
     if (rp) rp.onclick = () => { save.gardenStars = stars + 1; save.ducksDelivered = 0; save.wishes = {}; persist(); sfx.infinite(); closePanel(); res('replant'); };
@@ -50,9 +50,9 @@ export function kitchen() {
       const c = byId[r.meal], rar = recipeRar(r), ok = canCook(r);
       return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span>${c.desc}</span>
         <div class="rneed">${Object.entries(r.needs).map(([id, n]) => ing(id, n)).join('')}</div></div>
-        <button class="btn ${ok ? '' : 'alt'}" data-i="${i}" ${ok ? '' : 'disabled'}>Cook</button></div>`;
+        <button class="btn price" data-i="${i}" ${ok ? '' : 'disabled'}>Cook</button></div>`;
     }).join('');
-    const pn = openPanel(`${head('🍳 Kitchen', chip('1 meal / run'))}
+    const pn = openPanel(`${head('Kitchen', chip('1 meal / run'))}
       <div class="pantry">${pantry}</div>
       <div class="recipes">${rows}</div><div class="btns"><button class="btn alt" id="pClose">Skip</button></div>`, 'menu');
     pn.querySelectorAll('.recipe .btn[data-i]').forEach((b) => b.addEventListener('click', () => { const r = RECIPES[+b.dataset.i]; if (cook(r)) { closePanel(); res(byId[r.meal]); } }));
@@ -67,16 +67,16 @@ export function armoury() {
         const r = up(u.id), max = r >= u.max, cost = max ? 0 : u.cost(r), can = !max && save.scales >= cost;
         return `<div class="shopi ${max ? 'max' : ''}"><div class="si">${u.icon}</div><div class="sb"><b>${u.name}</b><span>${u.desc}</span>
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
-          <button class="btn ${can ? '' : 'alt'}" data-id="${u.id}" ${can ? '' : 'disabled'}>${max ? 'MAX' : `🐲 ${cost}`}</button></div>`;
+          ${max ? '<span class="state">Maxed</span>' : `<button class="btn price" data-id="${u.id}" ${can ? '' : 'disabled'}>🐲 ${cost}</button>`}</div>`;
       }).join('');
       const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock && !w.shop).map(([id, w]) => {
         const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
-        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '' : `🔒 or free: ${w.unlock.desc}`}</span></div>
-          <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${open ? 'OWNED' : `🐲 ${w.unlock.cost}`}</button></div>`;
+        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '' : `Or free: ${w.unlock.desc}`}</span></div>
+          ${open ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>🐲 ${w.unlock.cost}</button>`}</div>`;
       }).join('');
-      const pn = openPanel(`${head('⚔️ Armoury', chip(`🐲 ${save.scales}`, 'gold'))}
-        <h3 class="ph3">🗡️ Weapons</h3><div class="shop">${rack}</div>
-        <h3 class="ph3">🛡️ Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Done</button></div>`, 'menu');
+      const pn = openPanel(`${head('Armoury', chip(`🐲 ${save.scales}`, 'gold'))}
+        <h3 class="ph3">Weapons</h3><div class="shop">${rack}</div>
+        <h3 class="ph3">Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
       closeBtn(pn, res);
@@ -94,16 +94,16 @@ export function tradingPost() {
         const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && !k.story && save.scales >= k.cost;
         const sw = k.look ? `<i class="skinsw" style="--a:${k.look.a};--t:${k.look.t}"></i>` : `<i class="skinsw" style="--a:${CH.look.a};--t:${CH.look.t}"></i>`;
         return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
-          <button class="btn ${own && !on || can ? '' : 'alt'}" data-s="${id}" ${on || (!own && !can) ? 'disabled' : ''}>${on ? 'WEARING' : own ? 'Wear' : k.story ? '📖 Story' : `${cur.icon} ${k.cost}`}</button></div>`;
+          ${on ? '<span class="state">Wearing</span>' : k.story && !own ? '<span class="state lock">Story reward</span>' : `<button class="btn price ${own ? 'alt' : ''}" data-s="${id}" ${!own && !can ? 'disabled' : ''}>${own ? 'Wear' : `${cur.icon} ${k.cost}`}</button>`}</div>`;
       }).join('');
       const wps = SHOP_WEAPONS.map((id) => {
         const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
         return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span></div>
-          <button class="btn ${can ? '' : 'alt'}" data-w="${id}" ${can ? '' : 'disabled'}>${own ? 'OWNED' : `${cur.icon} ${w.shop.cost}`}</button></div>`;
+          ${own ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>${cur.icon} ${w.shop.cost}</button>`}</div>`;
       }).join('');
-      const pn = openPanel(`${head('🛒 Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
-        <h3 class="ph3">⚡ Weapons</h3><div class="shop">${wps}</div>
-        <h3 class="ph3">🎨 Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Done</button></div>`, 'menu');
+      const pn = openPanel(`${head('Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
+        <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
+        <h3 class="ph3">Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
       pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.s, k = SKINS[id];
@@ -125,9 +125,9 @@ export function garage() {
         <div class="rsd">${done ? '✔ ' : '🔒 '}${st.desc}</div>
         <div class="rtiles">${rs.map((r) => `<div class="rtile ${save.relics[r.id] ? 'got' : ''}" data-id="${r.id}" title="${save.relics[r.id] ? r.desc : 'Not found yet'}"><span class="rc"></span><b>${save.relics[r.id] ? r.name : '???'}</b>${save.relics[r.id] > 1 ? `<small>×${save.relics[r.id]}</small>` : ''}</div>`).join('')}</div></div>`;
     }).join('');
-    const pn = openPanel(`${head('🏁 Garage', chip(`${found}/${RELICS.length}`, 'gold'))}
+    const pn = openPanel(`${head('Garage', chip(`${found}/${RELICS.length}`, 'gold'))}
       <p class="psub">Relics hide on plateaus and in rooms.</p>
-      <div class="garage">${sets}</div><div class="btns"><button class="btn" id="pClose">Close</button></div>`, 'menu');
+      <div class="garage">${sets}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
     pn.querySelectorAll('.rtile').forEach((el) => {
       const id = el.dataset.id, c = cv(36, 22), g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
@@ -156,19 +156,19 @@ export function records() {
     const cp = completion(), pr = save.prestige || 0, cur = CH.words.currency;
     const PL = { story: '📖 Story', tiers: '🌡️ Tiers', relics: '🎸 Relics', decrees: '📜 Decrees', armoury: '🛡️ Armoury', mastery: '🎓 Mastery', garden: '🌸 Garden' };
     const comp = Object.entries(cp.parts).map(([k, v]) => `<div><b>${Math.floor(Math.min(1, v) * 100)}%</b><span>${PL[k]}</span></div>`).join('');
-    const pn = openPanel(`${head('⛲ Records', chip(`✅ ${cp.pct}%`, 'mint') + (pr ? chip(`⭐ ${pr}`, 'gold') : ''))}
+    const pn = openPanel(`${head('Records', chip(`✅ ${cp.pct}%`, 'mint') + (pr ? chip(`⭐ ${pr}`, 'gold') : ''))}
       <div class="stats">${comp}</div>
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
-      <h3 class="ph3">📖 Story · ${storyCount(save)}/${STORY_LEN}</h3><div class="decs">${book}</div>
-      <h3 class="ph3">🎓 Mastery</h3><div class="mast">${mast}</div>
-      <h3 class="ph3">📜 Decrees · ${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</h3><div class="decs">${dec}</div>
-      <h3 class="ph3">⭐ Prestige ${pr + 1}</h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics and skins stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
-      <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${canPrestige() ? `⭐ PRESTIGE` : `Win a ${CH.modes.hell} first`}</button></p>
-      <div class="btns"><button class="btn" id="pClose">Close</button></div>`, 'menu');
+      <h3 class="ph3">Story <small>${storyCount(save)}/${STORY_LEN}</small></h3><div class="decs">${book}</div>
+      <h3 class="ph3">Mastery</h3><div class="mast">${mast}</div>
+      <h3 class="ph3">Decrees <small>${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</small></h3><div class="decs">${dec}</div>
+      <h3 class="ph3">Prestige <small>${pr + 1}</small></h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics and skins stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
+      <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${canPrestige() ? 'Prestige' : `Win a ${CH.modes.hell} first`}</button></p>
+      <div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
     pn.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', async () => { const c = chs[+b.dataset.ch]; closePanel(); await sayAll(c[3]); records().then(res); }));
     const pb = pn.querySelector('#pPrestige');
     if (pb) pb.onclick = () => {
-      if (!pb.dataset.sure) { pb.dataset.sure = 1; pb.textContent = 'Tap again: really start over?'; sfx.card(); return; }
+      if (!pb.dataset.sure) { pb.dataset.sure = 1; pb.textContent = 'Press again to start over'; sfx.card(); return; }
       prestige(); sfx.infinite(); closePanel(); res('prestige');
     };
     closeBtn(pn, res);

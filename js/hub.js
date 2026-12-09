@@ -290,14 +290,14 @@ export class Hub {
       } else if (id === 'hell' || id === 'golden' || id === 'dragons') {
         let heat = 0;
         if (id === 'dragons' && !this.dragonsOpen()) {
-          const v = await UI.message(`${UI.head('🔒 Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
+          const v = await UI.message(`${UI.head('Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
             save.scales >= 40 ? [['Pay 🐲 40', 'buy'], ['Not yet', 'no']] : [['OK', 'no']]);
           if (v !== 'buy') return;
           save.scales -= 40; save.unlocked.dragons = true; persist(); this.bake(); sfx.portal(); UI.banner('🐉 GAUNTLET UNLOCKED', 'The chains fall away', 2200, 'dragon');
           return;
         }
         if (id === 'hell' && save.maxHeat > 0) {
-          const v = await UI.message(`${UI.head('🌡️ Hell Tier')}<p class="psub">Hotter = tougher, more 🐲</p>`,
+          const v = await UI.message(`${UI.head('Hell Tier')}<p class="psub">Hotter = tougher, more 🐲</p>`,
             HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
           heat = +v;
         }

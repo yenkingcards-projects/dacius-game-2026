@@ -18,9 +18,34 @@ export function openPanel(html, cls = '', raw = false) {
   // Any menu with a close button also gets a corner ✕ (and Esc).
   const cb = pn.querySelector('#pClose');
   if (cb) { const x = document.createElement('button'); x.className = 'px'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕'; x.onclick = () => cb.click(); pn.prepend(x); }
+  // Keyboard players get a footer hint, and focus starts on the safe choice (Back / Resume), never on a Buy button.
+  const ft = pn.querySelector(':scope > .btns');
+  if (ft && !isTouch && /menu|pause/.test(cls)) ft.insertAdjacentHTML('afterbegin', `<span class="keyhint"><kbd>Esc</kbd> back <kbd>↑↓←→</kbd> move <kbd>Enter</kbd> select</span>`);
   $('#overlay').classList.remove('hidden'); panelOpen = true;
+  const first = !isTouch && !/choose|dialog/.test(cls) && (pn.querySelector('#pClose, #pRes') || pn.querySelector('.btns .btn'));
+  if (first) first.focus({ preventScroll: true });
   return pn;
 }
+// Arrow keys move focus to the nearest button in that direction, like a console menu.
+const NAV = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+addEventListener('keydown', (e) => {
+  const d = NAV[e.key]; if (!d || !panelOpen) return;
+  const els = [...$('#panel').querySelectorAll('button:not([disabled]), input')].filter((el) => el.offsetParent);
+  if (!els.length) return;
+  e.preventDefault(); e.stopPropagation();
+  const cur = document.activeElement;
+  if (!els.includes(cur)) { els[0].focus(); return; }
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bs = Infinity;
+  for (const el of els) {
+    if (el === cur) continue;
+    const q = el.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1] + dy * d[0]);
+    if (along <= 4) continue;
+    const sc = along + across * 2.5; if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); sfx.tick(); }
+}, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) { const x = $('#panel .px'); if (x) { e.stopPropagation(); x.click(); } } }, true);
 // Shared building blocks so every screen looks the same.
 export const head = (title, right = '') => `<div class="phead"><h2 class="ptitle">${title}</h2>${right}</div>`;
@@ -99,9 +124,9 @@ export function message(html, buttons = [['OK', 'ok']], cls = 'msg') {
 }
 export function codeEntry() {
   return new Promise((res) => {
-    const pn = openPanel(`${head('🔑 Secret Code')}
+    const pn = openPanel(`${head('Secret code')}
       <input id="codeIn" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ENTER CODE">
-      <div class="btns"><button class="btn" id="codeOk">Try it</button><button class="btn alt" id="pClose">Close</button></div>`, 'msg');
+      <div class="btns"><button class="btn" id="codeOk">Try it</button><button class="btn alt" id="pClose">Back</button></div>`, 'msg');
     const inp = pn.querySelector('#codeIn'); setTimeout(() => inp.focus(), 50);
     const fin = (v) => { closePanel(); res(v); };
     pn.querySelector('#codeOk').onclick = () => fin(inp.value);
@@ -221,7 +246,7 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
     <div class="owned">${owned.filter((id) => CARDS.find((c) => c.id === id).rar === 'mod').map(card).join('')}</div>
     ${combos ? `<div class="owned">${combos}</div>` : ''}
     ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}
-    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pQuit">🏡 Quit</button></div>`, 'pause');
+    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pQuit">Quit to garden</button></div>`, 'pause');
   pn.querySelector('#pRes').onclick = onResume;
   pn.querySelector('#pQuit').onclick = onQuit;
   pn.querySelector('#pMute').onclick = (e) => { e.target.textContent = onMute() ? '🔇' : '🔊'; };

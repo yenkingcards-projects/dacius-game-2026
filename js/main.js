@@ -69,7 +69,7 @@ function heroSelect() {
         <div class="hstat">${pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
     const f = fellowship(peekProfile), lg = legends();
-    const pn = UI.openPanel(`${UI.head('Choose Your Hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
+    const pn = UI.openPanel(`${UI.head('Choose a hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
       <p class="hdetail"></p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
     let sel = null;
     const pickH = (id) => {
@@ -82,10 +82,12 @@ function heroSelect() {
     pn.querySelectorAll('.hero').forEach((b) => {
       b.querySelector('.hport').appendChild(heroPortrait(CHARACTERS[b.dataset.id].look, 3));
       b.addEventListener('click', () => { if (sel === b.dataset.id) go(); else { sfx.card(); pickH(b.dataset.id); } });
+      b.addEventListener('focus', () => { if (sel !== b.dataset.id) { sfx.card(); pickH(b.dataset.id); } });
     });
     const go = () => { UI.closePanel(); sfx.card(); res(sel); };
     pn.querySelector('#hGo').onclick = go;
     pickH(CH.id);
+    const cur = pn.querySelector('.hero.sel'); if (cur && !isTouch) cur.focus({ preventScroll: true });
   });
 }
 async function pickHero() {

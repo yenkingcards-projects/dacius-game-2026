@@ -57,6 +57,7 @@ export const sfx = {
   },
   level() { if (!ac) return; const t = ac.currentTime; [0, 4, 7, 12].forEach((n, i) => tone(523 * Math.pow(2, n / 12), 0.12, 'square', 0.08, 0, sfxG, t + i * 0.07)); },
   card() { if (!ac) return; tone(880, 0.06, 'triangle', 0.1, 1320); },
+  tick() { if (!ac) return; tone(660, 0.03, 'triangle', 0.05); }, // menu focus move
   hurt() { if (!ac || !thr('u', 120)) return; tone(160, 0.15, 'sawtooth', 0.15, 70); noise(0.1, 0.12, 900); },
   dash() { if (!ac) return; noise(0.15, 0.12, 2500, 'bandpass'); },
   roar() { if (!ac) return; tone(110, 0.8, 'sawtooth', 0.25, 45); noise(0.7, 0.25, 500); },
