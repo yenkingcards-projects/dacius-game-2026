@@ -38,7 +38,7 @@ const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Ma
 export class World {
   constructor(themeIdx, seed) {
     const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
-    const W = (this.w = 104), H = (this.h = 70);
+    const W = (this.w = 150), H = (this.h = 100); // big maps: more to explore
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
     const rng = mulberry32(seed);
     const g = (this.g = new Uint8Array(W * H));
@@ -65,6 +65,7 @@ export class World {
     this.carveRooms(rng, cx, cy);
     this.tidyPlateaus();
     this.placeStairs(rng);
+    this.carveSecrets(rng, 8, cx, cy);
     const lo = (this.lo = new Uint8Array(W * H)), hi = (this.hi = new Uint8Array(W * H));
     for (let i = 0; i < W * H; i++) { hi[i] = hgt[i]; lo[i] = this.st[i] ? hgt[i] - 1 : hgt[i]; }
     // connectivity: anything not reachable from the centre becomes rock
@@ -79,7 +80,13 @@ export class World {
       }
     }
     this.lava = []; this.walkable = 0;
-    for (let i = 0; i < W * H; i++) { if (!seen[i]) { g[i] = 2; this.st[i] = 0; this.sk[i] = 0; lo[i] = hi[i] = hgt[i]; } if (g[i] === 1) this.lava.push(i); if (g[i] !== 2) this.walkable++; }
+    const cham = this.cham;
+    for (let i = 0; i < W * H; i++) { if (!seen[i] && !cham[i]) { g[i] = 2; this.st[i] = 0; this.sk[i] = 0; lo[i] = hi[i] = hgt[i]; } if (g[i] === 1) this.lava.push(i); if (g[i] !== 2) this.walkable++; }
+    this.secrets = this.secrets.filter((s) => { // an entrance the flood couldn't reach: fill it back in
+      if (seen[s.ei]) return true;
+      for (const i of s.tiles) { g[i] = 2; cham[i] = 0; } return false;
+    });
+    for (const s of this.secrets) for (const i of s.seal) g[i] = 0; // bake the seal as floor
     this.stairs = []; // top-left tile of each staircase
     for (let i = 0; i < W * H; i++) if (this.st[i] && this.sk[i] && !(this.st[i - 1] && this.sk[i - 1])) this.stairs.push(i);
     // drop any room that got cut off (its tiles are rock now)
@@ -93,6 +100,7 @@ export class World {
     this.ftx = -1; this.fty = -1;
     this.bub = [];
     this.render(mulberry32(seed + 99));
+    for (const s of this.secrets) for (const i of s.seal) g[i] = 2; // seals are baked as floor, drawn and broken by puzzles.js
     this.buildMini();
   }
   // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:
@@ -158,11 +166,41 @@ export class World {
     }
   }
 
+  // Zelda-style secrets: a 5x4 chamber dug into solid rock behind a 3-wide seal (a cracked wall, a
+  // boulder or rune bars). The seal is baked as floor, then made solid; puzzles.js draws and breaks it.
+  // Each: { seal: [tile idx], dir: [dx, dy] (into the chamber), h, ex, ey (entrance px), cx, cy (chamber px) }.
+  // Chamber tiles are carved after the connectivity pass, so they're only reachable once the seal breaks.
+  carveSecrets(rng, n, cx, cy) {
+    const { w: W, h: H, g, hgt, st, rw } = this, out = (this.secrets = []), cham = (this.cham = new Uint8Array(W * H));
+    const DIRS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
+    const at = (x, y) => (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 ? -1 : y * W + x);
+    for (let tries = 0; tries < 8000 && out.length < n; tries++) {
+      const x = 3 + ((rng() * (W - 6)) | 0), y = 3 + ((rng() * (H - 6)) | 0), i = y * W + x;
+      if (g[i] !== 0 || st[i] || rw[i] || Math.hypot(x - cx, y - cy) < 14) continue;
+      const h = hgt[i], [dx, dy] = DIRS[(rng() * 4) | 0], px = -dy, py = dx;
+      let ok = true, rock = 0;
+      for (let d = -1; d <= 0 && ok; d++) for (let k = -1; k <= 1 && ok; k++) { const j = at(x + dx * d + px * k, y + dy * d + py * k); if (j < 0 || g[j] !== 0 || st[j] || rw[j] || hgt[j] !== h) ok = false; }
+      for (let d = 1; d <= 6 && ok; d++) for (let k = -3; k <= 3 && ok; k++) {
+        const j = at(x + dx * d + px * k, y + dy * d + py * k);
+        if (j < 0 || st[j] || rw[j] || g[j] === 3 || cham[j]) ok = false; else if (g[j] === 2) rock++;
+      }
+      // prefer digging into cliffs that are already mostly rock; settle for open ground late on
+      if (!ok || rock < 42 * (tries < 3000 ? 0.6 : tries < 6000 ? 0.3 : 0)) continue;
+      if (out.some((s) => Math.hypot(s.ex / TS - x, s.ey / TS - y) < 14)) continue;
+      const seal = [], tiles = [];
+      for (let d = 1; d <= 6; d++) for (let k = -3; k <= 3; k++) {
+        const j = (y + dy * d + py * k) * W + x + dx * d + px * k, inner = d <= 5 && Math.abs(k) <= (d === 1 ? 1 : 2);
+        tiles.push(j); g[j] = 2;
+        if (inner) { hgt[j] = h; if (d === 1) seal.push(j); else { g[j] = 0; cham[j] = 1; } }
+      }
+      out.push({ seal, tiles, dir: [dx, dy], h, ei: i, ex: x * TS + 8, ey: y * TS + 8, cx: (x + dx * 3) * TS + 8, cy: (y + dy * 3) * TS + 8 });
+    }
+  }
   // Explorable rooms: brick walls, a door or two, a roof that lifts when Dacius walks in.
   carveRooms(rng, cx, cy) {
     const { w: W, h: H, g, th, hgt } = this, rooms = (this.rooms = []);
     const names = th.rooms.slice().sort(() => rng() - 0.5);
-    for (let tries = 0; tries < 2000 && rooms.length < 4; tries++) { // fewer, bigger buildings
+    for (let tries = 0; tries < 2000 && rooms.length < 7; tries++) { // big buildings spread over the big map
       const rw = 16 + ((rng() * 6) | 0), rh = 12 + ((rng() * 4) | 0);
       let x0, y0;
       if (!rooms.length) { const a = rng() * TAU, d = 21 + rng() * 5; x0 = Math.round(cx + Math.cos(a) * d * 1.4 - rw / 2); y0 = Math.round(cy + Math.sin(a) * d * 0.8 - rh / 2); }
@@ -200,7 +238,7 @@ export class World {
       let x = face === 'E' ? x0 + rw + 1 : face === 'W' ? x0 - 2 : x0 + (rw >> 1);
       let y = face === 'S' ? y0 + rh + 1 : face === 'N' ? y0 - 2 : y0 + (rh >> 1);
       const dig = (x, y) => { for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 2 || yy < 2 || xx >= W - 2 || yy >= H - 2) continue; const j = yy * W + xx; if (!this.rw[j] && g[j] !== 3) { g[j] = 0; hgt[j] = 0; } } };
-      for (let n = 0; n < 220 && (x !== cx || y !== cy); n++) { dig(x, y); if (x !== cx && (n % 2 || y === cy)) x += Math.sign(cx - x); else y += Math.sign(cy - y); }
+      for (let n = 0; n < 420 && (x !== cx || y !== cy); n++) { dig(x, y); if (x !== cx && (n % 2 || y === cy)) x += Math.sign(cx - x); else y += Math.sign(cy - y); }
     }
   }
   // Every plateau gets 3-wide, 2-deep staircases with a clear landing at both ends: the high step is

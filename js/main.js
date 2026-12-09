@@ -14,6 +14,7 @@ import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
 import { INGREDIENTS } from './kitchen.js';
+import { nearestSeal } from './puzzles.js';
 
 buildSprites();
 // Swap the whole game over to a hero: their save profile, sprites, words, relics and HUD.
@@ -195,6 +196,7 @@ if (DEBUG) addEventListener('keydown', (e) => {
   if (e.key === 'D') { const o = g.props.find((x) => x.k === 'cd'); if (o) { g.p.x = o.x; g.p.y = o.y + 20; } }
   if (e.key === 'G') { const o = g.props.find((x) => x.k === 'guitar'); if (o) { g.p.x = o.x; g.p.y = o.y + 20; } }
   if (e.key === 'J') g.levelKills = g.L.quota - 1;
+  if (e.key === 'P') { const o = nearestSeal(g); if (o) { g.p.x = o.sec.ex - o.sec.dir[0] * 20; g.p.y = o.sec.ey - o.sec.dir[1] * 20; g.p.lv = o.h; } }
   if (e.key === 'T') { const o = g.props.find((x) => x.k === 'relic' || x.k === 'sedan'); if (o) { g.p.x = o.x; g.p.y = o.y + 6; g.p.lv = g.world.hAt(g.p.x, g.p.y); } }
   if (e.key === 'E' && !g.ev) g.evT = 0;
   if (e.key === 'X') g.scales += 10;

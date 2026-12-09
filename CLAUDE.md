@@ -24,6 +24,7 @@ Debug keys (only with `?debug`, during a run):
 | `T` | teleport to a relic or sedan |
 | `E` | start a random event |
 | `X` | +10 scales |
+| `P` | teleport to the nearest unopened secret |
 
 Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F special, V tree skill, R ultimate, Q rage, M map. Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
 | `G` / `D` | teleport to the guitar / CD |
@@ -42,10 +43,11 @@ There are no tests. Verify in the browser and check the console for errors.
 |---|---|
 | `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |
 | `js/game.js` | The run: player, enemies, bullets, bosses, the Golden demon, the sedan, pickups, drawing, minimap |
-| `js/world.js` | Procedural level: tiles, **heights (0–2) and 3-wide, 2-deep railed stairs**, rooms with doors, flow field, collision (`step()` is the one walk rule for both pathing and collision; `move()` substeps fast movers), minimap fog |
+| `js/world.js` | Procedural level (150×100 tiles, 7 buildings): tiles, **secret chambers** (`carveSecrets`: a 5×4 grotto in a rock block behind a 3-tile seal), **heights (0–2) and 3-wide, 2-deep railed stairs**, rooms with doors, flow field, collision (`step()` is the one walk rule for both pathing and collision; `move()` substeps fast movers), minimap fog |
 | `js/levels.js` | **Data:** enemy types `ET`, enemy `VARIANTS` (big/swift/armoured/huge, own tint + health-bar colour), `BOSSES` (dragons + the six swamp bosses), game `MODES` (Hell Run = 6 levels, each with a swamp boss) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
+| `js/puzzles.js` | **Data + logic:** Zelda-style puzzles. Seals (`crack`, `boulder`, rune `bars` + `crystal`s) and boom `barrel`s; `BREAKS` says which skill tag breaks what; skills call `smash(G, x, y, r, tag)` |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐: resets Armoury/mastery/tiers/currency, foes tougher; button in Records) |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
@@ -101,6 +103,8 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a tree skill.** Add an entry to `TREE_SKILLS` in `cards.js` (keyed by tree). The run's leading tree gives its skill once it has `SKILL_AT` picks; new `kind`s go in `treeSkill()` in `game.js`.
 
+**Add a puzzle piece.** In `puzzles.js`: a `BREAKS` entry (which skill tags open it), placement in `setupPuzzles`, a `drawPuzzles` case and a `HINTS` line. Skills report hits through `smash()`: `burst` (E), `slam` (C), `skill` (F/V, skill shots, and bullets fired in the 0.8s after), `ult` (R), `boom` (barrels), `hit` (everything else).
+
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
 
 **Write a hero's story.** Edit `STORY[heroId]` in `story.js`. Speakers: `queen`, `princess`, `princess2`, `casual` (hero). Heroes with no princess hear `princess` lines from the queen.
@@ -119,6 +123,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - **Skill shots** (`skillShot`/`updateShots`/`skillReward` in `game.js`): travelling aimed projectiles for hero-power specials (`spec.kind: 'shot'`) and the Headshot tree skill. Landing one gives hitstop, a SKILL SHOT callout, ult + rage and up to half the cooldown back. Keep their cooldowns long (10–14s). Aim: drag on mobile, mouse on desktop (`shotAngle()`).
 - **Hub home:** each hub's main building (`LANDMARK` in `hub.js`) has its door at `DOOR`; walking in is how you get back to hero select. Dacius's is a hobbit hole.
 - **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend). A new hero needs a style.
+- **Puzzles:** each seal needs a *specific* skill, so the hero has to think: cracks want a blast (Burst, Jump Slam, Ultimate or a barrel), boulders only Jump Slam or Ultimate, rune bars open when every crystal is lit by aimed skills within 12s. Barrels never hurt the hero. Prizes spawn only when a seal opens (pickup magnets could pull them through walls).
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 
 ## Code conventions

@@ -18,6 +18,7 @@ import { save, persist } from './save.js';
 import { input, consume, clearFlags, mouse } from './input.js';
 import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
+import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 const need = (l) => 3 * Math.floor(4 + l * 3 + Math.pow(l, 1.5)); // ×3: a card every third as often
@@ -185,6 +186,7 @@ export class Game {
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
     this.props = []; this.roomNow = null;
     this.setupRooms(i);
+    setupPuzzles(this);
     this.world.reveal(p.x, p.y); this._rtx = -1;
     playMusic('run'); UI.bossBar(false);
   }
@@ -282,13 +284,13 @@ export class Game {
   }
   checkExplore() {
     const e = this.world.explored, p = this.p; this.bestExplore = Math.max(this.bestExplore, e);
-    const ms = [0.4, 0.7, 0.9];
+    const ms = [0.35, 0.6, 0.8]; // big maps: milestones a touch lower
     if (this.exploreMs >= ms.length || e < ms[this.exploreMs]) return;
     const k = this.exploreMs++;
     sfx.level(); this.ring(p.x, p.y, 60, '#9ae0ff');
-    if (k === 0) { this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 40%', 'Chest!', 1800, 'win'); }
-    else if (k === 1) { for (let n = 0; n < 2; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 70%', '+2 🐲', 1800, 'win'); }
-    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 90%', '+3 🐲 · full heal', 2200, 'win'); }
+    if (k === 0) { this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 35%', 'Chest!', 1800, 'win'); }
+    else if (k === 1) { for (let n = 0; n < 2; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 60%', '+2 🐲', 1800, 'win'); }
+    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 80%', '+3 🐲 · full heal', 2200, 'win'); }
   }
   note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; T.z = this.p.zs; }
   async levelIntro(i) {
@@ -435,6 +437,7 @@ export class Game {
     this.updateEBullets(dt);
     this.updatePickups(dt);
     this.updateRooms(dt);
+    updatePuzzles(this, dt);
     updateEvents(this, dt);
     this.updateParticles(dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
@@ -1017,7 +1020,9 @@ export class Game {
       p.hp = 0; this.endLevel('dead');
     }
   }
-  aoe(x, y, r, dmg, kb) { this.near(x, y, r + 12, (e) => { if (!e.boss && Math.hypot(e.x - x, e.y - y) < r + e.r) this.hurt(e, dmg, { kb, kbA: Math.atan2(e.y - y, e.x - x) }); }); if (this.boss && Math.hypot(this.boss.x - x, this.boss.y - y) < r + 30) this.hurt(this.boss, dmg); }
+  // what a hit counts as for puzzles.js: an aimed skill just cast (F/V), the ultimate, or a plain hit
+  skillTag() { return this.skT > this.time ? 'skill' : this.ultFx ? 'ult' : 'hit'; }
+  aoe(x, y, r, dmg, kb) { smash(this, x, y, r, this.skillTag()); this.near(x, y, r + 12, (e) => { if (!e.boss && Math.hypot(e.x - x, e.y - y) < r + e.r) this.hurt(e, dmg, { kb, kbA: Math.atan2(e.y - y, e.x - x) }); }); if (this.boss && Math.hypot(this.boss.x - x, this.boss.y - y) < r + 30) this.hurt(this.boss, dmg); }
   addXp(v) {
     this.xp += v;
     while (this.xp >= this.xpNeed) { this.xp -= this.xpNeed; this.lvl++; this.xpNeed = need(this.lvl); this.pendingLv++; sfx.level(); }
@@ -1244,6 +1249,7 @@ export class Game {
     };
     this.near(x, y, r + 30, hit);
     if (this.boss && !this.boss.dead) hit(this.boss);
+    smash(this, x, y, r, this.skillTag());
     return n;
   }
   // electric weapons: a hit arcs to up to 2 more nearby foes
@@ -1264,6 +1270,7 @@ export class Game {
     const p = this.p;
     this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; if (dmg) this.hurt(e, dmg, { kb: 90, kbA: Math.atan2(e.y - p.y, e.x - p.x), noText: Math.random() < 0.6 }); if (!e.golden) e.frz = Math.max(e.frz || 0, this.time + frz); });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.golden.stun = Math.max(this.golden.stun, frz * 0.6);
+    smash(this, p.x, p.y, r, this.skillTag());
     if (!quiet) { this.ring(p.x, p.y, r, '#bfe8ff'); sfx.smash(); }
   }
   // Aim for skill shots: a drag on mobile, the mouse on desktop, otherwise the usual auto-aim.
@@ -1368,6 +1375,7 @@ export class Game {
       if (en.boss || en.golden || Math.hypot(en.x - p.x, en.y - p.y) > en.r + 6) return;
       this.hurt(en, dmg, { kb: 60 }); en.frz = Math.max(en.frz || 0, this.time + 0.8); this.text(en.x, en.y - 18, 0, '#8aff6a', true, 'STOMP!');
     });
+    smash(this, p.x, p.y, r, 'slam');
     this.aoe(p.x, p.y, r, dmg, 260);
     this.near(p.x, p.y, r * 1.5 + 12, (en) => { if (!en.boss && !en.golden && Math.hypot(en.x - p.x, en.y - p.y) < r * 1.5) en.frz = Math.max(en.frz || 0, this.time + 1.2); }); // the shockwave stuns a wider ring
     this.ring(p.x, p.y, r * 1.5, '#d8ffc8');
@@ -1383,6 +1391,7 @@ export class Game {
     this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; this.hurt(e, 10 + this.lvl * 3 + p.baseDmg, { kb: 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); });
     if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, 10 + this.lvl * 3 + p.baseDmg, { canCrit: true });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.hurt(this.golden, 0, { kb: 160 });
+    smash(this, p.x, p.y, r, 'burst');
     this.ring(p.x, p.y, r, '#9af0ff'); this.ring(p.x, p.y, r * 0.6, '#ffffff');
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, pick(['#9af0ff', '#ffffff', '#5ac8ff']), 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
     this.shake = Math.max(this.shake, 2); sfx.smash();
@@ -1430,7 +1439,7 @@ export class Game {
   treeSkill() {
     const p = this.p, k = this.tskill, S = TREE_SKILLS[k], col = treeInfo(k).color, pw = 1 + 0.15 * Math.max(0, treeCount(this, k) - SKILL_AT);
     const a = S.aim ? this.shotAngle() : this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a), D = p.baseDmg * pw;
-    p.treeCdT = S.cd; if (S.aim) p.aim = a;
+    p.treeCdT = S.cd; if (S.aim) p.aim = a; this.skT = this.time + 0.8;
     this.text(p.x, p.y - 34, 0, col, true, S.icon + ' ' + S.name);
     const sk = S.kind;
     if (sk === 'volley') { for (let i = 0; i < 18; i++) this.bullet(p.x, p.y - 11, a + (i - 8.5) * 0.04, 2.2 * pw, p.zs, false, { pierce: p.pierce + 5 }); p.muzzle = 0.2; this.shake = 5; sfx.boom(); }
@@ -1461,7 +1470,7 @@ export class Game {
   // F: weapon special
   special() {
     const p = this.p, W = WEAPONS[this.weapon], a = this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a);
-    p.specCdT = W.spec.cd * p.specMul;
+    p.specCdT = W.spec.cd * p.specMul; this.skT = this.time + 0.8;
     this.text(p.x, p.y - 34, 0, '#ffe07a', true, W.spec.icon + ' ' + W.spec.name);
     const sk = W.spec.kind;
     if (sk === 'shot') { const S = W.spec; this.skillShot({ a: this.shotAngle(), sp: S.sp, range: S.range, r: S.r, dmg: p.baseDmg * S.dmg, col: W.color, fx: S.fx, bounce: S.bounce || 0, cd: 'spec' }); }
@@ -1495,6 +1504,7 @@ export class Game {
   ultimate() {
     const p = this.p, W = WEAPONS[this.weapon];
     this.ult = 0; this.ults++; sfx.rage(); this.shake = 8;
+    smash(this, p.x, p.y, 140, 'ult');
     UI.banner(`${W.ult.icon} ${W.ult.name.toUpperCase()}!`, '', 1400, 'rage');
     const uk = W.ult.kind;
     this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: W.ult.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
@@ -1588,7 +1598,7 @@ export class Game {
     const p = this.p, B = this.wpn.bullet || {};
     const look = o.look || B.look, sp = look === 'book' || look === 'ball' ? 250 : look === 'card' ? 300 : 340;
     this.bullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: p.baseDmg * mul, pierce: o.pierce ?? p.pierce, life: p.range * (p.lv > 0 ? 1.2 : 1) / (sp * 0.88), hits: null, z, crit,
-      look, col: o.look ? null : B.col, bw: B.w, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce });
+      look, col: o.look ? null : B.col, bw: B.w, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce, sk: this.skT > this.time });
   }
   updateBullets(dt) {
     const p = this.p, W = this.world, boss = this.boss;
@@ -1770,6 +1780,7 @@ export class Game {
         ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.3; ctx.fillStyle = '#e0e4ec'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔑', o.x, y - 18); ctx.globalAlpha = 1;
       } else spr(ctx, o.k, o.x, y + 2, o.used ? 1 : 0);
     }
+    drawPuzzles(this, ctx, vis);
     // shadows
     ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath();
     const dl = this.dl; dl.length = 0;
@@ -1856,7 +1867,7 @@ export class Game {
   }
   drawMinimap(ctx, W, H) {
     if (this.hideMap || this.cut) return;
-    const Wd = this.world, m = Wd.mini, s = isTouch ? 0.6 : 0.8, mw = Math.round(m.width * s), mh = Math.round(m.height * s), x0 = W - mw - 8, y0 = isTouch ? 44 : 34;
+    const Wd = this.world, m = Wd.mini, s = isTouch ? 0.45 : 0.65, mw = Math.round(m.width * s), mh = Math.round(m.height * s), x0 = W - mw - 8, y0 = isTouch ? 44 : 34;
     ctx.globalAlpha = 0.88; ctx.fillStyle = '#000'; ctx.fillRect(x0 - 2, y0 - 2, mw + 4, mh + 4);
     ctx.imageSmoothingEnabled = false; ctx.drawImage(m, x0, y0, mw, mh); ctx.globalAlpha = 1;
     const f = s / TS, t = this.time;
@@ -1868,6 +1879,7 @@ export class Game {
       else if (o.k === 'sedan' && seen(o.x, o.y)) dot(o.x, o.y, '#d0d4dc', 2);
       else if (o.k === 'guitar' || o.k === 'cd') dot(o.x, o.y, '#c08aff', 1.5);
     }
+    miniPuzzles(this, dot, seen);
     if (this.ev) { const tg = EVENTS[this.ev.type].target(this, this.ev); if (tg) dot(tg[0], tg[1], '#ff7aff', 2); }
     if (this.golden) dot(this.golden.x, this.golden.y, '#ffd23a', 2);
     if (this.boss) dot(this.boss.x, this.boss.y, '#ff3a1a', 2.5);
