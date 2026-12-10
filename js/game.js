@@ -161,6 +161,13 @@ export class Game {
   async start() {
     UI.setAbilities(WEAPONS[this.weapon]); this.tskill = null; this.p.treeCdT = 0; this.updateTreeSkill(true);
     for (const id of this.queued) { const c = byId[id]; if (c) await this.take(c, true); }
+    if (this.has('bighack')) { UI.infBadge(true); UI.banner('💻 BIGHACK', '∞ INFINITE DAMAGE ∞', 2600, 'inf'); }
+    for (let i = 0; i < (this.rarePicks || 0); i++) { // ⭐ prestige head start: blue-or-better cards
+      const cards = offer(this, 3 + this.p.luck, 0, true);
+      const c = save.autoPick ? this.best(cards) : await UI.chooseCard({ title: `⭐ Prestige pick ${i + 1}/${this.rarePicks}`, sub: 'Blue or better', cards, levels: cards.map((x) => this.owned[x.id] || 0) });
+      if (c) { await this.take(c, save.autoPick); if (save.autoPick) UI.toast(`⭐ ${c.icon} ${c.name}`); }
+    }
+    clearFlags();
     const n = this.levels.length;
     for (let i = 0; i < n; i++) {
       this.setupLevel(i);
@@ -318,8 +325,8 @@ export class Game {
     if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `F ${WEAPONS[this.weapon].spec.name} · R ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
     if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
     if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
-    const m = await UI.chooseCard({ title: 'Pick Your Poison', cards: modOffer(this, 2) });
-    await this.take(m);
+    const mods = modOffer(this, 2), m = save.autoPick ? pick(mods) : await UI.chooseCard({ title: 'Pick Your Poison', cards: mods });
+    if (m) { await this.take(m); if (save.autoPick) UI.toast(`🃏 ${m.icon} ${m.name}`); }
     this.busy = false;
   }
   async interlude(i) {
@@ -368,9 +375,17 @@ export class Game {
     this.busy = true;
     const cards = offer(this, 3 + this.p.luck), lv = this.lvl - this.pendingLv + 1;
     if (lv >= JUMP_AT && !this.p.canJump && cards.length) cards[cards.length - 1] = byId.jump_slam; // Jump Slam is offered every level-up from 10 until taken
+    if (save.autoPick) return this.autoTake(cards, `Lv ${lv}`, () => this.pendingLv--);
     const c = await UI.chooseCard({ title: `Level ${lv}!`, sub: this.brother ? '🤜🤛' : '', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(0) });
     await this.take(c); clearFlags();
     this.pendingLv--; this.busy = false;
+  }
+  best(cards) { return cards.reduce((a, c) => (!a || rank(c, this.p) > rank(a, this.p) ? c : a), null); }
+  // Auto-pick mode (pause menu): take the best card without a menu, show it as a toast
+  async autoTake(cards, why, done) {
+    const c = this.best(cards);
+    if (c) { await this.take(c, true); UI.toast(`🃏 ${why}: ${c.icon} ${c.name}`); sfx.card(); }
+    done(); clearFlags(); this.busy = false;
   }
   // End of a cleared level: every level-up and chest still owed is auto-picked (highest rarity wins),
   // then one summary shows the cards and how the hero's stats changed.
@@ -380,7 +395,7 @@ export class Game {
       ['👟', 'Speed', () => p.speed, (v) => Math.round(v)], ['🛡️', 'Armour', () => p.armor, (v) => v], ['🎯', 'Crit', () => p.crit, (v) => `${Math.round(v * 100)}%`],
       ['➕', 'Projectiles', () => p.projectiles, (v) => v], ['💚', 'Regen', () => p.regen, (v) => `${+v.toFixed(1)}/s`], ['🧲', 'Pickup', () => p.pickup, (v) => Math.round(v)]];
     const before = STATS.map((s) => s[2]());
-    const best = (cards) => cards.reduce((a, c) => (!a || rank(c, p) > rank(a, p) ? c : a), null);
+    const best = (cards) => this.best(cards);
     while (this.pendingLv > 0) {
       const lv = this.lvl - this.pendingLv + 1, cards = offer(this, 3 + p.luck);
       if (lv >= JUMP_AT && !p.canJump && cards.length) cards[cards.length - 1] = byId.jump_slam;
@@ -403,6 +418,7 @@ export class Game {
   async doChest() {
     this.busy = true;
     const cards = offer(this, 3 + this.p.luck, 2);
+    if (save.autoPick) return this.autoTake(cards, '🎁', () => this.pendingChest--);
     const c = await UI.chooseCard({ title: '🎁 Treasure!', cards, levels: cards.map((x) => this.owned[x.id] || 0), reroll: this.rerollFn(2) });
     await this.take(c); clearFlags();
     this.pendingChest--; this.busy = false;
@@ -416,7 +432,8 @@ export class Game {
     if (this.paused) { this.paused = false; UI.closePanel(); return; }
     this.paused = true;
     UI.pausePanel(this, {
-      muted: save.muted,
+      muted: save.muted, autoPick: save.autoPick,
+      onAuto: () => { save.autoPick = !save.autoPick; persist(); return save.autoPick; },
       onResume: () => this.togglePause(),
       onQuit: () => { this.paused = false; UI.closePanel(); if (this.levelResolve) this.levelResolve('quit'); },
       onMute: () => this.o.toggleMute(),
@@ -2016,7 +2033,9 @@ export class Game {
   }
   // Arms are rigged (sprites.js heroArm): each weapon picks hand targets, the IK bends the elbows,
   // then the weapon is drawn and the fists go on top of its grip. near = shoulder on the facing side.
+  gunLook() { const g = this.wpn.gun; return this.gold ? { len: (g && g.len) || 1, body: '#b8860b', band: '#fff07a' } : g; }
   drawWeapon(ctx, p, hy, flip, moving, dw, fl, body, behind, caps) {
+    if (this.gold && Math.random() < 0.25) this.spark(p.x + rand(-9, 9), hy + rand(-6, 10), 1, pick(['#ffe23a', '#fff6a0', '#ffb02e']), 12, 0.5, 2, true, -20); // golden weapon glint
     const fs = flip ? -1 : 1, sway = moving ? Math.sin(p.walk * Math.PI) * 1.5 : Math.sin(this.time * 3) * 0.6, shY = hy - SHOULDER_Y;
     const near = [p.x + SHOULDER_X * fs, shY], off = [p.x - SHOULDER_X * fs, shY];
     const arm = (sh, h, side) => heroArm(ctx, sh[0], sh[1], h[0], h[1], side, fl), hand = (h) => heroHand(ctx, h[0], h[1], fl);
@@ -2055,7 +2074,7 @@ export class Game {
       const a = p.aim, ys = Math.cos(a) < 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), kick = p.muzzle > 0 ? 1.5 : 0;
       for (const [sh, side, f, dy] of [[off, -fs, 0.7, 11], [near, fs, 1, 5]]) { // off gun lower, behind the hip, so both barrels show
         const h = [sh[0] + c * 7 * f - c * kick, sh[1] + dy + s * 4 - s * kick];
-        arm(sh, h, side); drawGun(ctx, h[0] + c * 3 + s * 3 * ys, h[1] + s * 3 - c * 3 * ys, a, p.muzzle > 0, this.wpn.gun); hand(h);
+        arm(sh, h, side); drawGun(ctx, h[0] + c * 3 + s * 3 * ys, h[1] + s * 3 - c * 3 * ys, a, p.muzzle > 0, this.gunLook()); hand(h);
         if (side !== fs && !behind) body(); // the off-hand gun sits behind the torso
         else caps();
       }
@@ -2089,7 +2108,7 @@ export class Game {
       const gx = p.x + 4 * fs - Math.cos(a) * kick, gy = hy - 11 - Math.sin(a) * kick;
       const rear = grip(off, gx, gy, a, -4 * L, 0, 4.5 * ys), front = grip(near, gx, gy, a, 4 * L, 10 * L, 3.5 * ys);
       arm(off, rear, -fs); arm(near, front, fs); caps();
-      drawGun(ctx, gx, gy, a, p.muzzle > 0, this.wpn.gun);
+      drawGun(ctx, gx, gy, a, p.muzzle > 0, this.gunLook());
       hand(rear); hand(front);
     }
   }

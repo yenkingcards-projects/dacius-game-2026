@@ -33,7 +33,10 @@ Other debug tools:
 - `?debug&god` makes you invulnerable.
 - `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse, bbear). It skips the lock: Thrillhouse and BBear (`locked` in `characters.js`, `heroOpen()`) open on hero select once any hero has won a Hell Run.
 - Code `SCALES` (debug only) gives +100 scales.
-- Code `HACKING` sets the current hero's scales, held ducks and every pantry ingredient to 9999. Typing `BROTHER` again turns BROTHER mode off.
+- Code `HACKING` sets the current hero's scales, held ducks and every pantry ingredient to 9999.
+- Code `BIGHACK` (any build) gives max prestige (⭐10) and Dragon Hoard (10), maxes the Armoury, mastery and Hell Tiers, unlocks every weapon, golden weapon, skin, relic and the story, and puts the 💻 BIGHACK card (∞ damage) in your hand every run. Handled in `meta.js` `enterCode`.
+- **Every code is a toggle:** typing it again undoes it (HACKING and BIGHACK keep a backup in `save.hackBak` / `save.bigBak` and restore it).
+- **Auto-pick** (pause menu, `save.autoPick`): level-ups, chests, prestige picks and Hell modifiers are picked for you (best rarity wins) with a toast.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
 
 There are no tests. Verify in the browser and check the console for errors.
@@ -50,7 +53,7 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/puzzles.js` | **Data + logic:** Zelda-style puzzles. Seals (`crack`, `boulder`, rune `bars` + `crystal`s) and boom `barrel`s; `BREAKS` says which skill tag breaks what; skills call `smash(G, x, y, r, tag)` |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
-| `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐: resets Armoury/mastery/tiers/currency, foes tougher; button in Records) |
+| `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
 | `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
 | `js/shop.js` | **Data:** Trading Post armour `SKINS` (colour overrides of the hero's `look`), bought with the hero's currency at the hub stall |

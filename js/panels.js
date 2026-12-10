@@ -2,7 +2,7 @@
 import { openPanel, closePanel, PRINCESS, head, chip } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
-import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC } from './meta.js';
+import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
 import { SKINS } from './shop.js';
 import { CH } from './characters.js';
@@ -74,9 +74,17 @@ export function armoury() {
         return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '' : `Or free: ${w.unlock.desc}`}</span></div>
           ${open ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>🐲 ${w.unlock.cost}</button>`}</div>`;
       }).join('');
+      const pr = save.prestige > 0;
+      const golds = heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
+        const w = WEAPONS[id], got = save.gold[id], can = pr && !got && save.scales >= GOLD_COST;
+        return `<div class="shopi ${got ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>Golden ${w.name}</b><span>+40% damage, +10% attack speed. Shiny.</span></div>
+          ${got ? '<span class="state">Owned</span>' : `<button class="btn price" data-g="${id}" ${can ? '' : 'disabled'}>${pr ? `🐲 ${GOLD_COST}` : '⭐ Prestige first'}</button>`}</div>`;
+      }).join('');
       const pn = openPanel(`${head('Armoury', chip(`🐲 ${save.scales}`, 'gold'))}
         <h3 class="ph3">Weapons</h3><div class="shop">${rack}</div>
+        <h3 class="ph3">Golden weapons <small>${pr ? '' : '🔒 ⭐1'}</small></h3><div class="shop">${golds}</div>
         <h3 class="ph3">Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+      pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
       closeBtn(pn, res);
@@ -106,6 +114,7 @@ export function tradingPost() {
         <h3 class="ph3">Hero Powers</h3><div class="shop">${pows}</div>
         <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
         <h3 class="ph3">Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+      pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
       pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.s, k = SKINS[id];
@@ -155,23 +164,30 @@ export function records() {
     const S = STORY[CH.id], sv = storyOf(save);
     const chs = S.chapters.map((c, i) => [i + 1, c.title, i < sv.ch, [...(c.open || []), ...(c.done || (i === 5 ? S.finale : []))]]).concat([['★', 'Epilogue', sv.epi, S.epilogue]]);
     const book = chs.map(([n, t, on], i) => `<button class="dec ${on ? 'on' : ''}" data-ch="${i}" ${on ? '' : 'disabled'}><span>${on ? '📖' : '🔒'}</span><b>${n}. ${on ? t : '???'}</b><small>${on ? 'Replay' : i < 6 ? `Clear stage ${n} of the ${CH.modes.hell}` : `Win the ${CH.modes.dragons}`}</small></button>`).join('');
-    const cp = completion(), pr = save.prestige || 0, cur = CH.words.currency;
+    const cp = completion(), pr = save.prestige || 0, hd = save.hoard || 0, cur = CH.words.currency;
     const PL = { story: '📖 Story', tiers: '🌡️ Tiers', relics: '🎸 Relics', decrees: '📜 Decrees', armoury: '🛡️ Armoury', mastery: '🎓 Mastery', garden: '🌸 Garden' };
     const comp = Object.entries(cp.parts).map(([k, v]) => `<div><b>${Math.floor(Math.min(1, v) * 100)}%</b><span>${PL[k]}</span></div>`).join('');
-    const pn = openPanel(`${head('Records', chip(`✅ ${cp.pct}%`, 'mint') + (pr ? chip(`⭐ ${pr}`, 'gold') : ''))}
+    const pn = openPanel(`${head('Records', chip(`✅ ${cp.pct}%`, 'mint') + (pr ? chip(`⭐ ${pr}`, 'gold') : '') + (hd ? chip(`🐲 ×${scaleMul().toFixed(1)}`, 'gold') : ''))}
       <div class="stats">${comp}</div>
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
       <h3 class="ph3">Story <small>${storyCount(save)}/${STORY_LEN}</small></h3><div class="decs">${book}</div>
       <h3 class="ph3">Mastery</h3><div class="mast">${mast}</div>
       <h3 class="ph3">Decrees <small>${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</small></h3><div class="decs">${dec}</div>
-      <h3 class="ph3">Prestige <small>${pr + 1}</small></h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics and skins stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
-      <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${canPrestige() ? 'Prestige' : `Win a ${CH.modes.hell} first`}</button></p>
+      <h3 class="ph3">Prestige <small>⭐ ${pr}/${MAX_PRESTIGE}</small></h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics, skins and Hoard stars stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
+      <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${pr >= MAX_PRESTIGE ? 'Max prestige!' : canPrestige() ? 'Prestige' : `Win a ${CH.modes.hell} first`}</button></p>
+      <h3 class="ph3">Dragon Hoard <small>🐲 ${hd}/${MAX_HOARD}</small></h3><p class="psub">Melt down all your ${cur.many} for a Hoard star. Every star: +50% ${cur.many} earned forever and +5% damage. Now: ×${scaleMul().toFixed(1)} ${cur.many}.</p>
+      <p><button class="btn alt" id="pHoard" ${canHoard() ? '' : 'disabled'}>${hd >= MAX_HOARD ? 'Hoard full!' : `Melt ${hoardCost()}+ ${cur.icon}`}</button></p>
       <div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
     pn.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', async () => { const c = chs[+b.dataset.ch]; closePanel(); await sayAll(c[3]); records().then(res); }));
     const pb = pn.querySelector('#pPrestige');
     if (pb) pb.onclick = () => {
       if (!pb.dataset.sure) { pb.dataset.sure = 1; pb.textContent = 'Press again to start over'; sfx.card(); return; }
       prestige(); sfx.infinite(); closePanel(); res('prestige');
+    };
+    const hb = pn.querySelector('#pHoard');
+    if (hb) hb.onclick = () => {
+      if (!hb.dataset.sure) { hb.dataset.sure = 1; hb.textContent = `Press again to melt all ${save.scales}`; sfx.card(); return; }
+      if (meltHoard()) { sfx.infinite(); closePanel(); records().then(res); }
     };
     closeBtn(pn, res);
   });

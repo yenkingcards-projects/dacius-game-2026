@@ -8,7 +8,7 @@ import { WEAPONS } from './weapons.js';
 import { flowerBook, armoury, garage, records, kitchen, tradingPost } from './panels.js';
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
-import { MASTERY, masteryLevel, HEAT, up, UPGRADES } from './meta.js';
+import { MASTERY, masteryLevel, HEAT, up, UPGRADES, enterCode } from './meta.js';
 import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
 import { save, persist, tryCode } from './save.js';
@@ -313,10 +313,9 @@ export class Hub {
       } else if (id === 'recipe') {
         const code = await UI.codeEntry();
         if (code !== null) {
-          const r = tryCode(code);
-          if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', '∞ combos everywhere', 3000, 'inf'); }
-          else if (r === 'off') { UI.toast('BROTHER mode off'); }
-          else await UI.say('casual', 'Nothing. Just a recipe for duck-shaped pancakes. …Saving that.');
+          const r = enterCode(code);
+          if (r && r !== 'brother' && r !== 'off') { this.bake(); applyHeroSprites(CH); }
+          if (!UI.codeResult(r)) await UI.say('casual', 'Nothing. Just a recipe for duck-shaped pancakes. …Saving that.');
         }
       } else if (id === 'armor') {
         if (!save.seenArmoury) { await UI.say('casual', 'Bring back dragon scales. The smith upgrades my armour.'); save.seenArmoury = true; persist(); }

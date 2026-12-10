@@ -240,7 +240,7 @@ export function hud(G) {
   if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');
 }
 
-export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
+export function pausePanel(G, { onResume, onQuit, onMute, muted, autoPick, onAuto }) {
   const owned = Object.keys(G.owned).filter((k) => G.owned[k] > 0);
   const card = (id) => { const c = CARDS.find((x) => x.id === id); return `<span class="mini r-${c.rar}" title="${c.desc}">${c.icon} ${c.name}${G.owned[id] > 1 ? ' ×' + G.owned[id] : ''}</span>`; };
   const trees = heroTrees().map((k) => { const t = treeInfo(k);
@@ -260,8 +260,20 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted }) {
     <div class="owned">${owned.filter((id) => CARDS.find((c) => c.id === id).rar === 'mod').map(card).join('')}</div>
     ${combos ? `<div class="owned">${combos}</div>` : ''}
     ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}
-    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pQuit">Quit to garden</button></div>`, 'pause');
+    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pAuto">🃏 Auto-pick: ${autoPick ? 'ON' : 'OFF'}</button><button class="btn alt" id="pQuit">Quit to garden</button></div>`, 'pause');
   pn.querySelector('#pRes').onclick = onResume;
   pn.querySelector('#pQuit').onclick = onQuit;
   pn.querySelector('#pMute').onclick = (e) => { e.target.textContent = onMute() ? '🔇' : '🔊'; };
+  pn.querySelector('#pAuto').onclick = (e) => { e.target.textContent = `🃏 Auto-pick: ${onAuto() ? 'ON' : 'OFF'}`; };
+}
+// What a typed code did (title screen and the hub recipe book share this). Returns false for a wrong code.
+const CODES = {
+  brother: ['🤜🤛 BROTHER MODE', '∞ combos everywhere'], hacking: ['💻 HACKING', '9999 of everything'],
+  bighack: ['💻 BIGHACK', 'Max prestige, everything unlocked and maxed, ∞ damage every dungeon'],
+};
+const OFF = { off: 'BROTHER mode off', 'hacking-off': 'HACKING off: your old amounts are back', 'bighack-off': 'BIGHACK off: progress put back', scales: '+100 🐲 (debug)', 'scales-off': '−100 🐲 (debug)' };
+export function codeResult(r) {
+  if (CODES[r]) { sfx.infinite(); banner(CODES[r][0], CODES[r][1], 3000, 'inf'); return true; }
+  if (OFF[r]) { toast(OFF[r]); return true; }
+  return false;
 }

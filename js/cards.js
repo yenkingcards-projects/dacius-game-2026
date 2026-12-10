@@ -203,6 +203,7 @@ export const CARDS = [
   { id: 'decree', rar: 'combo', max: 1, icon: '📯', name: "Queen's Decree", desc: 'Healing smites the nearest demon for 10× the amount.', flavor: 'By royal order, health is a weapon.', apply: () => {} },
   { id: 'mitosis', rar: 'combo', max: 1, icon: '🐣', name: 'Duck Mitosis', desc: 'Orbit duck power +1. It sometimes grows stronger on hit.', flavor: 'Ducks make ducks make…', apply: (G) => { G.extraDucks++; } },
   { id: 'egg', rar: 'combo', max: 1, icon: '🥚', name: 'Golden Egg', desc: 'Orbit duck power +1. Each power adds +25% duck damage.', flavor: 'More ducks, more damage, more…', apply: (G) => { G.extraDucks++; } },
+  { id: 'bighack', rar: 'combo', gift: true, max: 1, icon: '💻', name: 'BIGHACK', desc: 'Infinite damage. Every hit, every foe.', apply: (G) => { G.infinite = true; } }, // BIGHACK code only
   // ── ROYAL BOONS (Queen L & Princess A) ──
   // ── JUMP SLAM: offered from level JUMP_AT (doLevelUp in game.js), never from the normal pool ──
   { id: 'jump_slam', gift: true, rar: 'epic', max: 1, icon: '🦘', name: 'Jump Slam', desc: 'Unlocks <b>C</b>: leap over cliffs and crash down. Huge stomp, wide stun. 30s cooldown.', apply: (G, p) => { p.canJump = true; p.jumpCdT = 0; } },
@@ -334,15 +335,16 @@ function avail(G, c) {
 export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss && G.levelIdx === G.levels.length - 1));
 const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2 };
 function comboPick(G, pool) {
-  const cp = pool.filter((c) => c.rar === 'combo' && !G.owned[c.id]);
+  const cp = pool.filter((c) => c.rar === 'combo' && !c.gift && !G.owned[c.id]);
   if (!cp.length) return null;
   return cp.find((c) => G.owned[PARTNER[c.id]]) || pick(cp);
 }
 
 const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'kd_buddy', 'kd_friend', 'ducky', 'escort', 'mitosis', 'egg']);
-export function offer(G, n, boost = 0) {
+// blue: only rare (blue) or better cards (the prestige head start)
+export function offer(G, n, boost = 0, blue = false) {
   // the snack only shows when you're hurt; at full health it would just clog the offers once cards are maxed
-  const pool = CARDS.filter((c) => avail(G, c) && (c.id !== 'snack' || G.p.hp < G.p.maxHp * 0.6));
+  const pool = CARDS.filter((c) => avail(G, c) && (c.id !== 'snack' || G.p.hp < G.p.maxHp * 0.6) && (!blue || (c.rar !== 'common' && c.id !== 'snack')));
   const w = (c) => {
     let x = RW[c.rar];
     if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 2; return x; }

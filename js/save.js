@@ -21,6 +21,10 @@ const DEF = {
   seenCh: {},           // chapter openings already played { index: true }
   prestige: 0, prestigeWins: 0,          // ⭐ prestige count: Armoury, mastery and Hell Tiers reset; foes get tougher (meta.js)
   peak: { heat: 0, ups: 0, mastery: 0 }, // best ever before a prestige, so % complete never goes down
+  hoard: 0,             // 🐲 Dragon Hoard stars: scales melted down for a permanent multiplier (meta.js)
+  gold: {},             // golden weapons owned { minigun: true } (⭐1+, meta.js buyGold)
+  autoPick: false,      // auto-pick the best card at every level-up and chest
+  bighack: false,       // BIGHACK code on (meta.js enterCode); bigBak / hackBak hold what to restore
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
 const MKEY = KEY + ':meta';
@@ -42,12 +46,16 @@ export function setIngredientIds(ids) { ingredientIds = ids; } // kitchen.js fil
 export function tryCode(s) {
   const c = String(s || '').trim().toUpperCase();
   if (c === 'BROTHER') { save.brother = !save.brother; persist(); return save.brother ? 'brother' : 'off'; } // typing it again turns it off
-  if (c === 'HACKING') { // 9999 of every resource for the current hero
-    save.scales = 9999; save.ducksHeld = 9999;
+  if (c === 'HACKING') { // 9999 of every resource for the current hero; typing it again puts the old amounts back
+    if (save.hackBak) { Object.assign(save, JSON.parse(save.hackBak)); delete save.hackBak; persist(); return 'hacking-off'; }
+    save.hackBak = JSON.stringify({ scales: save.scales, ducksHeld: save.ducksHeld, pantry: save.pantry });
+    save.scales = 9999; save.ducksHeld = 9999; save.pantry = { ...save.pantry };
     for (const id of Object.keys(save.pantry).concat(ingredientIds)) save.pantry[id] = 9999;
     persist(); return 'hacking';
   }
   if (c === 'SIBLINGRIVALRY') { save.brother = false; persist(); return 'off'; }
-  if (c === 'SCALES' && new URLSearchParams(location.search).has('debug')) { save.scales += 100; persist(); return 'scales'; }
+  if (c === 'SCALES' && new URLSearchParams(location.search).has('debug')) { // +100, again −100
+    save.scalesCode = !save.scalesCode; save.scales = Math.max(0, save.scales + (save.scalesCode ? 100 : -100)); persist(); return save.scalesCode ? 'scales' : 'scales-off';
+  }
   return null;
 }

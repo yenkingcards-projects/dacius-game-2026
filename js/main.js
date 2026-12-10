@@ -9,7 +9,7 @@ import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
-import { settleRun, legends, completion } from './meta.js';
+import { settleRun, legends, completion, enterCode } from './meta.js';
 import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
@@ -173,10 +173,9 @@ document.getElementById('tCode').addEventListener('click', async () => {
   initAudio();
   const c = await UI.codeEntry();
   if (c === null) return;
-  const r = tryCode(c);
-  if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', '∞ combos everywhere', 3000, 'inf'); }
-  else if (r === 'hacking') { sfx.infinite(); UI.banner('💻 HACKING', '9999 of everything', 3000, 'inf'); showTitle(); }
-  else UI.toast(r === 'off' ? 'BROTHER mode off' : r === 'scales' ? '+100 🐲 (debug)' : '🦆 Nope.');
+  const r = enterCode(c);
+  if (!UI.codeResult(r)) UI.toast('🦆 Nope.');
+  if (r && r !== 'brother' && r !== 'off') showTitle();
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 });
 const muteBtn = document.getElementById('tMute');

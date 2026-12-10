@@ -1,6 +1,6 @@
 // Meta progression between runs: Royal Armoury upgrades (bought with 🐲 dragon scales),
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
-import { save, persist, peekProfile } from './save.js';
+import { save, persist, peekProfile, tryCode } from './save.js';
 import { RELICS, RELIC_SETS, setDone, relicList } from './relics.js';
 import { TREES, byId, heroTrees } from './cards.js';
 import { CH, CHARACTERS, fellowship } from './characters.js';
@@ -8,6 +8,7 @@ import { FLOWERS } from './flowers.js';
 import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
 import { STORY, CH_REWARD, EPI_REWARD, STORY_LEN, storyOf, storyDone, storyCount } from './story.js';
 import { ORDER } from './characters.js';
+import { SKINS } from './shop.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
 export const UPGRADES = [
@@ -94,15 +95,37 @@ export function applyMeta(G) {
   if (h >= 4) G.foeSpd = 1.1;
   if (h >= 6) G.mod.eliteMul *= 1.5;
   if (h >= 7) G.noInterludeHeal = true;
-  const pr = save.prestige || 0; // ⭐ prestige: everything is faster, tougher and meaner
+  const pr = save.prestige || 0; // ⭐ prestige: everything is faster, tougher and meaner, but so are you
+  if (pr) { p.dmgMul *= 1 + 0.1 * pr; p.maxHp += 10 * pr; p.hp = p.maxHp; G.rarePicks = Math.min(3, pr); }
+  const hd = save.hoard || 0; if (hd) p.dmgMul *= 1 + 0.05 * hd; // 🐲 Dragon Hoard stars
+  if (save.gold[G.weapon]) { p.baseDmg *= 1.4; p.fireRate *= 1.1; G.gold = true; } // golden weapon
+  if (save.bighack) G.queued.push('bighack');
   if (pr) { G.mod.hpMul *= 1 + 0.4 * pr; G.heatDmg *= 1 + 0.2 * pr; G.foeSpd = (G.foeSpd || 1) * (1 + 0.12 * pr); G.mod.spawnMul *= 1 + 0.1 * pr; G.bigMul = 1 + 0.5 * pr; }
 }
 
 // ── Prestige: start the hero over (Armoury, mastery, Hell Tiers, currency) for a ⭐. Story, relics, skins,
 // weapons, decrees and the garden stay. Each ⭐: foes +40% HP, +20% damage, +12% speed, +10% spawns, more
 // big foes; currency earned +30%. Needs one Hell Run win. ──
-export const PRESTIGE_DESC = 'Foes +40% HP, +20% damage, +12% speed, more big ones. +30% currency.';
-export const canPrestige = () => save.wins > (save.prestigeWins || 0); // a new Hell Run win since the last ⭐
+// Each ⭐ also makes the hero stronger for good (+10% damage, +10 HP), starts every run with a free blue-or-better
+// card per ⭐ (max 3) and opens golden weapons in the Armoury. Max ⭐10.
+export const MAX_PRESTIGE = 10;
+export const PRESTIGE_DESC = 'Foes +40% HP, +20% damage, +12% speed, more big ones. +30% currency. You: +10% damage, +10 HP, a free blue+ card each run, golden weapons.';
+export const canPrestige = () => save.wins > (save.prestigeWins || 0) && (save.prestige || 0) < MAX_PRESTIGE; // a new Hell Run win since the last ⭐
+
+// ── Dragon Hoard: melt down your currency for a 🐲 Hoard star. Scales go to 0; each star is a permanent ×0.5 more
+// scales earned and +5% damage. Hoard stars survive hero prestige. Max 10. ──
+export const MAX_HOARD = 10;
+export const hoardCost = (n = save.hoard || 0) => 250 * (n + 1);
+export const canHoard = () => (save.hoard || 0) < MAX_HOARD && save.scales >= hoardCost();
+export function meltHoard() { if (!canHoard()) return false; save.hoard = (save.hoard || 0) + 1; save.scales = 0; persist(); return true; }
+export const scaleMul = () => 1 + 0.5 * (save.hoard || 0);
+
+// ── Golden weapons: ⭐1+ only. A gold version of a weapon you own: +40% damage, +10% attack speed, shiny. ──
+export const GOLD_COST = 120;
+export function buyGold(id) {
+  if (!(save.prestige > 0) || save.gold[id] || !weaponOpen(save, id) || save.scales < GOLD_COST) return false;
+  save.scales -= GOLD_COST; save.gold[id] = true; persist(); return true;
+}
 const lvOf = (xp) => { let l = 0; while (l < 5 && xp >= MASTERY_XP[l + 1]) l++; return l; };
 const treesOf = (id) => CHARACTERS[id].trees.filter((k) => TREES[k]);
 const sumUps = (s) => UPGRADES.reduce((a, u) => a + Math.min(u.max, (s.upgrades || {})[u.id] || 0), 0);
@@ -183,7 +206,7 @@ export function settleRun(r) {
   save.mastery[r.tree] = (save.mastery[r.tree] || 0) + xp;
   out.mastery = { tree: r.tree, xp, before, after: masteryLevel(r.tree) };
   // scales
-  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')) * (1 + 0.3 * (save.prestige || 0)));
+  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')) * (1 + 0.3 * (save.prestige || 0)) * scaleMul());
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
@@ -195,3 +218,24 @@ export function settleRun(r) {
 
 // Legend: other heroes who finished their story.
 export function legends() { return ORDER.filter((id) => id !== CH.id && storyDone(peekProfile(id))).length; }
+
+// ── Codes. Every code is a toggle: typing it again undoes it. BIGHACK lives here (it needs the meta data);
+// the rest are in save.js tryCode. ──
+const BIG = ['prestige', 'prestigeWins', 'hoard', 'upgrades', 'mastery', 'maxHeat', 'weapons', 'gold', 'skins', 'unlocked', 'relics', 'wins', 'bestLevel', 'dragonKills', 'story', 'peak'];
+export function enterCode(s) {
+  if (String(s || '').trim().toUpperCase() !== 'BIGHACK') return tryCode(s);
+  if (save.bighack) { // undo: put everything back the way it was
+    Object.assign(save, JSON.parse(save.bigBak || '{}')); save.bighack = false; delete save.bigBak; persist(); return 'bighack-off';
+  }
+  save.bigBak = JSON.stringify(Object.fromEntries(BIG.map((k) => [k, save[k]])));
+  save.bighack = true; save.prestige = MAX_PRESTIGE; save.hoard = MAX_HOARD; save.maxHeat = HEAT.length - 1;
+  save.wins = Math.max(save.wins, 1); save.prestigeWins = save.wins; save.bestLevel = Math.max(save.bestLevel, 6); save.dragonKills = Math.max(save.dragonKills, 1);
+  for (const u of UPGRADES) save.upgrades[u.id] = u.max;
+  for (const k of treesOf(CH.id)) save.mastery[k] = MASTERY_XP[5];
+  for (const id of Object.keys(WEAPONS)) { save.weapons[id] = true; save.gold[id] = true; }
+  for (const [id, k] of Object.entries(SKINS)) if (!k.hero || k.hero === CH.id) save.skins[id] = true;
+  if (STORY[CH.id]) save.skins[STORY[CH.id].skin.id] = true;
+  for (const r of relicList(CH)) save.relics[r.id] = Math.max(1, save.relics[r.id] || 0);
+  save.unlocked.dragons = true; save.story = { ch: 6, epi: true };
+  persist(); return 'bighack';
+}
