@@ -33,6 +33,8 @@ function noise(rng, w, h, cell) {
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
 }
+// Raised ground gets a lighter, warmer wash per height level, so plateaus read as a different floor from the low ground.
+const RAISE = [null, 'rgba(255,214,160,0.2)', 'rgba(255,236,200,0.34)'];
 const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Math.floor(clamp(q, 0, 0.999) * s.length)]; };
 
 export class World {
@@ -380,6 +382,7 @@ export class World {
         R(g, x, y, TS, TS, th.floor[(tx + ty) % 2]);
         R(g, x, y, TS, 1, th.floor[2]); R(g, x, y, 1, TS, th.floor[2]);
         if (rng() < 0.25) R(g, x + 3 + ((rng() * 9) | 0), y + 3 + ((rng() * 9) | 0), 2, 1, th.floor[2]);
+        if (hgt[i]) R(g, x, y, TS, TS, RAISE[hgt[i]]);
       } else if (t === 1) {
         R(g, x, y, TS, TS, th.lava);
         for (let k = 0; k < 3; k++) E(g, x + rng() * TS, y + rng() * TS, 1 + rng() * 3, 1 + rng() * 2, th.lava2);
@@ -388,7 +391,7 @@ export class World {
         R(g, x, y, TS, TS, th.ground[(rng() * th.ground.length) | 0]);
         for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 15) | 0), 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? th.ground[2] : th.rock[0]);
         if (rng() < 0.12) { g.strokeStyle = th.rock[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + rng() * 16); g.lineTo(x + 8, y + rng() * 16); g.lineTo(x + 14, y + rng() * 16); g.stroke(); }
-        if (hgt[i]) R(g, x, y, TS, TS, `rgba(255,225,190,${0.15 * hgt[i]})`);
+        if (hgt[i]) { R(g, x, y, TS, TS, RAISE[hgt[i]]); if ((tx + ty) % 3 === 0) R(g, x + 5, y + 9, 2, 1, '#ffffff22'); }
         g.fillStyle = 'rgba(255,110,20,0.35)';
         if (this.tile(tx - 1, ty) === 1) g.fillRect(x, y, 4, TS);
         if (this.tile(tx + 1, ty) === 1) g.fillRect(x + TS - 4, y, 4, TS);
@@ -399,6 +402,11 @@ export class World {
       }
       // shadow cast by the cliff just north of this tile
       if (ty > 0 && zOf(tx, ty - 1) > z && !st[i - W] && !this.solid(tx, ty - 1)) { R(g, x, y, TS, 5, '#00000045'); R(g, x, y, TS, 2, '#00000040'); }
+      // soft side shadows where higher ground stands beside this tile, so the low floor reads as low
+      if (t !== 1) {
+        if (tx > 0 && zOf(tx - 1, ty) > z && !st[i - 1] && !this.solid(tx - 1, ty)) R(g, x, y, 3, TS, '#00000038');
+        if (tx < W - 1 && zOf(tx + 1, ty) > z && !st[i + 1] && !this.solid(tx + 1, ty)) R(g, x + TS - 3, y, 3, TS, '#00000038');
+      }
       // ledge edges on plateaus
       if (hgt[i]) {
         if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) R(g, x, y, TS, 1, '#ffffff40');

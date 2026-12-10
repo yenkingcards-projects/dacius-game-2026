@@ -37,9 +37,16 @@ export function loadProfile(id) {
 loadProfile(meta.hero);
 export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
 
+let ingredientIds = [];
+export function setIngredientIds(ids) { ingredientIds = ids; } // kitchen.js fills this in (avoids an import cycle)
 export function tryCode(s) {
   const c = String(s || '').trim().toUpperCase();
-  if (c === 'BROTHER') { save.brother = true; persist(); return 'brother'; }
+  if (c === 'BROTHER') { save.brother = !save.brother; persist(); return save.brother ? 'brother' : 'off'; } // typing it again turns it off
+  if (c === 'HACKING') { // 9999 of every resource for the current hero
+    save.scales = 9999; save.ducksHeld = 9999;
+    for (const id of Object.keys(save.pantry).concat(ingredientIds)) save.pantry[id] = 9999;
+    persist(); return 'hacking';
+  }
   if (c === 'SIBLINGRIVALRY') { save.brother = false; persist(); return 'off'; }
   if (c === 'SCALES' && new URLSearchParams(location.search).has('debug')) { save.scales += 100; persist(); return 'scales'; }
   return null;

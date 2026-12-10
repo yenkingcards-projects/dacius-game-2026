@@ -33,6 +33,7 @@ Other debug tools:
 - `?debug&god` makes you invulnerable.
 - `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse, bbear). It skips the lock: Thrillhouse and BBear (`locked` in `characters.js`, `heroOpen()`) open on hero select once any hero has won a Hell Run.
 - Code `SCALES` (debug only) gives +100 scales.
+- Code `HACKING` sets the current hero's scales, held ducks and every pantry ingredient to 9999. Typing `BROTHER` again turns BROTHER mode off.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
 
 There are no tests. Verify in the browser and check the console for errors.
@@ -114,7 +115,9 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 ## Design rules the family cares about
 
 - **Lava Boots** stay `tier: 3, rar: 'epic'`, the purple tier.
-- **Infinite combos** in normal play only appear on the last level of a run (stage 6 of the Hell Run), and rarely. The code `BROTHER` puts them everywhere; `SIBLINGRIVALRY` turns it off.
+- **Infinite combos** in normal play only appear on the last level of a run (stage 6 of the Hell Run), and rarely. The code `BROTHER` puts them everywhere; entering it again (or `SIBLINGRIVALRY`) turns it off.
+- **Level clear** (`endLevel`/`autoRewards` in `game.js`): leftover loot is collected instantly, then every level-up and chest still owed is auto-picked (highest rarity wins) and shown in one summary with the stat changes. No card menus or shake during the countdown; shake resets each level.
+- **Hero select** hides Thrillhouse and BBear entirely until any hero has won a Hell Run. ◀ Title goes back to the title screen.
 - The **Golden demon** in the Golden Chase moves at **1.4×** the player's speed. A touch sends you back to the garden. If it stays within 24px for 10s (not counting stuns), it reappears 380–520px away (`relocateGolden`).
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).

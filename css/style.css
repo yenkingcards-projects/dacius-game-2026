@@ -260,10 +260,21 @@ body.cut #hud, body.cut #controls, body.cut #toasts { opacity: 0; transition: op
 
 /* ── weapons: ability HUD + touch buttons ── */
 .r-weapon { --rc: var(--tc); background: linear-gradient(160deg, #2a1a30, #0c0612); box-shadow: 0 0 0 3px var(--tc) inset, 0 6px 0 #000a; }
-.abil { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
-.ab { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 3px solid #000; background: #2a1a1a; overflow: hidden; display: grid; place-items: center; box-shadow: 0 3px 0 #000a; }
+.abil { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; align-items: flex-end; pointer-events: none; }
+/* desktop: each skill has a big keycap and a name; attacks sit in one red-framed group, dash apart */
+.abw { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 3px 3px; }
+.abw small { font-size: 10px; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+.abw.atk { background: #ff3a1a26; border-top: 2px solid #ff5a3a88; border-bottom: 2px solid #ff5a3a88; }
+.abw.atk small { color: #ffb09a; }
+.abw small kbd { position: static; display: inline-block; font: inherit; font-size: 11px; line-height: 13px; background: var(--gold); color: #000; border: 1px solid #000; border-radius: 4px; padding: 0 4px; margin-right: 3px; text-shadow: none; box-shadow: 0 2px 0 #000; }
+.abil .ab b { display: none; }
+.abw:first-child { margin-right: 10px; }
+.abw:nth-child(2) { border-left: 2px solid #ff5a3a88; border-radius: 10px 0 0 10px; }
+.abw:last-child { border-right: 2px solid #ff5a3a88; border-radius: 0 10px 10px 0; }
+.abw:nth-child(2)::before { content: 'ATTACKS'; position: absolute; margin-top: -18px; font-size: 9px; font-weight: 900; letter-spacing: 2px; color: #ff9a7a; text-shadow: 0 1px 0 #000; transform: translateX(0); }
+.ab { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #000; background: #2a1a1a; overflow: hidden; display: grid; place-items: center; box-shadow: 0 3px 0 #000a; }
 .ab span { font-size: 20px; position: relative; z-index: 1; }
-.ab b { position: absolute; right: -1px; bottom: -1px; z-index: 2; font-size: 9px; background: var(--gold); color: #000; border-radius: 5px; padding: 0 3px; }
+.ab b { position: absolute; right: -2px; bottom: -2px; z-index: 2; font-size: 12px; line-height: 14px; min-width: 14px; text-align: center; background: var(--gold); color: #000; border: 1px solid #000; border-radius: 4px; padding: 0 3px; }
 #abSpecCd { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: #000b; z-index: 1; }
 #abSpec.full { border-color: #ffe07a; }
 #abUltFill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: linear-gradient(#ffe14a, #ff8a1a); opacity: .8; }
@@ -402,3 +413,13 @@ button.dec.on:hover, button.dec.on:focus-visible { background: #ffffff0a; outlin
 #panel.menu #pClose { background: linear-gradient(#6a5a7a, #3a2a4a); color: #fff; }
 #panel.menu .stats { justify-content: flex-start; gap: var(--s2) 0; margin: var(--s2) 0; }
 #panel.menu .stats div { min-width: 92px; }
+
+/* end-of-level reward summary */
+#panel.lvsum { max-width: min(560px, 94vw); }
+.sumlist { display: grid; gap: 4px; max-height: 42vh; overflow-y: auto; text-align: left; margin: var(--s2) 0; }
+.sumrow { display: grid; grid-template-columns: 34px 26px 1fr; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: #0005; box-shadow: 0 0 0 2px var(--rc, #8a6a5a) inset; font-size: 12px; }
+.sumrow small { color: #fffa; font-size: 11px; }
+.sumwhy { font-size: 10px; font-weight: 900; color: var(--rc); }
+.sumicon { font-size: 18px; text-align: center; }
+.sumstats { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; font-size: 12px; }
+.sumstat b { color: #8aff9a; }

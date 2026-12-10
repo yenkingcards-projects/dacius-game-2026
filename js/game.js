@@ -21,6 +21,9 @@ import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
+// Auto-pick order at the end of a level: rarer is better; a snack only counts when you are hurt.
+const RANK = { common: 1, rare: 2, epic: 3, legendary: 4, combo: 5 };
+const rank = (c, p) => (c.id === 'snack' ? (p.hp < p.maxHp * 0.5 ? 1.5 : 0.1) : c.id === 'surge' ? 0.5 : RANK[c.rar] || 1);
 const need = (l) => 3 * Math.floor(4 + l * 3 + Math.pow(l, 1.5)); // ×3: a card every third as often
 
 // Gatling Gauntlet: a steel fist (finger rows, thumb, gold cuff, glowing core) as 1x pixel art pointing +x.
@@ -180,7 +183,7 @@ export class Game {
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
-    this.boss = null; this.endTimer = 0; this.nXp = 0; this.target = null; this.targetT = 0;
+    this.boss = null; this.endTimer = 0; this.nXp = 0; this.shake = 0; this.hurtFlash = 0; this.target = null; this.targetT = 0;
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
@@ -209,8 +212,8 @@ export class Game {
       if (i === 1 && n === 0 && this.mode === 'hell' && CH.id === 'dacius') { this.props.push({ k: 'cd', x: cx, y: cy }); return; }
       for (const ox of [-36, 36]) { // big buildings hold two prizes
         const roll = Math.random(), x = cx + ox;
-        if (roll < 0.4) this.pickups.push({ k: 'chest', x, y: cy, v: 1, mag: false, t: 0 });
-        else if (roll < 0.7) this.props.push({ k: 'altar', x, y: cy });
+        if (roll < 0.22) this.pickups.push({ k: 'chest', x, y: cy, v: 1, mag: false, t: 0 });
+        else if (roll < 0.6) this.props.push({ k: 'altar', x, y: cy });
         else for (let k = 0; k < 3; k++) this.pickups.push({ k: 'duck', x: x + (k - 1) * 12, y: cy + (k % 2) * 6, v: 1, mag: false, t: 0 });
       }
     });
@@ -369,6 +372,34 @@ export class Game {
     await this.take(c); clearFlags();
     this.pendingLv--; this.busy = false;
   }
+  // End of a cleared level: every level-up and chest still owed is auto-picked (highest rarity wins),
+  // then one summary shows the cards and how the hero's stats changed.
+  async autoRewards() {
+    const p = this.p, got = [];
+    const STATS = [['⚔️', 'Damage', () => p.dmgMul, (v) => `×${v.toFixed(2)}`], ['❤️', 'Max HP', () => p.maxHp, (v) => Math.round(v)], ['🔫', 'Attack speed', () => p.fireRate, (v) => `${v.toFixed(1)}/s`],
+      ['👟', 'Speed', () => p.speed, (v) => Math.round(v)], ['🛡️', 'Armour', () => p.armor, (v) => v], ['🎯', 'Crit', () => p.crit, (v) => `${Math.round(v * 100)}%`],
+      ['➕', 'Projectiles', () => p.projectiles, (v) => v], ['💚', 'Regen', () => p.regen, (v) => `${+v.toFixed(1)}/s`], ['🧲', 'Pickup', () => p.pickup, (v) => Math.round(v)]];
+    const before = STATS.map((s) => s[2]());
+    const best = (cards) => cards.reduce((a, c) => (!a || rank(c, p) > rank(a, p) ? c : a), null);
+    while (this.pendingLv > 0) {
+      const lv = this.lvl - this.pendingLv + 1, cards = offer(this, 3 + p.luck);
+      if (lv >= JUMP_AT && !p.canJump && cards.length) cards[cards.length - 1] = byId.jump_slam;
+      const c = best(cards); this.pendingLv--;
+      if (c) { await this.take(c, true); got.push([c, `Lv ${lv}`]); }
+    }
+    while (this.pendingChest > 0) {
+      const c = best(offer(this, 3 + p.luck, 2)); this.pendingChest--;
+      if (c) { await this.take(c, true); got.push([c, '🎁']); }
+    }
+    clearFlags();
+    if (!got.length) return;
+    const mods = STATS.map((s, i) => [s, before[i], s[2]()]).filter(([, a, b]) => Math.abs(b - a) > 1e-6)
+      .map(([s, a, b]) => `<div class="sumstat">${s[0]} ${s[1]} <b>${s[3](a)} → ${s[3](b)}</b></div>`).join('');
+    const rows = got.map(([c, why]) => `<div class="sumrow r-${c.rar}"><span class="sumwhy">${why}</span><span class="sumicon">${c.icon}</span><span><b>${c.name}</b> <small>${c.desc}</small></span></div>`).join('');
+    await UI.message(`<h2 class="ptitle">Level ${this.levelIdx + 1} rewards</h2><p class="psub">Best cards picked for you</p>
+      <div class="sumlist">${rows}</div>${mods ? `<div class="rlabel">Modifiers</div><div class="sumstats">${mods}</div>` : ''}`, [['Next level ▶', 'ok']], 'msg lvsum');
+    clearFlags();
+  }
   async doChest() {
     this.busy = true;
     const cards = offer(this, 3 + this.p.luck, 2);
@@ -400,7 +431,10 @@ export class Game {
       UI.banner(this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? '' : this.levelKills >= this.L.quota ? `${this.L.quota} ☠` : '', 2200, 'win');
       for (const e of this.enemies) { e.dead = true; this.burst(e.x, e.y - 6, 4, '#ffcf4a', 60, 0.5); }
       this.enemies.length = 0; this.ebullets.length = 0;
-      for (const k of this.pickups) k.mag = true;
+      const d0 = this.ducksRun;
+      for (const k of this.pickups) this.collect(k, true); // everything left is yours at once (no swarm of flying loot)
+      this.pickups.length = 0; this.nXp = 0;
+      if (this.ducksRun > d0) { sfx.quack(); UI.toast(`🐤 +${this.ducksRun - d0} (${this.ducksRun})`); }
     }
   }
 
@@ -413,16 +447,20 @@ export class Game {
       return;
     }
     if (this.busy) return;
-    if (this.cutQ.length && this.endTimer <= 0) { const q = this.cutQ.shift(); this.playCut(q.make()).then(q.done); return; }
+    if (this.endTimer > 0) { // level over: no card menus now; a clear auto-picks the best cards after the countdown
+      this.endTimer -= dt; this.shake = Math.max(0, this.shake - dt * 20);
+      this.updatePickups(dt); this.updateParticles(dt);
+      if (this.endTimer <= 0) {
+        this.busy = true; this.shake = 0;
+        const more = this.endResult === 'clear' && this.levelIdx < this.levels.length - 1;
+        (more ? this.autoRewards() : Promise.resolve()).then(() => this.levelResolve(this.endResult));
+      }
+      return;
+    }
+    if (this.cutQ.length) { const q = this.cutQ.shift(); this.playCut(q.make()).then(q.done); return; }
     if (this.pendingLv > 0) { this.doLevelUp(); return; }
     if (this.pendingChest > 0) { this.doChest(); return; }
     const p = this.p;
-    if (this.endTimer > 0) {
-      this.endTimer -= dt;
-      this.updatePickups(dt); this.updateParticles(dt);
-      if (this.endTimer <= 0) { this.busy = true; this.levelResolve(this.endResult); }
-      return;
-    }
     if (this.hitstop > 0) { this.hitstop -= dt; return; } // freeze frame on heavy hits
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; } // perfect-dodge slow motion
     this.t += dt;
@@ -592,7 +630,7 @@ export class Game {
     const sc = elite ? 1.4 : 1;
     const e = {
       id: this.eid++, type, spr: d.spr, x, y, r: d.r * sc, hp: d.hp * hm, maxHp: d.hp * hm, spd: d.spd * (elite ? 0.9 : 1) * rand(0.88, 1.12) * (1 + 0.3 * this.ramp()) * (this.foeSpd || 1),
-      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.45) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg * 1.25, xp: d.xp * (elite ? 14 : 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
+      dmg: d.dmg * (1 + Math.log2(this.L.hpm || 1) * 0.45) * (1 + 0.6 * this.ramp()) * (elite ? 1.5 : 1) * this.heatDmg * 1.25, xp: d.xp * (elite ? 14 : 1) * Math.sqrt(this.L.hpm || 1), fly: d.fly || 0, elite, scale: sc, scaleDrop: (d.scale || 0) + (elite ? 0.3 : 0),
       kx: 0, ky: 0, flash: 0, hitCd: 0, burnT: 0, burnDps: 0, burnTick: 0, dk: 0, shoot: d.shoot || 0, shootT: d.shoot ? rand(1, d.shoot) : 0, ducks: 0,
       lunge: d.lunge || (elite && !d.fly ? 1 : 0), lungeCd: rand(0.5, 2), wind: 0, lt: 0, la: 0, stag: 0,
     };
@@ -969,7 +1007,7 @@ export class Game {
     this.dropXp(e.x, e.y, e.xp);
     if (Math.random() < (e.elite ? 0.3 : 0.022)) this.dropIng(e.x, e.y, e.elite ? 1 : 0);
     for (let i = 0; i < e.ducks; i++) this.pickups.push({ k: 'duck', x: e.x + rand(-12, 12), y: e.y + rand(-12, 12), v: 1, mag: false, t: 0 });
-    if (e.chest || (e.elite && (this.mod.chests || Math.random() < 0.35))) this.pickups.push({ k: 'chest', x: e.x, y: e.y, v: 1, mag: false, t: 0 });
+    if (e.chest || (e.elite && (this.mod.chests || Math.random() < 0.18))) this.pickups.push({ k: 'chest', x: e.x, y: e.y, v: 1, mag: false, t: 0 });
     if (Math.random() < 0.012 + p.heartDrop) this.pickups.push({ k: 'heart', x: e.x, y: e.y, v: 25, mag: false, t: 0 });
     if (p.friendly && (e.elite || e.type === 'brute')) { // Thrillhouse: big zombies become friends and wander off
       const a = Math.atan2(e.y - p.y, e.x - p.x);
@@ -1658,17 +1696,25 @@ export class Game {
       }
       const range = k.k === 'duck' || k.k === 'ing' ? p.pickup * 1.6 : k.k === 'chest' ? 14 : p.pickup;
       if (d < range) k.mag = true;
-      if (k.mag) { const sp = 140 + k.t * 120; k.x += dx / d * sp * dt; k.y += dy / d * sp * dt; }
-      if (d < 9) {
-        if (k.k === 'xp') { this.addXp(k.v * p.xpMul * this.mod.xpMul); this.nXp--; }
-        else if (k.k === 'scale') { this.scales++; sfx.relic(); this.text(k.x, k.y - 8, 0, '#7affd8', true, '+1 🐲'); }
-        else if (k.k === 'duck') { if (k.run && this.ev && this.ev.type === 'stampede') this.ev.caught++; this.ducksRun++; this.levelDucks++; sfx.quack(); UI.toast(`🐤 +1 (${this.ducksRun})`); this.burst(k.x, k.y, 10, '#ffcc2a', 70, 0.5); }
-        else if (k.k === 'heart') { this.heal(k.v); sfx.heart(); }
-        else if (k.k === 'chest') { this.pendingChest++; sfx.level(); if (Math.random() < 0.5) this.gainIng(rollIngredient(this, 2)); }
-        else if (k.k === 'ing') this.gainIng(k.id);
-        this.pickups[i] = this.pickups[this.pickups.length - 1]; this.pickups.pop();
+      let got = d < 9;
+      if (k.mag && !got) {
+        // speed ramps from when the magnet grabbed it (not from when it dropped), and a step never overshoots the hero,
+        // so loot that sat in a room for minutes flies in smoothly instead of jittering across the screen
+        k.mt = (k.mt || 0) + dt;
+        const st = (150 + k.mt * 260) * dt;
+        if (st >= d - 8) got = true; else { k.x += (dx / d) * st; k.y += (dy / d) * st; }
       }
+      if (got) { this.collect(k); this.pickups[i] = this.pickups[this.pickups.length - 1]; this.pickups.pop(); }
     }
+  }
+  collect(k, quiet) {
+    const p = this.p;
+    if (k.k === 'xp') { this.addXp(k.v * p.xpMul * this.mod.xpMul); this.nXp--; }
+    else if (k.k === 'scale') { this.scales++; if (!quiet) sfx.relic(); this.text(k.x, k.y - 8, 0, '#7affd8', true, '+1 🐲'); }
+    else if (k.k === 'duck') { if (k.run && this.ev && this.ev.type === 'stampede') this.ev.caught++; this.ducksRun++; this.levelDucks++; if (!quiet) { sfx.quack(); UI.toast(`🐤 +1 (${this.ducksRun})`); } this.burst(k.x, k.y, 10, '#ffcc2a', 70, 0.5); }
+    else if (k.k === 'heart') { this.heal(k.v); sfx.heart(); }
+    else if (k.k === 'chest') { this.pendingChest++; sfx.level(); if (Math.random() < 0.5) this.gainIng(rollIngredient(this, 2)); }
+    else if (k.k === 'ing') this.gainIng(k.id);
   }
 
   // ───────── fx ─────────

@@ -62,7 +62,8 @@ function showTitle() {
 // Hero select: tap a hero to see what they do, then confirm. Every hero has their own save; Fellowship comes from the others.
 function heroSelect() {
   return new Promise((res) => {
-    const cards = ORDER.map((id, i) => {
+    const shown = ORDER.filter((id) => heroOpen(id, peekProfile)); // locked heroes stay hidden until a Hell Run is cleared
+    const cards = shown.map((id, i) => {
       const c = CHARACTERS[id], pf = peekProfile(id), open = heroOpen(id, peekProfile);
       return `<button class="hero ${id === CH.id ? 'cur' : ''} ${open ? '' : 'lockd'}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
         <div class="hport"></div><div class="hname">${c.name}</div>
@@ -70,11 +71,11 @@ function heroSelect() {
         <div class="hstat">${!open ? '🔒 LOCKED' : pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
     // every hero's detail sits in the same grid cell, so the box is always as tall as the longest one
-    const details = ORDER.map((id) => { const c = CHARACTERS[id];
+    const details = shown.map((id) => { const c = CHARACTERS[id];
       return `<span data-id="${id}" style="--hc:${c.color}">${heroOpen(id, peekProfile) ? `<b>${c.power.icon} ${c.power.name}</b> · <b>${c.perk.icon} ${c.perk.name}</b> · ${c.blurb}` : `<b>🔒 ${c.name}</b> · ${c.locked}`}</span>`; }).join('');
     const f = fellowship(peekProfile), lg = legends();
     const pn = UI.openPanel(`${UI.head('Choose a hero', (f ? UI.chip(`🤝 +${f * 4}%`, 'mint') : '') + (lg ? UI.chip(`🏰 +${lg * 5}% · +${lg * 10} HP`, 'gold') : ''))}<div class="heroes">${cards}</div>
-      <p class="hdetail">${details}</p><div class="btns"><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
+      <p class="hdetail">${details}</p><div class="btns"><button class="btn alt" id="hBack">◀ Title</button><button class="btn big" id="hGo">PLAY</button></div>`, 'choose heroes-panel', true);
     let sel = null;
     const pickH = (id) => {
       sel = id; const c = CHARACTERS[id];
@@ -90,6 +91,7 @@ function heroSelect() {
     });
     const go = () => { if (!heroOpen(sel, peekProfile)) return; UI.closePanel(); sfx.card(); res(sel); };
     pn.querySelector('#hGo').onclick = go;
+    pn.querySelector('#hBack').onclick = () => { UI.closePanel(); sfx.card(); res(null); };
     pickH(heroOpen(CH.id, peekProfile) ? CH.id : 'dacius');
     const cur = pn.querySelector('.hero.sel'); if (cur && !isTouch) cur.focus({ preventScroll: true });
   });
@@ -97,6 +99,7 @@ function heroSelect() {
 async function pickHero() {
   if (scene) scene.busy = true;
   const id = await heroSelect();
+  if (!id) { UI.setPrompt(null); showTitle(); return; }
   setHero(id); run = { blessing: null, meal: null, mealRar: null };
   toHub();
 }
@@ -172,6 +175,7 @@ document.getElementById('tCode').addEventListener('click', async () => {
   if (c === null) return;
   const r = tryCode(c);
   if (r === 'brother') { sfx.infinite(); UI.banner('🤜🤛 BROTHER MODE', '∞ combos everywhere', 3000, 'inf'); }
+  else if (r === 'hacking') { sfx.infinite(); UI.banner('💻 HACKING', '9999 of everything', 3000, 'inf'); showTitle(); }
   else UI.toast(r === 'off' ? 'BROTHER mode off' : r === 'scales' ? '+100 🐲 (debug)' : '🦆 Nope.');
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 });

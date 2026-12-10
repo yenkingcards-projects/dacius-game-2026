@@ -3,7 +3,7 @@
 // INGREDIENTS: { id: { name, icon, rar } }. rar is common | rare | epic | legendary.
 // RECIPES: { meal (a card id with rar 'meal' in cards.js), needs: { ingredientId: count } }.
 import { weighted } from './util.js';
-import { save, persist } from './save.js';
+import { save, persist, setIngredientIds } from './save.js';
 
 export const RARITY = {
   common: { name: 'Common', color: '#d8d8d8', w: 70 },
@@ -23,6 +23,7 @@ export const INGREDIENTS = {
   steak: { name: 'Dragon Steak', icon: '🍖', rar: 'epic' },
   phoenix: { name: 'Phoenix Spice', icon: '🪶', rar: 'legendary' },
 };
+setIngredientIds(Object.keys(INGREDIENTS));
 export const RECIPES = [
   { meal: 'salad', needs: { lettuce: 2, egg: 1 } },
   { meal: 'pancakes', needs: { flour: 2, egg: 2 } },

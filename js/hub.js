@@ -253,7 +253,12 @@ export class Hub {
       if (fd < FOUNT.r) { const a = Math.atan2((p.y - FOUNT.y) * 1.6, p.x - FOUNT.x); p.x = FOUNT.x + Math.cos(a) * FOUNT.r; p.y = FOUNT.y + (Math.sin(a) * FOUNT.r) / 1.6; }
       // interactions
       let near = null, nd = 1e9;
-      for (const it of this.inter) { const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < it.r && d < nd) { nd = d; near = it; } }
+      for (const it of this.inter) {
+        const portal = PORTALS.find((q) => q.id === it.id), d = Math.hypot(it.x - p.x, it.y - p.y);
+        // a portal answers anywhere inside its coloured glow (the ellipse drawn in draw()), not just at its front step
+        const inGlow = portal && ((p.x - portal.x) / 42) ** 2 + ((p.y - PY) / 46) ** 2 <= 1;
+        if ((d < it.r || inGlow) && (inGlow ? 0 : d) < nd) { nd = inGlow ? 0 : d; near = it; }
+      }
       this.near = near;
       UI.setPrompt(near ? `<b>${isTouch ? '✋' : 'E'}</b> ${near.label()}` : null);
       if (consume('act') && near) this.interact(near.id);

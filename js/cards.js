@@ -189,6 +189,7 @@ export const CARDS = [
   // ── GENERIC ──
   { id: 'sabatons', rar: 'common', max: 4, icon: '👟', name: 'Swift Sabatons', desc: '+10% move speed', apply: (G, p) => { p.speed *= 1.1; } },
   { id: 'magnet', rar: 'common', max: 3, icon: '🧲', name: 'Duck Magnet', desc: '+40% pickup range', apply: (G, p) => { p.pickup *= 1.4; } },
+  { id: 'surge', filler: true, rar: 'common', max: 999, icon: '⚡', name: 'Power Surge', desc: '+4% damage, +5 max HP. (Shows up once most cards are maxed.)', apply: (G, p) => { p.dmgMul *= 1.04; p.maxHp += 5; G.heal(5, true); } },
   { id: 'snack', rar: 'common', max: 99, icon: '🍗', name: 'Royal Snack', desc: 'Heal 40% HP', apply: (G, p) => { G.heal(p.maxHp * 0.4, true); } },
   { id: 'ducky', rar: 'rare', max: 5, icon: '🐤', name: 'Rubber Ducky', desc: 'An orbiting rubber duck bonks demons. Each level bonks harder.', apply: (G) => { G.w.ducks++; } },
   { id: 'scholar', rar: 'common', max: 3, icon: '📚', name: 'Scholar of Hell', desc: '+20% XP', apply: (G, p) => { p.xpMul *= 1.2; } },
@@ -322,7 +323,7 @@ export const TREE_BONUS = {
 function avail(G, c) {
   if (c.tree && !CH.trees.includes(c.tree)) return false;
   if (c.char && c.char !== CH.id) return false;
-  if (c.gift || c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
+  if (c.gift || c.filler || c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
   if ((G.owned[c.id] || 0) >= c.max) return false;
   if (c.rar === 'combo' && !combosOpen(G)) return false;
   if (c.boss && !(G.L && G.L.boss)) return false;
@@ -340,18 +341,20 @@ function comboPick(G, pool) {
 
 const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'kd_buddy', 'kd_friend', 'ducky', 'escort', 'mitosis', 'egg']);
 export function offer(G, n, boost = 0) {
-  const pool = CARDS.filter((c) => avail(G, c));
+  // the snack only shows when you're hurt; at full health it would just clog the offers once cards are maxed
+  const pool = CARDS.filter((c) => avail(G, c) && (c.id !== 'snack' || G.p.hp < G.p.maxHp * 0.6));
   const w = (c) => {
     let x = RW[c.rar];
     if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 2; return x; }
     if (c.tree) x *= c.tree === G.tree ? 2.2 : CH.trees.length > 3 ? 0.45 : 0.7;
     if (boost && c.rar !== 'common') x *= 1 + boost;
     if (ORB.has(c.id) && !(G.w.ducks + G.extraDucks)) x *= 0.12; // the first orbiting buddy is a lucky find
-    if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.5 ? 45 : 6;
+    if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.35 ? 30 : 4;
     return x;
   };
   const res = [];
   for (let i = 0; i < n && pool.length; i++) { const c = weighted(pool, w); res.push(c); pool.splice(pool.indexOf(c), 1); }
+  if (res.length < Math.min(n, 3)) res.push(byId.surge); // maxed out: a small stat boost instead of a pile of snacks
   if (G.brother && res.length && !res.some((c) => c.rar === 'combo')) {
     const c = comboPick(G, CARDS);
     if (c) res[res.length - 1] = c;
