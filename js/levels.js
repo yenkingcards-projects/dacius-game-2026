@@ -63,8 +63,17 @@ const GOLDEN = [
   { dur: 1e9, name: 'Golden Chase', theme: 0, hpm: 1, golden: true, events: true, spawns: (t) => [['imp', 6], ['bat', t > 25 ? 3 : 0], ['slime', t > 50 ? 3 : 0], ['skel', t > 90 ? 3 : 0], ['whelp', t > 150 ? 1.2 : 0], ['brute', t > 120 ? 0.25 : 0]], rate: (t) => 1.6 + Math.min(t, 400) * 0.02 },
 ];
 
+// Boss Arena: four 1v1 duels (bosses, moves and mechanics live in arena.js). arena = key of ARENA, look = arena colours.
+const DUELS = [
+  { dur: 1e9, name: 'The Tin Can Tourney', theme: 1, arena: 'knight', spawns: () => [], rate: () => 0, look: { floor: ['#4a4a5a', '#54546a', '#3a3a48'], brick: ['#8a8aa0', '#5a5a70', '#2a2a38'], rock: ['#5a5a70', '#34344a', '#1a1a26'], bg: '#0c0c14', ring: '#c8d0e066' } },
+  { dur: 1e9, name: 'The Backyard Pit', theme: 0, arena: 'grill', spawns: () => [], rate: () => 0, look: { floor: ['#5a3a2a', '#644232', '#4a2e20'], brick: ['#a04a2a', '#6a2a18', '#2a0e08'], rock: ['#6a3a24', '#3a1e12', '#1a0a06'], bg: '#140604', ring: '#ff8a2a55' } },
+  { dur: 1e9, name: 'The Feedback Stage', theme: 2, arena: 'amp', spawns: () => [], rate: () => 0, look: { floor: ['#2a1a3a', '#342244', '#22142e'], brick: ['#5a3a7a', '#3a2450', '#1a0e26'], rock: ['#3a2450', '#22143a', '#0e0618'], bg: '#08040e', ring: '#c08aff66' } },
+  { dur: 1e9, name: 'The Midnight Café', theme: 1, arena: 'wraith', spawns: () => [], rate: () => 0, look: { floor: ['#3a2a20', '#44322a', '#2e2018'], brick: ['#6a4a3a', '#44302a', '#1e140e'], rock: ['#44302a', '#2a1c16', '#120a08'], bg: '#0a0604', ring: '#ffcf8a55' } },
+];
+
 export const MODES = {
   hell: { name: 'Hell Run', icon: '🔥', levels: HELL },
   golden: { name: 'Golden Chase', icon: '👹', levels: GOLDEN },
   dragons: { name: 'Dragon Gauntlet', icon: '🐉', levels: DRAGONS, headStart: 7 },
+  arena: { name: 'Boss Arena', icon: '⚔️', levels: DUELS, headStart: 8 },
 };

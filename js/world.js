@@ -38,8 +38,9 @@ const RAISE = [null, 'rgba(255,214,160,0.2)', 'rgba(255,236,200,0.34)'];
 const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Math.floor(clamp(q, 0, 0.999) * s.length)]; };
 
 export class World {
-  constructor(themeIdx, seed) {
+  constructor(themeIdx, seed, arena) {
     const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
+    if (arena) { this.buildArena(seed); return; }
     const W = (this.w = 150), H = (this.h = 100); // big maps: more to explore
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
     const rng = mulberry32(seed);
@@ -103,6 +104,30 @@ export class World {
     this.bub = [];
     this.render(mulberry32(seed + 99));
     for (const s of this.secrets) for (const i of s.seal) g[i] = 2; // seals are baked as floor, drawn and broken by puzzles.js
+    this.buildMini();
+  }
+  // Boss Arena: a walled oval of flagstones with four brick pillars (cover from beams, things to crash bosses into).
+  buildArena(seed) {
+    const W = (this.w = 46), H = (this.h = 34); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
+    const g = (this.g = new Uint8Array(W * H).fill(2)); this.hgt = new Uint8Array(W * H);
+    this.rw = new Uint8Array(W * H); this.st = new Uint8Array(W * H); this.sk = new Uint8Array(W * H); this.cham = new Uint8Array(W * H);
+    this.rooms = []; this.secrets = []; this.stairs = []; this.lava = []; this.bub = [];
+    const cx = W / 2, cy = H / 2;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (((x + 0.5 - cx) / 20) ** 2 + ((y + 0.5 - cy) / 14.5) ** 2 < 1) g[y * W + x] = 3;
+    this.pillars = [];
+    for (const [ox, oy] of [[-9, -5], [7, -5], [-9, 3], [7, 3]]) {
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const i = (cy + oy + y) * W + cx + ox + x; g[i] = 2; this.rw[i] = 1; }
+      this.pillars.push([(cx + ox + 1) * TS, (cy + oy + 1) * TS]);
+    }
+    this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
+    this.walkable = 0; for (let i = 0; i < W * H; i++) if (g[i] !== 2) this.walkable++;
+    this.spawnX = cx * TS; this.spawnY = (cy + 9) * TS;
+    this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
+    this.ftx = -1; this.fty = -1;
+    this.render(mulberry32(seed + 99));
+    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // a painted duel ring in the middle
+    c.strokeStyle = this.th.ring || '#ffffff22'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx * TS, cy * TS, 7 * TS, 5 * TS, 0, 0, TAU); c.stroke();
+    c.beginPath(); c.ellipse(cx * TS, cy * TS, 1.5 * TS, 1.1 * TS, 0, 0, TAU); c.stroke(); c.restore();
     this.buildMini();
   }
   // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:

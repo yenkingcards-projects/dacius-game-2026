@@ -21,6 +21,7 @@ import { FLOWERS } from './flowers.js';
 export { FLOWERS };
 // Portal plaza: one arch per game mode. Add a mode portal here + a case in interact().
 export const PORTALS = [
+  { id: 'arena', x: 310, label: 'BOSS ARENA', rev: true, sw: ['#061a3a', '#3ac0ff', '#e0f4ff', '#7a5aff', '#3affd0', '#1a4aa0'], stone: '#3a4a5a' },
   { id: 'dragons', x: 420, label: 'DRAGON GAUNTLET', sw: ['#5a0a3a', '#ff3aa0', '#ffcf4a', '#c040ff', '#ff6a1a', '#7a0a5a'], stone: '#4a3a5a' },
   { id: 'golden', x: 530, label: 'GOLDEN CHASE', sw: ['#5a3a04', '#ffcf4a', '#fff2a0', '#ffb02e', '#ffe14a', '#a06a08'], stone: '#6a5a3a' },
   { id: 'hell', x: 640, label: 'HELL RUN', sw: ['#5a0a04', '#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'], stone: '#5a4a4a' },
@@ -47,7 +48,7 @@ const BLOCK = [
   ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
-const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [368, 300, 640, 300, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [310, 300, 640, 300, 16], [310, 300, 310, 384, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
 const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
 
@@ -158,6 +159,7 @@ export class Hub {
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
       { id: 'hell', x: 640, y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
+      { id: 'arena', x: 310, y: 384, r: 24, label: () => `⚔️ BOSS ARENA · four 1v1 duels · learn their tells${save.arenaBest ? ` · beaten ${save.arenaBest}/4` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
@@ -224,7 +226,7 @@ export class Hub {
     // duck basket
     E(g, 646, 140, 8, 5, '#a0703a'); E(g, 646, 137, 7, 3, '#ffcc2a'); E(g, 650, 133, 3, 3, '#ffcc2a');
     // portal plaza: flagstones + three big arches
-    R(g, 372, 306, 316, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 372, y, 316, 1, '#6a6050'); for (let x = 372 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
+    R(g, 262, 306, 426, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 262, y, 426, 1, '#6a6050'); for (let x = 262 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
     for (const q of PORTALS) {
       const x = q.x, dk = '#2a1a1a';
       R(g, x - 34, 316, 16, 56, q.stone); R(g, x + 18, 316, 16, 56, q.stone); R(g, x - 34, 300, 68, 18, q.stone);
@@ -272,7 +274,7 @@ export class Hub {
     if (Math.random() < dt * 8) this.fx.push({ x: 95 + rand(-8, 8), y: 44, vx: rand(-4, 4), vy: -16, t: 0, max: 1.6, c: 'smoke' });
     const chim = { garden: [406, 26], swamp: [391, 26] }[CH.hub.style];
     if (chim && Math.random() < dt * 5) this.fx.push({ x: chim[0] + rand(-2, 2), y: chim[1], vx: rand(-3, 5), vy: -14, t: 0, max: 1.8, c: 'smoke' });
-    for (const q of PORTALS) if (Math.random() < dt * 6 && (q.id !== 'dragons' || this.dragonsOpen())) { const a = rand(TAU), d = rand(30, 46); this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
+    for (const q of PORTALS) if (Math.random() < dt * 6 && (q.id !== 'dragons' || this.dragonsOpen())) { const a = rand(TAU), d = rand(30, 46), tw = q.rev ? -0.6 : 0; this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a + tw) * 40, vy: -Math.sin(a + tw) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
     for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.grav) f.vy += f.grav * dt; if (f.t > f.max) this.fx.splice(i, 1); }
   }
 
@@ -330,7 +332,7 @@ export class Hub {
         sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
       } else if (id === 'hero') {
         this.busy = false; this.o.onSwitch(); return;
-      } else if (id === 'hell' || id === 'golden' || id === 'dragons') {
+      } else if (id === 'hell' || id === 'golden' || id === 'dragons' || id === 'arena') {
         let heat = 0;
         if (id === 'dragons' && !this.dragonsOpen()) {
           const v = await UI.message(`${UI.head('Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
@@ -345,7 +347,7 @@ export class Hub {
           heat = +v;
         }
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const modeSub = id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', cards: wc })).id : wc[0].id;
@@ -376,9 +378,10 @@ export class Hub {
       if (open) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q.sw[1] + '30'; ctx.beginPath(); ctx.ellipse(x, PY, 34 + Math.sin(t * 3) * 3, 40, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
       ctx.save(); ctx.beginPath(); ctx.ellipse(x, PY - 2, 18, 30, 0, 0, TAU); ctx.clip();
       ctx.fillStyle = open ? q.sw[0] : '#1a1a22'; ctx.fillRect(x - 20, PY - 34, 40, 66);
-      if (open) for (let i = 0; i < 6; i++) { ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, t * (2.4 + i * 0.4) + i, t * (2.4 + i * 0.4) + i + 3.8); ctx.stroke(); }
+      const spin = q.rev ? -1 : 1; // the arena portal swirls the other way
+      if (open) for (let i = 0; i < 6; i++) { const a = spin * t * (2.4 + i * 0.4) + i; ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, a, a + 3.8); ctx.stroke(); }
       ctx.restore();
-      const lb = CH.modes[q.id].toUpperCase();
+      const lb = (CH.modes[q.id] || q.label).toUpperCase();
       ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; ctx.fillText(lb, x, 280);
       if (!open) { ctx.fillStyle = '#c9c9d4'; ctx.fillRect(x - 5, PY - 6, 10, 8); ctx.strokeStyle = '#c9c9d4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, PY - 7, 3.5, Math.PI, 0); ctx.stroke(); }
     }

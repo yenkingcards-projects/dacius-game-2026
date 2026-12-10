@@ -19,6 +19,7 @@ import { input, consume, clearFlags, mouse } from './input.js';
 import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
+import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 // Auto-pick order at the end of a level: rarer is better; a snack only counts when you are hurt.
@@ -182,7 +183,7 @@ export class Game {
   setupLevel(i) {
     this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
-    this.world = new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
+    this.world = this.L.arena ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false;
     this.rerollLeft = this.rerolls;
@@ -194,9 +195,9 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
-    this.props = []; this.roomNow = null;
-    this.setupRooms(i);
-    setupPuzzles(this);
+    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null;
+    if (this.L.arena) this.puz = null; // a bare duel ring: no rooms, relics or puzzles
+    else { this.setupRooms(i); setupPuzzles(this); }
     this.world.reveal(p.x, p.y); this._rtx = -1;
     playMusic('run'); UI.bossBar(false);
   }
@@ -293,6 +294,7 @@ export class Game {
     if (first && setDone(r.cat)) setTimeout(() => UI.banner(`SET COMPLETE: ${RELIC_SETS[r.cat].name.toUpperCase()}`, RELIC_SETS[r.cat].desc, 3400, 'inf'), 2700);
   }
   checkExplore() {
+    if (this.L.arena) return;
     const e = this.world.explored, p = this.p; this.bestExplore = Math.max(this.bestExplore, e);
     const ms = [0.35, 0.6, 0.8]; // big maps: milestones a touch lower
     if (this.exploreMs >= ms.length || e < ms[this.exploreMs]) return;
@@ -307,7 +309,7 @@ export class Game {
     this.busy = true;
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
+    const sub = L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
@@ -316,7 +318,7 @@ export class Game {
       await new Promise((r) => setTimeout(r, 1400));
       await UI.sayAll(chap.open); save.seenCh[i] = true; persist();
     }
-    UI.banner(L.golden ? 'GOLDEN CHASE' : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
+    UI.banner(L.golden ? 'GOLDEN CHASE' : L.arena ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press Q.`);
@@ -331,7 +333,8 @@ export class Game {
   }
   async interlude(i) {
     this.busy = true;
-    const lines = this.mode === 'dragons'
+    const nxA = this.mode === 'arena' && ARENA[this.levels[i + 1].arena];
+    const lines = nxA ? [['queen', `Well fought, champion! Next into the ring: ${nxA.short}.`], ['princess', `Psst! ${nxA.tip}`]] : this.mode === 'dragons'
       ? (i === 0 ? [['queen', 'One dragon down! Frostfang stirs in the Citadel crypts. Colder fire, meaner temper.']] : [['princess', 'AURUM! The golden one! It has SO many ducks in its hoard!'], ['queen', 'The last and the greatest. End this, champion.']])
       : i === 0
         ? [['princess', 'Dacius! The garden felt you rage from up here! Mama and I picked you a card.'], ['queen', 'The Citadel is next. Bones, banners and… something with wings. Choose wisely, champion.']]
@@ -445,7 +448,8 @@ export class Game {
     if (r === 'caught') { UI.banner('CAUGHT!', `${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
     else if (r === 'dead') { UI.banner('DEFEATED', '', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
     else {
-      UI.banner(this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? '' : this.levelKills >= this.L.quota ? `${this.L.quota} ☠` : '', 2200, 'win');
+      this.hz = this.hz && []; this.arenaS && (this.arenaS.pedals = null);
+      UI.banner(this.L.arena ? `${ARENA[this.L.arena].short} DEFEATED!` : this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? '' : this.levelKills >= this.L.quota ? `${this.L.quota} ☠` : '', 2200, 'win');
       for (const e of this.enemies) { e.dead = true; this.burst(e.x, e.y - 6, 4, '#ffcf4a', 60, 0.5); }
       this.enemies.length = 0; this.ebullets.length = 0;
       const d0 = this.ducksRun;
@@ -486,6 +490,7 @@ export class Game {
     this.buildGrid();
     this.updateSpawns(dt);
     this.updateEnemies(dt);
+    if (this.L.arena) updateArenaFx(this, dt);
     this.updateWeapons(dt);
     this.updateBullets(dt);
     this.updateShots(dt);
@@ -580,7 +585,8 @@ export class Game {
     }
     // camera
     const k = 1 - Math.exp(-dt * 8);
-    this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 8 - p.zs, k);
+    const B = this.L.arena && this.boss, bk = B ? 0.35 : 0; // arena: frame the boss too
+    this.cam.x = lerp(this.cam.x, B ? lerp(p.x, B.x, bk) : p.x, k); this.cam.y = lerp(this.cam.y, (B ? lerp(p.y, B.y - 16, bk) : p.y) - 8 - p.zs, k);
     this.zHint = null;
     this.shake = Math.max(0, this.shake - dt * 20); this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
   }
@@ -663,6 +669,7 @@ export class Game {
   }
   updateSpawns(dt) {
     const L = this.L, t = this.t;
+    if (L.arena) { if (!this.boss && !this.bossDone && t >= 1.2) spawnArenaBoss(this); return; } // 1v1: nothing else spawns
     let rate = L.rate(t) * this.mod.spawnMul * (1 + 0.5 * this.ramp());
     if (this.boss) rate *= 0.45;
     this.spawnAcc += rate * dt;
@@ -790,6 +797,8 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.flash -= dt;
+      if (e.arena) { updateArena(this, e, dt); continue; }
+      if (e.prop) continue; // arena pylons stand still
       if (e.boss) { this.updateDragon(e, dt); continue; }
       if (e.golden) { this.updateGolden(e, dt); continue; }
       if (e.rift) { this.updateRift(e, dt); continue; }
@@ -977,6 +986,7 @@ export class Game {
       if (o.canCrit && (o.forceCrit || Math.random() < p.crit + (hacked ? 0.25 : 0))) { d *= p.critMul; crit = true; }
     }
     if (this.infinite) d = Infinity;
+    if (e.arena) { d = arenaTake(this, e, d); if (!d) return; }
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
     if (o.kb && !e.boss) {
@@ -1003,7 +1013,9 @@ export class Game {
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill();
+    if (e.prop) return arenaProp(this, e);
     if (e.boss) {
+      if (this.L.arena) this.pendingLv += 2;
       this.boss = null; this.bossDone = true; this.dragons++; this.scales += e.cfg.scales;
       for (let k = 0; k < 2; k++) this.pickups.push({ k: 'ing', id: 'steak', x: e.x + rand(-20, 20), y: e.y + rand(-10, 10), v: 1, mag: false, t: 0 });
       this.dropIng(e.x, e.y, 4); if (Math.random() < 0.35) this.pickups.push({ k: 'ing', id: 'phoenix', x: e.x, y: e.y + 12, v: 1, mag: false, t: 0 });
@@ -1088,8 +1100,9 @@ export class Game {
     const p = this.p, rr = p.range * (p.lv > 0 ? 1.2 : 1); let best = null, bd = rr * rr;
     const g = this.golden; if (g && !g.dead && Math.hypot(g.x - p.x, g.y - p.y) < 150) return g;
     const ma = this.mAim;
+    const pyl = this.arenaS && this.arenaS.pylons.some((q) => !q.dead); // shielded boss: aim at its pylons instead
     for (const e of this.enemies) {
-      if (e.dead) continue;
+      if (e.dead || (pyl && e.arena)) continue;
       const dx = e.x - p.x, dy = e.y - e.hy - p.y + 11; let d2 = dx * dx + dy * dy;
       if (ma !== null) { const off = Math.abs(angDiff(Math.atan2(dy, dx), ma)); if (off > 0.75 && d2 > 1600) continue; d2 *= 1 + off * 2.5; } // stay near the cursor's direction
       if (d2 < bd) { bd = d2; best = e; }
@@ -1778,6 +1791,7 @@ export class Game {
     if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(B.x, B.y - 52); ctx.arc(B.x, B.y - 52, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
+    if (this.L.arena) drawArenaGround(this, ctx);
     // event markers on the ground
     const ev = this.ev;
     if (ev && ev.type === 'hill') {
@@ -1850,7 +1864,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!vis(e.x, e.y, e.boss ? 120 : 40)) continue;
       dl.push(e);
-      const rx = e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); ctx.moveTo(e.x + rx, ey); ctx.ellipse(e.x, ey, rx, rx * 0.4, 0, 0, TAU);
+      const rx = e.arena ? e.r * 1.3 : e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); ctx.moveTo(e.x + rx, ey); ctx.ellipse(e.x, ey, rx, rx * 0.4, 0, 0, TAU);
     }
     const py = p.y - p.zs;
     ctx.moveTo(p.x + 8, py); ctx.ellipse(p.x, py, p.car > 0 ? 17 : 8, p.car > 0 ? 4 : 3, 0, 0, TAU);
@@ -1929,7 +1943,7 @@ export class Game {
     if (this.cut) this.cut.draw(ctx, W, H);
   }
   drawMinimap(ctx, W, H) {
-    if (this.hideMap || this.cut) return;
+    if (this.hideMap || this.cut || this.L.arena) return;
     const Wd = this.world, m = Wd.mini, s = isTouch ? 0.45 : 0.65, mw = Math.round(m.width * s), mh = Math.round(m.height * s), x0 = W - mw - 8, y0 = isTouch ? 44 : 34;
     ctx.globalAlpha = 0.88; ctx.fillStyle = '#000'; ctx.fillRect(x0 - 2, y0 - 2, mw + 4, mh + 4);
     ctx.imageSmoothingEnabled = false; ctx.drawImage(m, x0, y0, mw, mh); ctx.globalAlpha = 1;
@@ -2117,6 +2131,8 @@ export class Game {
     const flip = this.p.x < e.x;
     const bob = e.fly ? Math.sin(t * 5 + e.id) * 2 : 0;
     const fr = Math.floor(t * (e.fly ? 10 : 6) + e.id) % 2;
+    if (e.arena) return drawArenaBoss(this, ctx, e, t);
+    if (e.prop) return drawPylon(this, ctx, e, t);
     if (e.boss) {
       if (e.enraged || e.phase >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.18)'; ctx.beginPath(); ctx.arc(e.x, e.y - 50, 60, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
       spr(ctx, e.spr, e.x, e.y - e.fly + bob, Math.floor(t * 4) % 2, false, e.flash > 0);

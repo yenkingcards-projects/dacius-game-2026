@@ -125,7 +125,7 @@ async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
   const golden = r.mode === 'golden', win = r.result === 'win';
-  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : 'Swamp Saved', 'win']
+  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : r.mode === 'arena' ? '⚔️' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : 'Swamp Saved', 'win']
     : r.result === 'quit' ? ['🏡', 'Retreated', ''] : ['💀', 'Defeated', 'dead'];
   const m = st.mastery, t = treeInfo(m.tree);
   const loot = [

@@ -9,6 +9,8 @@ const DEF = {
   decrees: {},          // achievements earned { id: true }
   unlocked: {},         // { dragons: true } etc.
   maxHeat: 0,           // highest Hell Tier unlocked
+  arenaBest: 0,         // most Boss Arena duels won in one run (0–4)
+  arenaWins: 0,         // full Boss Arena clears
   bestGolden: 0,        // seconds survived in the Golden Chase
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
   weapons: {},          // weapons bought early in the Armoury { fists: true }

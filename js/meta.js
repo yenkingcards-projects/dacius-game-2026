@@ -191,6 +191,11 @@ export function settleRun(r) {
   }
   if (r.mode === 'golden' && r.time > save.bestGolden) { save.bestGolden = Math.floor(r.time); out.unlocks.push('👹 New Golden Chase record!'); }
   if (r.mode === 'dragons' && r.result === 'win') save.gauntletWins++;
+  if (r.mode === 'arena') {
+    const beat = r.level - 1 + (r.result === 'win' ? 1 : 0);
+    if (beat > save.arenaBest) { save.arenaBest = beat; out.unlocks.push(`⚔️ New arena best: ${beat}/4 duels`); }
+    if (r.result === 'win') { save.arenaWins++; out.scales += 20; out.unlocks.push('🏆 Arena Champion · +20'); }
+  }
   // story mode: chapters pay the first time, the last one gives the story skin
   const sv = save.story = storyOf(save), S = STORY[CH.id];
   if (S && r.mode === 'hell') {
