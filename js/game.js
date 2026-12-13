@@ -28,6 +28,7 @@ import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateC
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
 import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine } from './shrines.js';
+import { setupExplore, updateExplore, drawExplore, miniExplore } from './explore.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
@@ -217,6 +218,7 @@ export class Game {
     this.props = []; this.shrine = null; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); hideHand(); }
     if (this.L.arena || this.L.clash || this.L.duel || this.L.lanes) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
     else { this.setupRooms(i); setupPuzzles(this); }
+    setupExplore(this);
     if (this.L.clash) setupClash(this);
     if (this.L.lanes) setupLanes(this);
     this.world.reveal(p.x, p.y); this._rtx = -1;
@@ -337,13 +339,14 @@ export class Game {
   checkExplore() {
     if (this.L.arena || this.L.duel || this.L.clash || this.L.lanes) return;
     const e = this.world.explored, p = this.p; this.bestExplore = Math.max(this.bestExplore, e);
-    const ms = [0.35, 0.6, 0.8]; // big maps: milestones a touch lower
+    const ms = [0.35, 0.6, 0.8, 0.95]; // big maps: milestones a touch lower
     if (this.exploreMs >= ms.length || e < ms[this.exploreMs]) return;
     const k = this.exploreMs++;
     sfx.level(); this.ring(p.x, p.y, 60, '#9ae0ff');
     if (k === 0) { this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 35%', 'Chest!', 1800, 'win'); }
     else if (k === 1) { for (let n = 0; n < 2; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); UI.banner('🗺️ 60%', '+2 🐲', 1800, 'win'); }
-    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 80%', '+3 🐲 · full heal', 2200, 'win'); }
+    else if (k === 2) { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 80%', '+3 🐲 · full heal', 2200, 'win'); }
+    else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'duck', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.dropIng(p.x, p.y, 2); UI.banner('🗺️ 95% · MAP MASTER', `3 ${CH.words.collect.icon} · chest · rare ingredient`, 2400, 'win'); }
   }
   note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; T.z = this.p.zs; }
   async levelIntro(i) {
@@ -594,7 +597,7 @@ export class Game {
     this.updateEBullets(dt);
     this.updatePickups(dt);
     this.updateRooms(dt);
-    updatePuzzles(this, dt); updateShrine(this, dt);
+    updatePuzzles(this, dt); updateShrine(this, dt); updateExplore(this);
     updateEvents(this, dt);
     this.updateParticles(dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
@@ -2219,7 +2222,7 @@ export class Game {
         ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.3; ctx.fillStyle = '#e0e4ec'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '🔑', o.x, y - 18); ctx.globalAlpha = 1;
       } else spr(ctx, o.k, o.x, y + 2, o.used ? 1 : 0);
     }
-    drawPuzzles(this, ctx, vis); drawShrine(this, ctx, vis);
+    drawPuzzles(this, ctx, vis); drawShrine(this, ctx, vis); drawExplore(this, ctx, vis);
     // shadows
     ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath();
     const dl = this.dl; dl.length = 0;
@@ -2322,7 +2325,7 @@ export class Game {
       else if (o.k === 'sedan' && seen(o.x, o.y)) dot(o.x, o.y, '#d0d4dc', 2);
       else if (o.k === 'guitar' || o.k === 'cd' || o.k === 'boxcars' || o.k === 'treasure') dot(o.x, o.y, '#c08aff', 1.5);
     }
-    miniPuzzles(this, dot, seen); miniShrine(this, dot, seen);
+    miniPuzzles(this, dot, seen); miniShrine(this, dot, seen); miniExplore(this, dot, seen);
     if (this.ev) { const tg = EVENTS[this.ev.type].target(this, this.ev); if (tg) dot(tg[0], tg[1], '#ff7aff', 2); }
     if (this.golden) dot(this.golden.x, this.golden.y, '#ffd23a', 2);
     if (this.boss) dot(this.boss.x, this.boss.y, '#ff3a1a', 2.5);
