@@ -200,7 +200,7 @@ export class Game {
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
-    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
+    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
@@ -342,7 +342,7 @@ export class Game {
     if (this.L.deep) return this.deepIntro(i);
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Stand still to recall home.' : L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
+    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Stand still to recall home.' : L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
@@ -816,7 +816,18 @@ export class Game {
     const vx = f ? f[0] : dx / d, vy = f ? f[1] : dy / d;
     e.x += vx * s * dt; e.y += vy * s * dt; W.collide(e);
     if (Math.random() < 0.4) this.spark(e.x + rand(-6, 6), e.y - rand(4, 24), 1, '#ffd23a', 15, 0.5, 2, true, -20);
+    if (this.wpn.kind !== 'gun' && d < e.r + p.r + 24 && (e.parryT || 0) <= this.time && !p.mv && this.endTimer <= 0) return this.goldenCounter(e, dx / d, dy / d);
     if (d < e.r + p.r + 1 && Math.abs(e.zs - p.zs) < 8 && p.dashT <= 0 && !p.mv && !p.jump && !this.o.god && this.endTimer <= 0) this.endLevel('caught');
+  }
+  // melee can't shoot it to slow it, so when the Golden Demon reaches you a melee hero shoves it back
+  // and dazes it (once every 3s). Run!
+  goldenCounter(e, ux, uy) {
+    const p = this.p; e.parryT = this.time + 3; e.stun = Math.max(e.stun, 1); e.slowT = 1.8;
+    for (let k = 0; k < 7; k++) { e.x -= ux * 16; e.y -= uy * 16; this.world.collide(e); }
+    p.aim = Math.atan2(-uy, -ux); if (this.wpn.kind === 'fists') p.punch = p.punchT0 = 0.14; else p.swing = p.swingT0 = 0.26;
+    this.ring(p.x - ux * 18, p.y - uy * 18, 26, '#ffe7a0'); this.burst(e.x, e.y - 10, 14, '#ffd23a', 120, 0.4);
+    this.shake = Math.max(this.shake, 3); sfx.smash();
+    if (!this.countered) { this.countered = true; UI.toast('🥊 COUNTER! Melee shoves it back every 3s. Run!'); }
   }
   relocateGolden(e) {
     const pos = this.goldenSpot(380, 520) || this.goldenSpot(260, 380); e.stuckT = 0;
@@ -945,7 +956,7 @@ export class Game {
         if (e.burnTick <= 0) { e.burnTick = 0.5; this.hurt(e, e.burnDps * 0.5, { color: '#ff9a3a' }); if (Math.random() < 0.6) this.spark(e.x, e.y - e.hy, 2, '#ff7a1a', 20, 0.4, 2, true, -50); }
       }
       // whelp fireballs
-      if (e.shoot) { e.shootT -= dt; if (e.shootT <= 0) { e.shootT = e.shoot * rand(0.8, 1.2); if (d < 220) this.fireball(e.x, e.y - e.hy, Math.atan2(p.y - 8 - (e.y - e.hy), p.x - e.x), 105, e.dmg * 0.8, e.zs); } }
+      if (e.shoot) { e.shootT -= dt; if (e.shootT <= 0) { e.shootT = e.shoot * rand(0.8, 1.2) * (this.wpn.kind !== 'gun' ? 1.25 : 1); if (d < 220) this.fireball(e.x, e.y - e.hy, Math.atan2(p.y - 8 - (e.y - e.hy), p.x - e.x), 105, e.dmg * 0.8, e.zs); } }
     }
     if (this.shadow) { this.shadow.t += dt; this.shadow.x += 260 * dt; if (this.shadow.t > 3.5) this.shadow = null; }
     // meteors
@@ -1120,7 +1131,7 @@ export class Game {
   // ───────── damage ─────────
   hurt(e, dmg, o = {}) {
     if (e.dead) return;
-    if (e.golden) { e.slowT = 0.3; e.flash = 0.05; if ((o.kb || 0) >= 140) e.stun = Math.max(e.stun, 1); return; }
+    if (e.golden) { e.slowT = 0.3; e.flash = 0.05; if ((o.kb || 0) >= 140 && !o.melee) e.stun = Math.max(e.stun, 1); return; } // melee uses the counter shove instead
     let d = dmg;
     let crit = false;
     const p = this.p;
@@ -1274,7 +1285,8 @@ export class Game {
     this.zHint = p.zs;
     // minigun
     this.targetT -= dt;
-    if (this.targetT <= 0 || (this.target && this.target.dead)) { this.target = this.findTarget(); this.targetT = 0.1; }
+    const melee = this.wpn.kind !== 'gun';
+    if (this.targetT <= 0 || (this.target && this.target.dead)) { this.target = melee ? this.meleeTarget() : this.findTarget(); this.targetT = 0.1; }
     const tg = isTouch && save.autoAtk === false && !input.atk ? null : this.target; // AUTO off: hold the attack button
     p.fireT -= dt;
     if (tg && this.wpn.kind === 'gun') {
@@ -1422,13 +1434,45 @@ export class Game {
   // Stop attacking for 0.8s and the string resets. Finishers take a little longer to recover from: commit to them.
   // Gauntlets: two jabs then a two-fist haymaker. Sword: two slashes then a wide sweep. Hammer: wind-up, then smash; every 3rd cracks the ground.
   // Bullet cards still count: extra projectiles/pierce = more damage (and reach).
+  meleeReach() {
+    const p = this.p, W = this.wpn, k = W.kind;
+    return (k === 'fists' ? 22 + 3 * (p.projectiles - 1) : k === 'saber' ? 36 * (W.reach || 1) * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1))) * p.mArc;
+  }
+  meleeSlack() { const k = this.wpn.kind; return (k === 'fists' ? 8 : k === 'saber' ? 12 : 20) + 18 * this.p.mLunge; }
+  // Melee auto-aim only looks close by, and while you run it favours what's ahead of you,
+  // so a swing never drags your aim (or you) back toward something you're running from.
+  meleeTarget() {
+    const p = this.p, hit = this.meleeReach() + this.meleeSlack(), R = hit + 70;
+    const mv = input.mx || input.my ? Math.atan2(input.my, input.mx) : this.mAim;
+    const pyl = this.arenaS && this.arenaS.pylons.some((q) => !q.dead);
+    let best = null, bs = Infinity;
+    const score = (e) => {
+      const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.r || 6);
+      if (d > R) return;
+      let sc = d;
+      if (mv !== null && d > hit) { const off = Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), mv)); if (off > 1.6) return; sc *= 1 + off; }
+      if (sc < bs) { bs = sc; best = e; }
+    };
+    for (const e of this.enemies) {
+      if (e.dead || e.golden || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead)) || (e.ln && lanesShield(this, e))) continue;
+      score(e);
+    }
+    const g = this.golden; // the Golden Demon only once it's in swinging range
+    if (g && !g.dead && Math.hypot(g.x - p.x, g.y - p.y) - g.r < hit) return g;
+    return best;
+  }
   meleeAttack(tg, hs) {
     const p = this.p, W = this.wpn, fists = W.kind === 'fists', saber = W.kind === 'saber';
     if (p.windT > 0) return;
+    const reach = this.meleeReach(), slack = this.meleeSlack();
+    const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6);
+    if (p.fireT > 0 || d > reach + slack) { // not in range yet: face it only if you're not running somewhere else
+      p.fireT = Math.max(p.fireT, 0);
+      if (!(input.mx || input.my)) p.aim = Math.atan2(tg.y - p.y, tg.x - p.x);
+      else if (p.windT <= 0) p.aim = Math.atan2(input.my, input.mx);
+      return;
+    }
     p.aim = Math.atan2(tg.y - p.y, tg.x - p.x);
-    const reach = (fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * (W.reach || 1) * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1))) * p.mArc;
-    const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6), slack = (fists ? 8 : saber ? 12 : 20) + 18 * p.mLunge;
-    if (p.fireT > 0 || d > reach + slack) { p.fireT = Math.max(p.fireT, 0); return; }
     if (this.time - p.lastHit > 0.8) p.combo = 0;
     const fin = p.combo === p.comboN - 1; p.combo = (p.combo + 1) % p.comboN; p.lastHit = this.time; p.fin = fin;
     p.fireT += (fin ? 1.4 : 1) / (p.fireRate * (fists ? W.rate : saber ? 0.55 : 0.16) * (this.rageOn ? 1.5 : 1) * hs);
@@ -1443,10 +1487,11 @@ export class Game {
       if (W.red && !this.redSaber && this.lvl >= 12) { this.redSaber = true; p.dmgMul *= 1.35; UI.banner('🔴 RED LASER SWORD', '+35% damage', 2400, 'rage'); sfx.infinite(); }
       p.swing = p.swingT0 = fin ? 0.26 : 0.16; p.punchSide = -p.punchSide;
       n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach * (fin ? 1.3 : 1), p.baseDmg * 2.3 * pm * (fin ? 2.2 : 1), kb(fin ? 160 : 70), { cone: (fin ? 2.3 : 1.3) * cw, a: p.aim, crit: crit || fin, quiet: !fin, stag: stg });
+      this.deflect(p.x, p.y, reach * (fin ? 1.3 : 1) + 10, p.aim, 1.5 * cw, true); // blades send shots back
       if (n) { sfx.hit(); this.stop(fin ? 0.05 : 0.018); if (fin) this.shake = Math.max(this.shake, 3); }
     } else if (fists) {
       p.punch = p.punchT0 = fin ? 0.14 : 0.07; p.punchSide = -p.punchSide;
-      const r2 = reach + (fin ? 7 : 0); n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, r2, p.baseDmg * W.dmg * pm * (fin ? 2.6 : 1), kb(fin ? 170 : 45), { cone: (W.cone + (fin ? 0.4 : 0)) * cw, a: p.aim, crit, quiet: !fin, stag: stg });
+      const r2 = reach + (fin ? 7 : 0); this.deflect(p.x, p.y, r2 + 10, p.aim, (W.cone + 0.4) * cw); n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, r2, p.baseDmg * W.dmg * pm * (fin ? 2.6 : 1), kb(fin ? 170 : 45), { cone: (W.cone + (fin ? 0.4 : 0)) * cw, a: p.aim, crit, quiet: !fin, stag: stg });
       this.spark(p.x + ca * (r2 - 4), p.y + sa * (r2 - 4) - 10, n ? (fin ? 8 : 3) : 1, n ? '#ffe7a0' : '#ffffff', fin ? 110 : 50, 0.18, 2, true, 0, ca * 60, sa * 60);
       if (n) { sfx.hit(); this.stop(fin ? 0.03 : 0.015); if (fin) { this.shake = Math.max(this.shake, 3); sfx.smash(); } }
     } else {
@@ -1469,6 +1514,7 @@ export class Game {
     p.swing = 0.25;
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim), R = s.reach * (s.fin ? 1.45 : 1), cx = p.x + ca * 16, cy = p.y + sa * 16;
     const n = this.meleeHit(cx, cy, R, p.baseDmg * 6 * s.pm * (s.fin ? 1.8 : 1), (s.fin ? 240 : 170) * p.kbMul, { crit: s.crit, stag: s.fin ? 0.5 : 0.2 });
+    this.deflect(cx, cy, R + 8); // the smash flattens shots around the impact
     if (n) this.meleeAfter(n, s.fin, s.reach, s.pm);
     this.ring(cx, cy, R, '#c08aff'); this.burst(cx, cy, s.fin ? 18 : 10, '#c9a07a', s.fin ? 130 : 90, 0.4);
     if (s.fin) { // ground crack: a short stun around the impact
@@ -1476,6 +1522,19 @@ export class Game {
       this.near(cx, cy, R + 12, (e) => { if (!e.boss && !e.golden && Math.hypot(e.x - cx, e.y - cy) < R + e.r) e.frz = Math.max(e.frz || 0, this.time + 0.5); });
     }
     this.shake = Math.max(this.shake, s.fin ? 6 : 3); if (n) this.stop(s.fin ? 0.07 : 0.035); sfx.smash();
+  }
+  // melee swings swat enemy shots out of the air; blades (back = true) send them back as your own
+  deflect(x, y, r, a, cone, back) {
+    const eb = this.ebullets; let n = 0;
+    for (let i = eb.length - 1; i >= 0; i--) {
+      const b = eb[i], dx = b.x - x, dy = b.y - (y - 8), d = Math.hypot(dx, dy);
+      if (d > r || (cone !== undefined && d > 8 && Math.abs(angDiff(Math.atan2(dy, dx), a)) > cone)) continue;
+      eb[i] = eb[eb.length - 1]; eb.pop(); n++;
+      this.spark(b.x, b.y, 3, '#ffffff', 60, 0.2, 2);
+      if (back) this.bullet(b.x, b.y, Math.atan2(-b.vy, -b.vx), 1.5, this.p.zs);
+    }
+    if (n) sfx.hit();
+    return n;
   }
   // hit every demon in a circle (optionally a cone). ids: a Set so a sweep hits each demon once. Returns hits.
   meleeHit(x, y, r, dmg, kb, o = {}) {
@@ -1487,7 +1546,7 @@ export class Game {
       if (o.cone !== undefined && d > 6 && Math.abs(angDiff(Math.atan2(dy, dx), o.a)) > o.cone) return;
       seen.add(e); n++;
       if (o.stag && !e.boss && !e.elite) e.stag = Math.max(e.stag || 0, this.time + o.stag); // melee: hit foes flinch
-      this.hurt(e, dmg, { canCrit: true, forceCrit: o.crit, kb, kbA: Math.atan2(dy, dx), noText: o.quiet && Math.random() < 0.6 });
+      this.hurt(e, dmg, { canCrit: true, forceCrit: o.crit, kb, kbA: Math.atan2(dy, dx), noText: o.quiet && Math.random() < 0.6, melee: true });
       if (this.wpn.zap && !e.boss && Math.random() < 0.4) this.zap(e, dmg * 0.5);
       if (p.burn && !e.dead) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
     };
