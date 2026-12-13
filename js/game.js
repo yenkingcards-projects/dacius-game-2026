@@ -17,7 +17,7 @@ import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
 import { input, consume, clearFlags, mouse } from './input.js';
-import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
+import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
@@ -136,7 +136,7 @@ export class Game {
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
       specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
     };
-    this.weapon = WEAPONS[o.weapon] && heroWeapons().includes(o.weapon) && weaponOpen(save, o.weapon) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
+    this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
     this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
     this.lvl = 1; this.xp = 0; this.xpNeed = need(1); this.rage = 0; this.rageOn = false; this.rageT = 0;
     this.kills = 0; this.ducksRun = 0; this.levelDucks = 0; this.levelIdx = 0; this.infinite = false;

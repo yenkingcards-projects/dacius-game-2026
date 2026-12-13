@@ -94,9 +94,10 @@ export function chooseWeapon(list, last) {
   return new Promise((res) => {
     let i = Math.max(0, list.findIndex((w) => w.id === last)), armed = false;
     const tile = (w, k) => `<button class="wtile" data-i="${k}" style="--tc:${w.color}">${k < 9 && !isTouch ? `<kbd>${k + 1}</kbd>` : ''}<span class="wti">${w.icon}</span><span class="wtn">${w.name}</span></button>`;
-    const own = list.filter((w) => !w.shop), shop = list.filter((w) => w.shop);
+    const own = list.filter((w) => !w.shop && !w.borrow), lent = list.filter((w) => w.borrow), shop = list.filter((w) => w.shop);
     const pn = openPanel(`<h2 class="ptitle">Choose Your Weapon</h2><div class="wpick"><div class="wgrid">
       <div class="wgl">${CH.short}'s weapons</div>${own.map((w) => tile(w, list.indexOf(w))).join('')}
+      ${lent.length ? `<div class="wgl">Borrowed (armour colours)</div>${lent.map((w) => tile(w, list.indexOf(w))).join('')}` : ''}
       ${shop.length ? `<div class="wgl">Trading Post</div>${shop.map((w) => tile(w, list.indexOf(w))).join('')}` : ''}</div>
       <div class="wdet"></div></div><div class="btns"><button class="btn big" id="wGo">PICK</button></div>`, 'choose wpanel');
     const tiles = [...pn.querySelectorAll('.wtile')], det = pn.querySelector('.wdet'), go = pn.querySelector('#wGo');

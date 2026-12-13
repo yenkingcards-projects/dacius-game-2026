@@ -12,7 +12,7 @@
 //   power: true = a superhero power (own Trading Post section). draw 'palm' = energy from both hands.
 //   Skill-shot specials: spec.kind 'shot' with fx (laser|frost|goo|shield|gravity|mallet), sp (speed), range, r (hit radius),
 //   dmg (× base damage), bounce. They travel, so they have to be aimed; landing one refunds cooldown (skillShot in game.js).
-import { CH } from './characters.js';
+import { CH, CHARACTERS } from './characters.js';
 
 export const WEAPONS = {
   minigun: {
@@ -253,11 +253,14 @@ Object.assign(WEAPONS, {
 });
 export const weaponOpen = (save, id) => WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
-export const heroWeapons = () => [...CH.weapons.filter((id) => WEAPONS[id]), ...SHOP_WEAPONS];
+// Hero Colours (Trading Post skins hc_<hero>, shop.js): wearing another hero's armour colours lends you their signature weapon
+export const borrowed = (save) => { const m = /^hc_(\w+)$/.exec((save && save.skin) || ''), c = m && m[1] !== CH.id && CHARACTERS[m[1]]; return c && !CH.weapons.includes(c.weapons[0]) ? c.weapons[0] : null; };
+export const heroWeapons = (save) => { const b = borrowed(save); return [...CH.weapons.filter((id) => WEAPONS[id]), ...(b ? [b] : []), ...SHOP_WEAPONS]; };
 // the portal picker (UI.chooseWeapon): the hero's own weapons first, then Trading Post ones they own
 export function weaponCards(save) {
-  return heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
+  const b = borrowed(save);
+  return heroWeapons(save).filter((id) => id === b || weaponOpen(save, id)).map((id) => {
     const w = WEAPONS[id];
-    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop };
+    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop, borrow: id === b };
   });
 }

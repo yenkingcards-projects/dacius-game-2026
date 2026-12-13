@@ -3,6 +3,8 @@
 // Skin fields: name, icon, desc, cost, look: colours merged over the hero's look (characters.js look fields:
 //   a aHi aLo = armour, t tHi tLo = trim, core = emblem glow). 'default' is the hero's own colours.
 import { STORY } from './story.js';
+import { CHARACTERS } from './characters.js';
+import { WEAPONS } from './weapons.js';
 
 // Story skins (hero, story: true) come from story.js: one per hero, granted for finishing that hero's story.
 export const SKINS = {
@@ -13,4 +15,9 @@ export const SKINS = {
   party: { name: 'Party Pink', icon: '🎀', desc: 'Bubblegum armour with sparkly gold trim. Princess approved.', cost: 25, look: { a: '#e85aa0', aHi: '#ff9ad0', aLo: '#a02a6a', t: '#ffcf3a', tHi: '#fff3a0', tLo: '#a07a10', core: '#ffffff' } },
   gold: { name: 'Solid Gold', icon: '👑', desc: 'Every piece polished gold. Blinding. Expensive.', cost: 60, look: { a: '#e0a820', aHi: '#ffe07a', aLo: '#8a5a08', t: '#fff3a0', tHi: '#ffffff', tLo: '#c08a10', core: '#ffffff' } },
 };
+// Hero Colours: every hero's own armour colours (from: hero id). Wearing them lends that hero's signature weapon (weapons.js borrowed).
+for (const [id, c] of Object.entries(CHARACTERS)) {
+  const L = c.look, look = {}; for (const k of ['a', 'aHi', 'aLo', 't', 'tHi', 'tLo', 'core']) if (L[k]) look[k] = L[k];
+  SKINS['hc_' + id] = { name: `${c.short} Colours`, icon: c.icon, desc: `${c.short}'s armour colours. Wear them to carry ${WEAPONS[c.weapons[0]].name}.`, cost: 30, look, from: id };
+}
 for (const [hero, st] of Object.entries(STORY)) SKINS[st.skin.id] = { ...st.skin, cost: 0, hero, story: true };
