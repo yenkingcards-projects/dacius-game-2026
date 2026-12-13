@@ -17,6 +17,7 @@ import { updateEvents, EVENTS } from './events.js';
 import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
+import { bountyOn, todayBounty } from './trials.js';
 import { input, consume, clearFlags, mouse } from './input.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
@@ -170,6 +171,10 @@ export class Game {
   async start() {
     UI.setAbilities(WEAPONS[this.weapon]); this.tskill = null; this.p.treeCdT = 0; this.updateTreeSkill(true);
     for (const id of this.queued) { const c = byId[id]; if (c) await this.take(c, true); }
+    if (bountyOn(CH.id, this.mode)) { // 🎯 today's Daily Bounty: its twist is on for this run (trials.js)
+      const c = byId[todayBounty().twist]; this.bounty = true;
+      if (c) { await this.take(c, true); UI.banner('🎯 DAILY BOUNTY', `Twist: ${c.icon} ${c.name} · finish for 2× currency`, 2600, 'inf'); }
+    }
     if (this.has('bighack')) { UI.infBadge(true); UI.banner('💻 BIGHACK', '∞ INFINITE DAMAGE ∞', 2600, 'inf'); }
     for (let i = 0; i < (this.rarePicks || 0); i++) { // ⭐ prestige head start: blue-or-better cards
       const cards = offer(this, 3 + this.p.luck, 0, true);
@@ -410,7 +415,7 @@ export class Game {
     this.bestExplore = Math.max(this.bestExplore, this.world ? this.world.explored : 0);
     this.o.onEnd({ result: r, mode: this.mode, tree: this.tree, heat: this.heat, ducks: this.ducksRun, kills: this.kills, lvl: this.lvl, level: this.levelIdx + 1, levels: this.levels.length,
       infinite: this.infinite, scales: this.scales, events: this.eventsDone, explore: this.bestExplore, relics: this.relicsRun, dragons: this.dragons, time: this.L && this.L.golden ? this.t : 0,
-      weapon: this.weapon, ults: this.ults, mealRar: this.o.mealRar, ings: Object.entries(this.ings) });
+      weapon: this.weapon, ults: this.ults, bounty: !!this.bounty, mealRar: this.o.mealRar, ings: Object.entries(this.ings) });
   }
   async take(c, silent) {
     this.owned[c.id] = (this.owned[c.id] || 0) + 1;

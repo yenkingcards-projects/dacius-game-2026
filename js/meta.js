@@ -9,6 +9,7 @@ import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
 import { STORY, CH_REWARD, EPI_REWARD, STORY_LEN, storyOf, storyDone, storyCount } from './story.js';
 import { ORDER } from './characters.js';
 import { SKINS } from './shop.js';
+import { familyStars, settleTrials, settleBounty } from './trials.js';
 
 // ── Royal Armoury: permanent upgrades. cost(rank) = price of the next rank. ──
 export const UPGRADES = [
@@ -107,6 +108,7 @@ export function applyMeta(G) {
   }
   for (const [k, st] of Object.entries(RELIC_SETS)) if (st.apply && setDone(k)) st.apply(G, p); // hero relic sets
   const fs = fellowship(peekProfile); if (fs) p.dmgMul *= 1 + 0.04 * fs; // other heroes who slew a boss
+  const fam = familyStars(CH.id); if (fam) { p.dmgMul *= 1 + 0.01 * fam; p.maxHp += fam; p.hp = p.maxHp; } // ⭐ Family Stars: Hero Trials passed by every hero (trials.js)
   const lg = legends(); if (lg) { p.dmgMul *= 1 + 0.05 * lg; p.maxHp += 10 * lg; p.hp = p.maxHp; } // other heroes who finished their story
   const st = save.gardenStars || 0; // garden prestige
   if (st) { G.mod.duckRate *= 1 + 0.1 * st; p.dmgMul *= 1 + 0.05 * st; }
@@ -237,6 +239,7 @@ export function settleRun(r) {
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
+  settleBounty(r, CH, out); settleTrials(CH, out);
   for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   save.scales += out.scales;
   persist();

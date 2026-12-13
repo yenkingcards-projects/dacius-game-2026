@@ -156,6 +156,20 @@ export function say(who, text) {
     addEventListener('keydown', done); ov.addEventListener('click', done);
   });
 }
+// A dialogue line with answers to pick from (the Queen's questions). opts: [[label, value]]. Esc = the last option.
+export function ask(who, text, opts) {
+  if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
+  return new Promise((res) => {
+    const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
+      <div class="dtext">${text}</div><div class="dopts">${opts.map(([l, v], i) => `<button class="dopt" data-v="${v}"><kbd>${i + 1}</kbd>${l}</button>`).join('')}</div></div></div>`, 'dialog');
+    pn.querySelector('.dport').appendChild(portrait(who, 6));
+    let armed = false; setTimeout(() => (armed = true), 250);
+    const done = (v) => { if (!armed) return; removeEventListener('keydown', key); closePanel(); res(v); };
+    const key = (e) => { const n = +e.key; if (n >= 1 && n <= opts.length) done(opts[n - 1][1]); else if (e.key === 'Escape') done(opts[opts.length - 1][1]); };
+    addEventListener('keydown', key);
+    pn.querySelectorAll('.dopt').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); done(b.dataset.v); }));
+  });
+}
 export async function sayAll(lines) { for (const [w, t] of lines) await say(w, t); }
 
 export function message(html, buttons = [['OK', 'ok']], cls = 'msg') {

@@ -16,6 +16,7 @@ import { save, persist, tryCode } from './save.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
+import { queenTalk } from './queen.js';
 
 const PW = 736, PH = 448;
 import { FLOWERS } from './flowers.js';
@@ -213,7 +214,7 @@ export class Hub {
     this.bake();
     this.inter = [
       { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to ${UI.PRINCESS}` : `Talk to ${UI.PRINCESS}`) },
-      { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN}` : "Receive the Queen's blessing") },
+      { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN} · ask her anything` : `Talk to ${UI.QUEEN} · blessing and advice`) },
       { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : `Cook a pre-run meal (${RECIPES.filter(canCook).length} recipes ready)`) },
       { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
       { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
@@ -399,10 +400,8 @@ export class Hub {
           if (await flowerBook() === 'replant') await this.replant();
         }
       } else if (id === 'queen') {
-        if (!run.blessing) {
-          const c = await UI.chooseCard({ title: "The Queen's Blessing", cards: royalOffer({ owned: {}, brother: save.brother }, up('blessing') ? 4 : 3) });
-          run.blessing = c.id; UI.toast(`👑 Blessing: ${c.name}`);
-        } else await UI.say('queen', pick(['Go. The garden will be here when you return. So will I.', 'Rage, champion. But wipe your boots before you come back.', `Your blessing, ${byId[run.blessing].name}, awaits.`]));
+        const blessing = async () => { const c = await UI.chooseCard({ title: "The Queen's Blessing", cards: royalOffer({ owned: {}, brother: save.brother }, up('blessing') ? 4 : 3) }); run.blessing = c.id; UI.toast(`👑 Blessing: ${c.name}`); };
+        await queenTalk({ run, blessing, built: (m) => this.built(m), broken: PORTALS.filter((q) => !this.built(q.id)).map((q) => [CH.modes[q.id] || q.label.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()), this.costText(q)]) });
       } else if (id === 'kitchen') {
         if (!run.meal) {
           if (!save.seenKitchen) { await UI.say('casual', 'Ingredients drop in Hell. Rarer stuff, better meals.'); save.seenKitchen = true; persist(); }

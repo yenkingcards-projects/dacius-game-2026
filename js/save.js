@@ -15,8 +15,9 @@ const DEF = {
   bestGolden: 0,        // seconds survived in the Golden Chase
   deepBest: 0,          // deepest Endless Depths floor reached
   clashWins: 0,         // Base Clash wins
-  lanesWins: 0,
-  geraldSeen: false,    // Dacius's rare Hell Run flashback (game.js maybeGerald)         // Lane Siege wins
+  lanesWins: 0,         // Lane Siege wins
+  trials: {},           // Hero Trials passed { hell: true } (trials.js)
+  geraldSeen: false,    // Dacius's rare Hell Run flashback (game.js maybeGerald)
   built: {},            // garden portals rebuilt from rubble { hell: true } (hub.js)
   portalsV: 0,          // 1 once older saves had their already-played portals marked built
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
@@ -49,6 +50,7 @@ export function loadProfile(id) {
   meta.hero = id; try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ }
 }
 loadProfile(meta.hero);
+export function persistMeta() { try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ } }
 export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
 
 let ingredientIds = [];
