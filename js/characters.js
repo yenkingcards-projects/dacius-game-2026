@@ -20,6 +20,7 @@
 //   weapons: ids from weapons.js (first = starter). trees: ids from cards.js. treeSkin: rename a shared tree
 //   power: Q ability { kind: rage|clap|hack|prayer|friends, name, icon, desc }
 //   perk: passive { name, icon, desc, apply(G, p) }
+//   moves: the hero's own E burst { name, icon, c: [3 colours], fx: rage|daze|hack|heal|knock, desc } and C slam { name, icon }
 //   story: { intro, interlude: { dragons: [[lines], [lines]] }, lose(run) }. The six-chapter Hell Run story, finale,
 //          epilogue and story skin live in story.js (STORY[id])
 //   relics: { sets: { cat: { name, icon, desc, apply } }, list: [{ id, cat, icon, name, desc, apply }] } (omit = Dacius's)
@@ -28,22 +29,23 @@ export const CHARACTERS = {
   dacius: {
     blurb: 'Minigun, fists, hammer. Rage builds fast.',
     name: 'Dacius Rage', short: 'Dacius', icon: '🔥', color: '#ff4a1a',
-    tagline: 'The original. Red plate, a minigun named Gerald, and a temper that sets Hell on fire.',
+    tagline: 'The original. Red plate, a minigun named Gerald, and a big heart that runs on rage. Mess with his ducks and he gets FIRED UP.',
     look: { a: '#b8241a', aHi: '#ec4a36', aLo: '#7a140c', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#2a1610', hairHi: '#55301c', hairStyle: 'short', beard: 'stub', stub: '#9a6a52', emblem: 'flame', shirt: '#ff8fb0', shirt2: '#f2efe6', boots: '#2a1a1c' },
     royals: { queen: { name: 'Queen <span class="scr">L</span>', title: 'Queen L', hair: '#f4d35e', dress: '#5b7fd6' }, princesses: [{ name: 'Princess <span class="scr">A</span>', hair: '#d2401f', dress: '#e86aa8' }] },
     words: { currency: { one: 'dragon scale', many: 'dragon scales', icon: '🐲' }, collect: { one: 'golden duck', many: 'golden ducks', icon: '🐤' }, foe: { one: 'demon', many: 'demons' }, hub: 'garden', hell: 'Hell', chaser: 'Golden Demon' },
     modes: { hell: 'Hell Run', golden: 'Golden Chase', dragons: 'Dragon Gauntlet' },
     hub: { style: 'garden' },
     weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
-    power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Double damage, 1.5× attack speed and a burning aura.' },
-    perk: { name: 'Hot Head', icon: '🔥', desc: 'Rage builds 15% faster. The rage aura scorches everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
+    moves: { burst: { name: 'Rage Pop', icon: '💥', c: ['#ff8a3a', '#ffffff', '#ff4a1a'], fx: 'rage', desc: 'knock everything back and fill your rage a little per hit' }, slam: { name: 'Belly Flop', icon: '🌋' } },
+    power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Get FIRED UP: double damage, 1.5× attack speed and a warm glowing aura.' },
+    perk: { name: 'Fired Up', icon: '🔥', desc: 'Rage builds 15% faster. While raging, a warm glow toasts everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
     story: {},
   },
 
   twobeard: {
-    blurb: 'Quick feet. Every dash claps and stuns.',
+    blurb: 'Clap Cannon, double knuckles, a giant beard trimmer. Every dash claps and stuns.',
     name: 'Twobeard', short: 'Twobeard', icon: '👏', color: '#3a7aff',
-    tagline: 'Same moves as Dacius, blue plate, two beards. Faster on his feet and every dash is a clap.',
+    tagline: 'Blue plate, two beards, his own Clap Cannon. Faster on his feet and every dash is a clap.',
     look: { a: '#2a5ac8', aHi: '#5a9aff', aLo: '#183a8a', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3418', hairHi: '#8a5a2a', hairStyle: 'short', beard: 'two', stub: '#6a4020', emblem: 'gem', core: '#4ac8ff', shirt: '#3aa05a', shirt2: '#e8f0e0', boots: '#1a2a3a' },
     royals: { queen: { name: 'Dr. M', title: 'Dr. M', hair: '#f4d35e', dress: '#3a9a7a', glasses: true }, princesses: [], keeper: '🐠' },
     words: { currency: { one: 'sealed box', many: 'sealed boxes', icon: '📦' }, collect: { one: 'fish', many: 'fish', icon: '🐟' }, foe: { one: 'swamp beast', many: 'swamp beasts' }, hub: 'swamp', hell: 'the Bog', chaser: 'Golden Gator',
@@ -59,8 +61,9 @@ export const CHARACTERS = {
     foes: { imp: { art: 'bogling' }, slime: { art: 'gator' }, bat: { art: 'skeeter' }, skel: { art: 'ogre' }, brute: { art: 'bigogre' }, whelp: { art: 'bogdrake' }, whelp_frost: { art: 'bogdrake', tint: '#8a6a3a', a: 0.55 }, whelp_gold: { art: 'bogdrake', tint: '#2ae0a0', a: 0.5 } },
     bosses: { scorch: { name: 'BOGMAW · EATER OF FISH', short: 'BOGMAW', art: 'bogmaw' }, frost: { name: 'MUDJAW · THE SWAMP KING', short: 'MUDJAW', art: 'mudjaw' }, aurum: { name: 'EMERALD WYRM · HOARDER OF SEALED BOXES', short: 'EMERALD WYRM', art: 'emeraldwyrm' } },
     orbit: '🃏', friend: '🐸',
-    weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
+    weapons: ['clapcannon', 'knuckles', 'trimmer'], trees: ['lead', 'wrath', 'fire'],
     treeSkin: { lead: { name: 'Card Shark', icon: '🃏', desc: 'Minigun mastery, dealt fast. More bullets, then more bullets.' }, wrath: { name: 'Clap Back', icon: '👏', desc: 'Bulk, armour, ground pounds and a clap that never ends.' }, fire: { name: 'Overclock', icon: '💻', desc: 'Overheated rigs: burning bullets, exploding beasts, fan exhaust flamers.' } },
+    moves: { burst: { name: 'Clap Back', icon: '👏', c: ['#9ad0ff', '#ffffff', '#3a7aff'], fx: 'daze', desc: 'a quick clap that knocks back and dazes' }, slam: { name: 'Fish Flop', icon: '🐟' } },
     power: { kind: 'clap', name: 'CLAP', icon: '👏', desc: 'THUNDER CLAP: a stunning shockwave, then a clap every half second. Double damage while it lasts.' },
     perk: { name: 'Player Two', icon: '🎮', desc: '+12% move speed, −25% dash cooldown, every dash claps and stuns. 8% less damage.', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.75; p.dmgMul *= 0.92; p.dashClap = true; } },
     story: {
@@ -114,6 +117,7 @@ export const CHARACTERS = {
       aurum: { name: 'NATASHA BEDDINGFIELD · THE UNWRITTEN BOSS', short: 'NATASHA', art: 'popstar' } },
     orbit: '🐈', friend: '🐈', chaserArt: 'banecat',
     weapons: ['mp5k', 'cards', 'shotguns', 'warhammer', 'sword'], trees: ['headshot', 'trick', 'stall'],
+    moves: { burst: { name: 'Ping', icon: '💻', c: ['#9aff9a', '#ffffff', '#3ac85a'], fx: 'hack', desc: 'knock back and hack every bot hit for 2s (+50% damage taken)' }, slam: { name: 'Cat Pounce', icon: '🐈' } },
     power: { kind: 'hack', name: 'HACK', icon: '💻', desc: 'Hack every bot on screen: frozen for 3.5s, +50% damage taken, +25% crit chance while hacked.' },
     perk: { name: 'Headshots Only', icon: '🎯', desc: '+15% crit chance and crits hit 3×. Body shots deal 15% less.', apply: (G, p) => { p.crit += 0.15; p.critMul += 1; p.dmgMul *= 0.85; } },
     story: {
@@ -155,20 +159,32 @@ export const CHARACTERS = {
     words: { currency: { one: 'stuffed animal', many: 'stuffed animals', icon: '🧸' }, collect: { one: 'football', many: 'footballs', icon: '🏈' }, foe: { one: 'money goblin', many: 'money goblins' }, hub: 'Hall', hell: 'the Wonders', chaser: 'Golden Goblin',
       extra: { dragons: 'goblin bosses', dragon: 'goblin boss', 'Dragon': 'Goblin Boss', garden: 'Hall' } },
     modes: { hell: 'Wonders Run', golden: 'Goblin Chase', dragons: 'Stadium Showdown' },
-    levelNames: { hell: ['Pyramids of Giza', 'The Great Wall', 'Colosseum of Coins'], dragons: ['Showdown I · Big Money Goblin', 'Showdown II · The Angry Mechanic', 'Showdown III · The Police Chief'] },
+    levelNames: { hell: ['Pyramids of Giza', 'The Great Wall', 'Colosseum of Coins', 'Gator Gulch', 'Toadstool Bog', 'The Dark Throne'], dragons: ['Showdown I · Big Money Goblin', 'Showdown II · The Angry Mechanic', 'Showdown III · The Police Chief'] },
     hub: { style: 'hall', grass: ['#5aa83a', '#62b240', '#56a036'], grassFx: ['#4a9030', '#78c450'], path: ['#b06a4a', '#9a5a3a', '#c88a6a'], hedge: ['#2f6a24', '#3a7e2c', '#24561c', '#1c4416'], patio: ['#a8a8a0', '#8a8a82'] },
     themes: [
       { name: 'Pyramids of Giza', ground: ['#d8b070', '#e0b878', '#ceA666'], rock: ['#c09050', '#8a6634', '#4a3418'], lava: '#3a8ad8', lava2: '#8ad0ff', crust: '#c0a060', bg: '#1a1206', brick: ['#d8b878', '#a08450', '#4a3a20'], floor: ['#b8945a', '#c09c62', '#ac8a50'], roof: ['#c8a060', '#e0c080', '#6a5030'], stair: ['#e8c890', '#b09060'], rooms: ['Pharaoh\'s Bank', 'Treasure Tomb', 'Scarab Hall', 'Sphinx Lounge', 'Mummy Laundry', 'Hieroglyph Library', 'Camel Stable', 'Sand Vault'] },
       { name: 'The Great Wall', ground: ['#6a7a5a', '#728262', '#627250'], rock: ['#9a9a8a', '#6a6a5a', '#34342a'], lava: '#3a9ad8', lava2: '#a0e0ff', crust: '#4a5a3a', bg: '#0e120a', brick: ['#a0a090', '#6a6a5a', '#30302a'], floor: ['#7a7a6a', '#848474', '#6e6e5e'], roof: ['#8a3a2a', '#b04a34', '#4a1a12'], stair: ['#b0b0a0', '#7a7a6a'], rooms: ['Watchtower', 'Dumpling Kitchen', 'Lantern Hall', 'Goblin Toll Booth', 'Dragon Kite Room', 'Tea House', 'Coin Counting Room', 'Bell Tower'] },
       { name: 'Colosseum of Coins', ground: ['#a08060', '#a88868', '#987858'], rock: ['#c8b8a0', '#8a7a64', '#3a3228'], lava: '#ffcf3a', lava2: '#fff2a0', crust: '#8a6a20', bg: '#120e08', brick: ['#d0c0a8', '#9a8a74', '#40382c'], floor: ['#a08a70', '#aa9478', '#968064'], roof: ['#a04a2a', '#c8603a', '#4a2010'], stair: ['#e0d0b8', '#a8987e'], rooms: ['Gold Hoard', 'Gladiator Gym', 'Coin Mint', 'Emperor\'s Box', 'Lion Den', 'Stuffed Animal Prize Booth', 'Tax Office', 'Snack Stand'] },
+      null, null, // Gator Gulch and Toadstool Bog keep the swamp look
+      { name: 'The Dark Throne', ground: ['#1a1622', '#1e1a28', '#16121c'], rock: ['#3a3448', '#221e2c', '#0e0a14'], lava: '#8a7aff', lava2: '#e0d8ff', crust: '#2a2240', bg: '#06040a', lavaF: 0.14, wallF: 0.14, brick: ['#4a4458', '#2a2636', '#120e18'], floor: ['#22202c', '#2a2634', '#1a1822'], roof: ['#3a2a5a', '#5a4a8a', '#120a22'], stair: ['#5a5468', '#34303e'], rooms: ['Throne Room', 'Tax Office of Doom', 'Lightning Lab', 'Cloak Closet', 'Goblin Payroll', 'Hall of Receipts', 'Hood Dry Cleaner', 'Royal Shredder'] },
     ],
     gauntlet: { name: 'Football Stadium', ground: ['#2a8a3a', '#329a42', '#24803a'], rock: ['#d8d8d8', '#8a8a8a', '#3a3a3a'], lava: '#ffffff', lava2: '#e8ffe8', crust: '#1a5a24', bg: '#0a120a', lavaF: 0.06, brick: ['#c8c8d0', '#8a8a94', '#3a3a44'], floor: ['#2a7a34', '#30843a', '#26702e'], roof: ['#2a3a8a', '#3a50b0', '#121a44'], stair: ['#e8e8e8', '#a8a8a8'], rooms: ['Locker Room', 'End Zone', 'Press Box', 'Concession Stand', 'Trophy Case', 'Coach\'s Office', 'Tunnel', 'Fifty Yard Line'] },
     foes: { imp: { art: 'goblin' }, slime: { art: 'coins' }, bat: { art: 'cashbat' }, skel: { art: 'banker' }, brute: { art: 'biggoblin' }, whelp: { art: 'cashwing' }, whelp_frost: { art: 'wrench' }, whelp_gold: { art: 'cruiser' } },
     bosses: { scorch: { name: 'BIG MONEY GOBLIN · HE SAYS JESUS ISN\'T GOD (HE IS WRONG)', short: 'BIG MONEY GOBLIN', art: 'goblinking' },
       frost: { name: 'THE ANGRY MECHANIC · $4,000 FOR AN OIL CHANGE', short: 'ANGRY MECHANIC', art: 'mechanic' },
-      aurum: { name: 'THE ANGRY POLICE CHIEF · MEGA BOSS', short: 'POLICE CHIEF', art: 'chief' } },
+      aurum: { name: 'THE ANGRY POLICE CHIEF · MEGA BOSS', short: 'POLICE CHIEF', art: 'chief' },
+      // his own Wonders Run bosses (they replace the six swamp bosses; hp and damage stay the same)
+      mossback: { name: 'MUMMY MONEYBAGS · WRAPPED IN RECEIPTS', short: 'MUMMY MONEYBAGS', art: 'mummybags', arrive: 'MUMMY MONEYBAGS UNWRAPS', fly: 0, mouth: 62, mud: '#d8b070', moves: { 1: ['spit', 'summon', 'roots'], 2: ['roots', 'swoop'], 3: ['volley', 'roots'] } },
+      gnarlroot: { name: 'THE TOLL TROLL · YOU MUST PAY TO PASS', short: 'TOLL TROLL', art: 'tolltroll', arrive: 'THE TOLL TROLL BLOCKS THE WALL', fly: 0, mouth: 62, mud: '#9a9a8a' },
+      hiss: { name: 'GOLDTOOTH THE GLADIATOR · CHAMPION OF COIN', short: 'GOLDTOOTH', art: 'goldtooth', arrive: 'GOLDTOOTH ENTERS THE ARENA', fly: 0, mouth: 62, mud: '#ffcf3a', moves: { 1: ['swoop', 'spit', 'swoop'], 2: ['summon', 'meteor'], 3: ['swoop', 'volley', 'swoop'] } },
+      chomp: { name: 'THE LOAN SHARK · BITES ON INTEREST', short: 'LOAN SHARK', art: 'loanshark', arrive: 'THE LOAN SHARK WANTS HIS MONEY', fly: 0, mouth: 58, mud: '#4a7a9a' },
+      croak: { name: 'PIGGY BANKZILLA · THE VAULT THAT OINKS', short: 'PIGGY BANKZILLA', art: 'piggybank', arrive: 'PIGGY BANKZILLA OINKS', fly: 2, mouth: 40, mud: '#ffcf3a' },
+      muckmaw: { name: 'EMPEROR PALPATAX · THE DARK LORD OF TAXES', short: 'PALPATAX', art: 'emperor', arrive: 'EMPEROR PALPATAX HAS RETURNED', cut: 'emperor', fly: 4, mouth: 60, mud: '#9a8aff',
+        moves: { 1: ['lightning', 'storm', 'summon', 'blink'], 2: ['lightning', 'volley', 'storm'], 3: ['lightning', 'storm', 'blink', 'lightning'] },
+        phases: [['PALPATAX IS ANNOYED', 'More lightning!'], ['PALPATAX: SO. MUCH. POWER!', 'Lightning everywhere!']] } },
     orbit: '🏈', friend: '🧸',
     weapons: ['saber', 'blaster', 'rifle'], trees: ['scripture', 'prayer', 'service'],
+    moves: { burst: { name: 'Holy Pulse', icon: '✨', c: ['#fff2a0', '#ffffff', '#ffd23a'], fx: 'heal', desc: 'knock back and heal 1 HP per goblin hit (up to 4)' }, slam: { name: 'Eagle Dive', icon: '🦅' } },
     power: { kind: 'prayer', name: 'PRAYER', icon: '🙏', desc: 'Kneel and pray: 2.5s untouchable, steady healing, and pulses of holy light. Double damage while it lasts.' },
     perk: { name: 'Substitutionary Atonement', icon: '✝️', desc: 'Get back up once every run. Acts of Service: +1 armour and goblins sometimes drop hearts.', apply: (G, p) => { G.revives++; p.armor += 1; p.heartDrop = 0.03; } },
     story: {
@@ -222,7 +238,8 @@ export const CHARACTERS = {
       frost: { name: 'THE EVIL SEA OCTOPUS QUEEN', short: 'OCTOPUS QUEEN', art: 'octoqueen' },
       aurum: { name: 'THE GRINCH · HEART TWO SIZES TOO SMALL', short: 'THE GRINCH', art: 'grinch' } },
     orbit: '🐿️', friend: '🙋',
-    weapons: ['books', 'scissors', 'basketball', 'cards'], trees: ['amber', 'amethyst', 'emerald', 'ruby', 'sapphire', 'steel'],
+    weapons: ['books', 'scissors', 'basketball', 'redpen'], trees: ['amber', 'amethyst', 'emerald', 'ruby', 'sapphire', 'steel'],
+    moves: { burst: { name: 'Shush!', icon: '📚', c: ['#c8ccd4', '#ffffff', '#7ad8ff'], fx: 'knock', desc: 'the library voice: knocks zombies twice as far' }, slam: { name: 'Plot Twist', icon: '📖' } },
     power: { kind: 'friends', name: 'FRIENDS', icon: '🙋', desc: 'Call your friends: five buddies circle you and bonk everything near. Double damage while they\'re here.' },
     perk: { name: 'Friends Along the Way', icon: '🤝', desc: 'Big zombies and elites you beat turn into friends and walk off happy: +1 friend (currency) and a small heal each.', apply: (G, p) => { p.friendly = true; } },
     story: {
@@ -274,6 +291,7 @@ export const CHARACTERS = {
       aurum: { name: 'THE YETI KING · TOO COOL FOR SCHOOL', short: 'YETI KING', art: 'yetiking' } },
     orbit: '🐛', friend: '🦋',
     weapons: ['keytar', 'brush', 'butterflies'], trees: ['wings', 'cocoon', 'kindness'],
+    moves: { burst: { name: 'Paint Splash', icon: '🎨', c: ['#ff7ab0', '#7ad8ff', '#ffcf4a'], fx: 'daze', desc: 'a splash of paint that knocks back and dazes' }, slam: { name: 'Monarch Drop', icon: '🦋' } },
     power: { kind: 'friends', name: 'KINDNESS', icon: '💛', desc: 'Kill with kindness: five butterfly friends circle you and bonk everything near. Double damage while they\'re here.' },
     perk: { name: 'Too Nice to Beat', icon: '😊', desc: 'Big critters and elites you beat give up and become friends: +1 butterfly (currency) and a small heal each. +15% XP.', apply: (G, p) => { p.friendly = true; p.xpMul *= 1.15; } },
     story: {

@@ -69,7 +69,7 @@ function heroSelect() {
       const c = CHARACTERS[id], pf = peekProfile(id), open = heroOpen(id, peekProfile);
       return `<button class="hero ${id === CH.id ? 'cur' : ''} ${open ? '' : 'lockd'}" data-id="${id}" style="--tc:${c.color};--d:${i * 70}ms">
         <div class="hport"></div><div class="hname">${c.name}</div>
-        <div class="chips"><span class="chip">Q ${c.power.icon}</span><span class="chip">${c.perk.icon}</span><span class="chip">${c.weapons.slice(0, 3).map((w) => WEAPONS[w].icon).join('')}</span></div>
+        <div class="hkit"><i class="hq" title="Q ${c.power.name}">${c.power.icon}</i><i title="${c.perk.name}">${c.perk.icon}</i>${c.weapons.slice(0, 3).map((w) => `<i class="hw3" title="${WEAPONS[w].name}">${WEAPONS[w].icon}</i>`).join('')}</div>
         <div class="hstat">${!open ? '🔒 LOCKED' : pf.runs ? `✅ ${completion(pf, id).pct}%${pf.prestige ? ` · ⭐${pf.prestige}` : ''} · ${c.words.currency.icon} ${pf.scales || 0}` : 'NEW'}</div></button>`;
     }).join('');
     // every hero's detail sits in the same grid cell, so the box is always as tall as the longest one

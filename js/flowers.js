@@ -4,6 +4,9 @@
 // reset, every star gives +10% golden ducks and +5% damage forever.
 // Add a flower: append { n: name, at, c: petal colour, m: centre colour, big?, tall?, wish: { desc, reward, check(run, save) } }.
 // `run` is the result object from Game.finish() (mode, result, level, kills, ducks, explore, relics, dragons, weapon, ults, mealRar, heat, time).
+import { CH } from './characters.js';
+import { WEAPONS } from './weapons.js';
+// two wishes ask for the hero's own 2nd and 3rd weapons (Dacius: Gatling Gauntlets, Hellhammer)
 export const FLOWERS = [
   { n: 'Daisy', at: 0, c: '#ffffff', m: '#ffe14a', wish: { desc: 'Finish any run', reward: 1, check: () => true } },
   { n: 'Tulip', at: 5, c: '#ff4a6a', m: '#ff9ab0', wish: { desc: 'Rescue 5 golden ducks in one run', reward: 2, check: (r) => r.ducks >= 5 } },
@@ -14,9 +17,9 @@ export const FLOWERS = [
   { n: 'Hellbloom', at: 110, c: '#ff6a1a', m: '#ffe040', wish: { desc: 'Find a relic', reward: 4, check: (r) => r.relics.length >= 1 } },
   { n: 'Duck Lily', at: 150, c: '#ffd23a', m: '#ff8a1a', big: true, wish: { desc: 'Rescue 25 golden ducks in one run', reward: 5, check: (r) => r.ducks >= 25 } },
   { n: 'Dragon Snap', at: 220, c: '#d040ff', m: '#40ffb0', tall: true, wish: { desc: 'Slay a dragon', reward: 6, check: (r) => r.dragons >= 1 } },
-  { n: 'Moon Orchid', at: 300, c: '#e8e0ff', m: '#7a5aff', wish: { desc: 'Clear a level with the Gatling Gauntlets', reward: 6, check: (r) => r.weapon === 'fists' && (r.level >= 2 || r.result === 'win') } },
+  { n: 'Moon Orchid', at: 300, c: '#e8e0ff', m: '#7a5aff', wish: { get desc() { return `Clear a level with the ${WEAPONS[CH.weapons[1]].name}`; }, reward: 6, check: (r) => r.weapon === CH.weapons[1] && (r.level >= 2 || r.result === 'win') } },
   { n: 'Ember Poppy', at: 400, c: '#ff3a1a', m: '#2a0a0a', big: true, wish: { desc: 'Survive 2:00 in the Golden Chase', reward: 7, check: (r) => r.mode === 'golden' && r.time >= 120 } },
-  { n: 'Crown Peony', at: 520, c: '#ff9ad0', m: '#ffe14a', big: true, wish: { desc: 'Slay a dragon with the Hellhammer', reward: 8, check: (r) => r.weapon === 'hammer' && r.dragons >= 1 } },
+  { n: 'Crown Peony', at: 520, c: '#ff9ad0', m: '#ffe14a', big: true, wish: { get desc() { return `Slay a dragon with the ${WEAPONS[CH.weapons[2]].name}`; }, reward: 8, check: (r) => r.weapon === CH.weapons[2] && r.dragons >= 1 } },
   { n: 'Rainbow Rose', at: 700, c: '#ff5aa0', m: '#5affe0', tall: true, wish: { desc: 'Win a Hell Run on Tier 1 or hotter', reward: 10, check: (r) => r.mode === 'hell' && r.result === 'win' && r.heat >= 1 } },
 ];
 export const gardenDone = (n) => n >= FLOWERS[FLOWERS.length - 1].at;

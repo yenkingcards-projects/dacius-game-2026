@@ -88,6 +88,45 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null 
     addEventListener('keydown', kh);
   });
 }
+// Weapon picker: a grid of small tiles (every weapon always on screen, the grid scrolls if it must) and one detail pane.
+// Arrows / A D cycle, 1–9 jump, Enter or Space picks. Tap a tile to look, tap it again (or the button) to pick.
+export function chooseWeapon(list, last) {
+  return new Promise((res) => {
+    let i = Math.max(0, list.findIndex((w) => w.id === last)), armed = false;
+    const tile = (w, k) => `<button class="wtile" data-i="${k}" style="--tc:${w.color}">${k < 9 && !isTouch ? `<kbd>${k + 1}</kbd>` : ''}<span class="wti">${w.icon}</span><span class="wtn">${w.name}</span></button>`;
+    const own = list.filter((w) => !w.shop && !w.borrow), lent = list.filter((w) => w.borrow), shop = list.filter((w) => w.shop);
+    const pn = openPanel(`<h2 class="ptitle">Choose Your Weapon</h2><div class="wpick"><div class="wgrid">
+      <div class="wgl">${CH.short}'s weapons</div>${own.map((w) => tile(w, list.indexOf(w))).join('')}
+      ${lent.length ? `<div class="wgl">Borrowed (armour colours)</div>${lent.map((w) => tile(w, list.indexOf(w))).join('')}` : ''}
+      ${shop.length ? `<div class="wgl">Trading Post</div>${shop.map((w) => tile(w, list.indexOf(w))).join('')}` : ''}</div>
+      <div class="wdet"></div></div><div class="btns"><button class="btn big" id="wGo">PICK</button></div>`, 'choose wpanel');
+    const tiles = [...pn.querySelectorAll('.wtile')], det = pn.querySelector('.wdet'), go = pn.querySelector('#wGo');
+    const show = (k) => {
+      i = (k + list.length) % list.length; const w = list[i];
+      tiles.forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
+      det.style.setProperty('--tc', w.color);
+      det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div><p>${w.desc}</p>
+        <div class="wdm"><span>${w.spec.icon} <b>F</b> ${w.spec.name}</span><span>${w.ult.icon} <b>R</b> ${w.ult.name}</span></div>`);
+      go.textContent = `PICK ${w.name}`.toUpperCase();
+      tiles.find((t) => +t.dataset.i === i).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    const done = () => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(list[i].id); };
+    const kh = (e) => {
+      const k = e.key, n = parseInt(k, 10);
+      if (n >= 1 && n <= Math.min(9, list.length)) { show(n - 1); sfx.card(); }
+      else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'd' || k === 's') { show(i + 1); sfx.card(); }
+      else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'a' || k === 'w') { show(i - 1); sfx.card(); }
+      else if (k === 'Enter' || k === ' ') done();
+      else return;
+      e.preventDefault();
+    };
+    tiles.forEach((t) => t.addEventListener('click', () => { const k = +t.dataset.i; if (k === i) done(); else { show(k); sfx.card(); } }));
+    go.addEventListener('click', done);
+    setTimeout(() => (armed = true), 350);
+    addEventListener('keydown', kh);
+    show(i);
+  });
+}
 export let QUEEN = 'Queen <span class="scr">L</span>', PRINCESS = 'Princess <span class="scr">A</span>';
 let NAMES = {};
 // Point names, HUD labels and icons at the current hero.
@@ -191,6 +230,11 @@ export function setAbilities(W) {
   $('#abSpecI').textContent = W.spec.icon; $('#abUltI').textContent = W.ult.icon;
   $('#btnSpec').textContent = W.spec.icon; $('#btnUlt').textContent = W.ult.icon;
   $('#abSpec').title = `${W.spec.name}: ${W.spec.desc}`; $('#abUlt').title = `${W.ult.name}: ${W.ult.desc}`;
+  const M = CH.moves || {}, B = M.burst || { name: 'Burst', icon: '💫', desc: 'knock everything back' };
+  $('#abBurst span').textContent = B.icon; $('#btnBurst').textContent = B.icon; $('#abBurst').title = `${B.name} (E): ${B.desc}`;
+  $('#abBurst').parentElement.querySelector('small').innerHTML = `<kbd>E</kbd>${B.name}`;
+  $('#abJump').parentElement.querySelector('small').innerHTML = `<kbd>C</kbd>${(M.slam || { name: 'Slam' }).name}`;
+  hc.jl = undefined; // re-draw the slam dial with this hero's icon
 }
 // Tree skill button (mobile arc) and HUD dial (V). S = TREE_SKILLS entry or null (locked), T = treeInfo.
 export function setTreeSkill(S, T) {
@@ -227,8 +271,9 @@ export function hud(G) {
   const jl = !G.p.canJump; // Jump Slam is locked until its card (level 10)
   if (hc.jl !== jl) {
     hc.jl = jl; $('#abJump').classList.toggle('locked', jl); $('#btnJump').classList.toggle('locked', jl);
-    $('#btnJump').textContent = jl ? '🔒' : '🦘'; $('#abJump span').textContent = jl ? '🔒' : '🦘';
-    $('#abJump').title = jl ? 'Jump Slam: a card for it shows up at level 10' : 'Jump Slam (C): 30s cooldown';
+    const S = (CH.moves && CH.moves.slam) || { name: 'Jump Slam', icon: '🦘' };
+    $('#btnJump').textContent = jl ? '🔒' : S.icon; $('#abJump span').textContent = jl ? '🔒' : S.icon;
+    $('#abJump').title = jl ? `${S.name}: a card for it shows up at level 10` : `${S.name} (C): leap over cliffs and crash down. 30s cooldown`;
   }
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;

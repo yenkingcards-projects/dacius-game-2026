@@ -5,21 +5,21 @@
 //   draw: gun | gun2 | fists | scissors | hammer | saber | toss  (how it's held, drawPlayer)
 //   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball, col, bounce }
 //   fists/scissors: rate, cone, dmg. saber: blade colour, red: upgrades to a red blade at hero level 12
-//   spec { name, icon, cd, desc, kind: buckshot|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
+//   spec { name, icon, cd, desc, shout (stun only), kind: stomp|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
 //   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce|storm, drop: sprite for rain }
 //   zap: hits can arc lightning to nearby foes. reach: saber reach multiplier (big blades). len: drawn blade length
 //   shop: { cost } = traded for currency at the Trading Post (hub). Any hero can use a shop weapon once it's owned.
 //   power: true = a superhero power (own Trading Post section). draw 'palm' = energy from both hands.
 //   Skill-shot specials: spec.kind 'shot' with fx (laser|frost|goo|shield|gravity|mallet), sp (speed), range, r (hit radius),
 //   dmg (× base damage), bounce. They travel, so they have to be aimed; landing one refunds cooldown (skillShot in game.js).
-import { CH } from './characters.js';
+import { CH, CHARACTERS } from './characters.js';
 
 export const WEAPONS = {
   minigun: {
     name: 'Gerald the Minigun', icon: '🔫', color: '#ffb02e', kind: 'gun', draw: 'gun',
     desc: 'Long range. Aims itself. Every bullet card makes it scarier.',
     base: () => {},
-    spec: { name: 'Buckshot Blast', icon: '💥', cd: 5, kind: 'buckshot', desc: 'A wide shotgun cone of heavy pellets' },
+    spec: { name: 'Tantrum Stomp', icon: '💢', cd: 5, kind: 'stomp', desc: 'Stomp so hard the ground pops: demons nearby get knocked back and dizzy, and your rage meter fills up' },
     ult: { name: 'Duck Airstrike', icon: '🦆', kind: 'rain', desc: 'Explosive rubber ducks rain on every demon nearby' },
   },
   fists: {
@@ -37,6 +37,30 @@ export const WEAPONS = {
     spec: { name: 'Leap Slam', icon: '🌋', cd: 7, kind: 'leap', desc: 'Leap at the demons and crater the ground' },
     ult: { name: 'Earthquake', icon: '🌍', kind: 'quake', desc: 'Six rolling shockwaves knock everything flying' },
     unlock: { desc: 'Slay any dragon', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  // ── Twobeard ──
+  clapcannon: {
+    name: 'Clap Cannon', icon: '🙌', color: '#5a9aff', kind: 'gun', draw: 'gun', gun: { len: 0.85, body: '#1e3a7a', band: '#7ab0ff' }, bullet: { col: '#9ad0ff', w: 3 },
+    desc: 'Fires rolled-up claps. Slower than Gerald, but every shot punches through two swamp beasts.',
+    base: (p) => { p.fireRate *= 0.75; p.baseDmg *= 1.35; p.pierce += 1; },
+    spec: { name: 'Thunder Clap', icon: '👏', cd: 6, kind: 'stun', shout: '👏 CLAP!', desc: 'One giant clap: everything nearby is stunned for 2.5s' },
+    ult: { name: 'Standing Ovation', icon: '🌩️', kind: 'storm', desc: 'The crowd goes wild: lightning strikes everything nearby' },
+  },
+  knuckles: {
+    name: 'Double Knuckles', icon: '🤜', color: '#3a7aff', kind: 'fists', draw: 'fists', rate: 2.1, cone: 0.8, dmg: 0.95,
+    desc: 'Melee. The fastest punches in the game, one for each beard. Quick on your feet.',
+    base: (p) => { p.maxHp += 15; p.hp += 15; p.armor += 1; p.speed *= 1.08; },
+    spec: { name: 'Clap Dash', icon: '💨', cd: 4, kind: 'uppercut', desc: 'Dash through a crowd and clap them into the air' },
+    ult: { name: 'Encore', icon: '👊', kind: 'fury', desc: '3 seconds of untouchable double punches' },
+    unlock: { desc: 'Clear level 1 of a run', cost: 15, auto: (s) => s.bestLevel >= 1 },
+  },
+  trimmer: {
+    name: 'Beard Trimmer', icon: '⚡', color: '#7ac8ff', kind: 'saber', draw: 'saber', blade: '#7ac8ff', steel: true, zap: true,
+    desc: 'A giant electric razor blade. Wide buzzing swings, and hits arc to the next beast.',
+    base: (p) => { p.maxHp += 20; p.hp += 20; p.armor += 1; },
+    spec: { name: 'Close Shave', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle buzz cut' },
+    ult: { name: 'Thunderstruck', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes every beast nearby' },
+    unlock: { desc: 'Defeat any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
   // ── Wheresscuba ──
   mp5k: {
@@ -107,7 +131,7 @@ export const WEAPONS = {
     name: 'Throwing Books', icon: '📚', color: '#c8603a', kind: 'gun', draw: 'toss', bullet: { look: 'book' },
     desc: 'Hardcovers. Slow, heavy, and they knock zombies back a full chapter.',
     base: (p) => { p.fireRate *= 0.55; p.baseDmg *= 1.9; p.range *= 0.9; p.kbMul = 3; },
-    spec: { name: 'Pop Quiz', icon: '📝', cd: 7, kind: 'stun', desc: 'Everything nearby freezes in panic for 2.5s' },
+    spec: { name: 'Pop Quiz', icon: '📝', cd: 7, kind: 'stun', shout: '📝 POP QUIZ!', desc: 'Everything nearby freezes in panic for 2.5s' },
     ult: { name: 'Library Avalanche', icon: '📚', kind: 'rain', drop: 'drop_book', desc: 'Books rain from the sky' },
   },
   scissors: {
@@ -126,12 +150,20 @@ export const WEAPONS = {
     ult: { name: 'Full-Court Press', icon: '🏀', kind: 'bounce', desc: 'Three waves of bouncing balls in every direction' },
     unlock: { desc: 'Defeat any villain', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
+  redpen: {
+    name: 'Red Pen', icon: '✏️', color: '#ff4a4a', kind: 'gun', draw: 'toss', bullet: { look: 'pen' },
+    desc: 'Quick red marks from across the room. Lots of small hits, and they crit often. See me after class.',
+    base: (p) => { p.fireRate *= 1.3; p.baseDmg *= 0.75; p.crit += 0.06; p.range *= 1.1; },
+    spec: { name: 'Grading on a Curve', icon: '📝', cd: 5, kind: 'trick', desc: 'Six marks that bounce from zombie to zombie' },
+    ult: { name: 'Detention', icon: '🧊', kind: 'freeze', desc: 'Everyone freezes for 4 seconds while you heal 30%' },
+    unlock: { desc: 'Win a Hell Run', cost: 40, auto: (s) => s.wins >= 1 },
+  },
   // ── BBear ──
   keytar: {
     name: 'Keyboard Piano', icon: '🎹', color: '#f4f4f8', kind: 'gun', draw: 'gun', gun: { len: 1.0, body: '#f4f4f8', band: '#1a1a1a' }, bullet: { look: 'note' },
     desc: 'A classically trained keytar. Plays a melody of music notes that pierce right through critters.',
     base: (p) => { p.fireRate *= 0.9; p.pierce += 1; },
-    spec: { name: 'Flaps Its Wings', icon: '🦋', cd: 7, kind: 'stun', desc: 'One huge flap of the wings: everything nearby is blown dizzy for 2.5s' },
+    spec: { name: 'Flaps Its Wings', icon: '🦋', cd: 7, kind: 'stun', shout: '🦋 FLAP!', desc: 'One huge flap of the wings: everything nearby is blown dizzy for 2.5s' },
     ult: { name: 'Tsunami', icon: '🌊', kind: 'quake', desc: 'Six rolling tidal waves wash every critter away' },
   },
   brush: {
@@ -221,12 +253,14 @@ Object.assign(WEAPONS, {
 });
 export const weaponOpen = (save, id) => WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
-export const heroWeapons = () => [...CH.weapons.filter((id) => WEAPONS[id]), ...SHOP_WEAPONS];
-// cards for the portal picker
+// Hero Colours (Trading Post skins hc_<hero>, shop.js): wearing another hero's armour colours lends you their signature weapon
+export const borrowed = (save) => { const m = /^hc_(\w+)$/.exec((save && save.skin) || ''), c = m && m[1] !== CH.id && CHARACTERS[m[1]]; return c && !CH.weapons.includes(c.weapons[0]) ? c.weapons[0] : null; };
+export const heroWeapons = (save) => { const b = borrowed(save); return [...CH.weapons.filter((id) => WEAPONS[id]), ...(b ? [b] : []), ...SHOP_WEAPONS]; };
+// the portal picker (UI.chooseWeapon): the hero's own weapons first, then Trading Post ones they own
 export function weaponCards(save) {
-  return heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
+  const b = borrowed(save);
+  return heroWeapons(save).filter((id) => id === b || weaponOpen(save, id)).map((id) => {
     const w = WEAPONS[id];
-    return { id, rar: 'weapon', icon: w.icon, name: w.name, color: w.color, max: 1,
-      desc: `${w.desc}<br><small>${w.spec.icon} <b>F</b> ${w.spec.name} · ${w.ult.icon} <b>R</b> ${w.ult.name}</small>` };
+    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop, borrow: id === b };
   });
 }

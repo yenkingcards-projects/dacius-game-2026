@@ -3,13 +3,14 @@ import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
-import { HellCut, BruteCut, CdCut } from './scenes.js';
+import { HellCut, BruteCut, CdCut, EmperorCut, thiefOf } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
+import { placeEgg, drawEgg, hitEgg } from './eggs.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
 import { applyMeta } from './meta.js';
 import { updateEvents, EVENTS } from './events.js';
@@ -17,7 +18,7 @@ import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
 import { input, consume, clearFlags, mouse } from './input.js';
-import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
+import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
@@ -117,6 +118,7 @@ function getVignette() {
 }
 
 // boss names come from the hero (Kenny fights a laundry monster, not Scorchmaw)
+const BOSS_CUTS = { emperor: EmperorCut };
 const BOSSES = new Proxy(BASE_BOSSES, { get: (o, k) => (o[k] ? { ...o[k], ...((CH.bosses || {})[k] || {}) } : o[k]) });
 
 export class Game {
@@ -135,7 +137,7 @@ export class Game {
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
       specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
     };
-    this.weapon = WEAPONS[o.weapon] && heroWeapons().includes(o.weapon) && weaponOpen(save, o.weapon) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
+    this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
     this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
     this.lvl = 1; this.xp = 0; this.xpNeed = need(1); this.rage = 0; this.rageOn = false; this.rageT = 0;
     this.kills = 0; this.ducksRun = 0; this.levelDucks = 0; this.levelIdx = 0; this.infinite = false;
@@ -188,12 +190,12 @@ export class Game {
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
-    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false;
+    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
-    this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
+    this.corners = null; this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.shake = 0; this.hurtFlash = 0; this.target = null; this.targetT = 0;
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
@@ -229,6 +231,7 @@ export class Game {
       }
     });
     placeRelics(this);
+    if (!this.L.golden) placeEgg(this);
   }
   updateRooms(dt) {
     const p = this.p, r = this.world.roomAt(p.x, p.y);
@@ -256,6 +259,8 @@ export class Game {
         this.giveGuitar(false);
       } else if (o.k === 'relic' && d < 12 && this.world.hAt(o.x, o.y) === p.lv) {
         this.props.splice(i, 1); this.collectRelic(o.id, o.x, o.y);
+      } else if (o.k === 'egg' && d < 14 && p.lv === 0) {
+        this.props.splice(i, 1); hitEgg(this, o);
       } else if (o.k === 'sedan' && d < 18 && p.lv === 0) {
         this.props.splice(i, 1); this.collectRelic('sedan', o.x, o.y); p.car = 10; sfx.honk();
         UI.banner('SILVER SEDAN', 'Ram everything · 10s', 2400, 'win');
@@ -699,7 +704,7 @@ export class Game {
       if (pos) {
         const e = this.spawnEnemy('brute', pos[0], pos[1], true); e.ducks = 3; e.chest = true;
         if (!this.bruteCutDone) { this.bruteCutDone = true; this.queueCut(() => new BruteCut()); }
-        else { UI.banner('DUCK THIEF!', 'It has 3 🐤', 2000); sfx.roar(); }
+        else { UI.banner(`${thiefOf().title.split(' ')[0]} THIEF!`, `It has 3 ${CH.words.collect.icon}`, 2000); sfx.roar(); }
       }
     }
     // golden ducks
@@ -713,6 +718,7 @@ export class Game {
       sfx.roar(); this.shake = 4;
       setTimeout(() => UI.banner('Wait…', 'there are dragons…', 3000, 'dragon'), 900);
     }
+    if (this.mode === 'hell' && L.boss && !this.boss && !this.bossDone && !L.golden) this.cornerCheck();
     if (L.boss && !this.boss && !this.bossDone && t >= L.bossAt) this.spawnBoss();
     // golden chase
     if (L.golden) {
@@ -783,14 +789,48 @@ export class Game {
       return;
     }
   }
+  // Secret: touch the four far corners of a Hell Run stage and its boss comes early. Each corner gets a quiet sparkle, nothing else.
+  cornerCheck() {
+    const w = this.world, p = this.p;
+    if (!this.corners) { // the floor tile nearest each map corner, found once per stage
+      const seen = new Uint8Array(w.w * w.h), q = [((p.y / TS) | 0) * w.w + ((p.x / TS) | 0)]; seen[q[0]] = 1;
+      for (let i = 0; i < q.length; i++) { // only floor you can actually walk to from here
+        const c = q[i], x = c % w.w;
+        for (const n of [x > 0 && c - 1, x < w.w - 1 && c + 1, c - w.w, c + w.w]) if (n !== false && n >= 0 && n < seen.length && !seen[n] && w.g[n] !== 2) { seen[n] = 1; q.push(n); }
+      }
+      this.corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => {
+        let best = null, bd = 1e9;
+        for (let ty = 0; ty < w.h; ty += 1) for (let tx = 0; tx < w.w; tx += 1) {
+          if (!seen[ty * w.w + tx]) continue;
+          const d = Math.abs(tx - cx * (w.w - 1)) + Math.abs(ty - cy * (w.h - 1)); if (d < bd) { bd = d; best = [tx * TS + TS / 2, ty * TS + TS / 2]; }
+        }
+        return { x: best[0], y: best[1], hit: false };
+      });
+    }
+    for (const c of this.corners) {
+      if (c.hit || Math.hypot(p.x - c.x, p.y - c.y) > 44) continue;
+      c.hit = true; this.ring(p.x, p.y, 26, CH.color); this.burst(p.x, p.y - 10, 10, '#fff2a0', 80, 0.5); sfx.heart();
+      const n = this.corners.filter((k) => k.hit).length;
+      this.text(p.x, p.y - 30, 0, '#fff2a0', true, '✦'.repeat(n));
+      if (n === 4) {
+        this.shake = 12; sfx.roar(); this.stop(0.12);
+        UI.banner('✦ SECRET FOUND ✦', `The four corners call out. ${BOSSES[this.L.boss].short} answers early!`, 2600, 'rage');
+        setTimeout(() => { if (!this.boss && !this.bossDone && this.world === w) this.spawnBoss(); }, 1200);
+      }
+    }
+  }
   spawnBoss() {
     const p = this.p;
     const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.3 * this.heat);
+    if (cfg.cut && BOSS_CUTS[cfg.cut] && this.bossCut !== 2) { // a talking intro plays first, then the boss appears
+      if (!this.bossCut) { this.bossCut = 1; this.queueCut(() => new BOSS_CUTS[cfg.cut](), () => { this.bossCut = 2; this.spawnBoss(); }); }
+      return;
+    }
     const e = this.spawnEnemy('whelp', clamp(p.x, 120, this.world.pw - 120), Math.max(80, p.y - 230));
     Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg * 1.25, fly: cfg.fly ?? 24, hy: (cfg.mouth ?? 52) + 2, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
     this.boss = e;
     UI.bossBar(true, cfg.name);
-    UI.banner(this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…', cfg.name, 3200, 'dragon');
+    UI.banner(cfg.arrive || (this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…'), cfg.name, 3200, 'dragon');
     playMusic('boss'); sfx.roar(); this.shake = 10;
   }
 
@@ -852,6 +892,7 @@ export class Game {
       const m = this.meteors[i]; m.t -= dt;
       if (m.t <= 0) {
         this.meteors.splice(i, 1);
+        if (m.bolt) { const pts = [[m.x + rand(-14, 14), m.y - 160]]; for (let k = 1; k <= 5; k++) pts.push([m.x + (k < 5 ? rand(-10, 10) : 0), m.y - 160 + k * 32]); this.bolts.push({ pts, t: 0.2, c: '#e0d8ff' }); this.bolts.push({ pts, t: 0.12, c: '#ffffff' }); }
         this.aoe(m.x, m.y, m.r, 40, 80); this.ring(m.x, m.y, m.r, m.c || '#ff8a2a'); this.burst(m.x, m.y, 14, m.c || '#ff6a1a', 110, 0.6); sfx.boom();
         if (Math.hypot(p.x - m.x, p.y - m.y) < m.r) this.damagePlayer(m.dmg);
       }
@@ -867,7 +908,8 @@ export class Game {
     const f = e.hp / e.maxHp, ph = f < 0.3 ? 3 : f < 0.65 ? 2 : 1;
     if (ph > e.phase) {
       e.phase = ph; shedBits(this, e); sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
-      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves!' : '', 1800, 'dragon');
+      const pl = (e.cfg.phases || [])[ph - 2];
+      UI.banner(pl ? pl[0] : `${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, pl ? pl[1] : ph === 3 ? 'New moves!' : '', 1800, 'dragon');
     }
     if (updateBossStage(this, e, dt)) { e.x = clamp(e.x, 40, this.world.pw - 40); e.y = clamp(e.y, 60, this.world.ph - 20); return; } // a stage trick has it (bossstage.js)
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
@@ -957,6 +999,44 @@ export class Game {
         if (e.st > 1.8) set('idle', 1.6);
         break;
       }
+      // ── Emperor moves (Barnold's last boss): lightning from the hands, a lightning storm, a cloaked blink ──
+      case 'lightning': { // aim (thin purple line), then a crackling cone of lightning that slowly tracks you
+        hover(14);
+        const hx = e.x + (p.x < e.x ? -25 : 25), hy = e.y - e.fly - 22, ta = Math.atan2(p.y - 8 - hy, p.x - hx), reach = 190, cone = 0.3;
+        if (e.st < 0.9) { e.ang = ta; e.warn = 3; e.hx = hx; e.hy2 = hy; if (!e.done) { e.done = true; sfx.skill(); } }
+        else {
+          e.warn = 0; e.hx = hx; e.hy2 = hy;
+          e.ang += angDiff(ta, e.ang) * Math.min(1, dt * 0.9);
+          e.zt = (e.zt || 0) - dt; // new bolts ~30 times a second, not every frame: same look, half the work
+          if (e.zt <= 0 && (e.zt = 0.033)) for (let k = 0; k < 2; k++) {
+            const a = e.ang + rand(-cone, cone) * 0.9, d = rand(reach * 0.55, reach), pts = [[hx, hy]];
+            for (let s2 = 1; s2 <= 5; s2++) { const r = d * s2 / 5, j = s2 < 5 ? rand(-9, 9) : 0; pts.push([hx + Math.cos(a) * r - Math.sin(a) * j, hy + Math.sin(a) * r + Math.cos(a) * j]); }
+            this.bolts.push({ pts, t: 0.08, c: pick(['#b8a8ff', '#e0d8ff', '#ffffff', '#8a7aff']) });
+          }
+          if (Math.random() < 0.5) this.spark(hx, hy, 1, '#d8ccff', 60, 0.3, 2, true);
+          const dx = p.x - hx, dy = p.y - 8 - hy;
+          if (Math.hypot(dx, dy) < reach && Math.abs(angDiff(Math.atan2(dy, dx), e.ang)) < cone) this.damagePlayer(e.dmg * 0.5 * enr);
+          if (e.st > 2.6 + ph * 0.3) set('idle', 2);
+        }
+        break;
+      }
+      case 'storm': { // bolts from the sky on purple circles around you
+        hover(30);
+        e.vt -= dt;
+        if (e.vt <= 0 && e.vn < 4 + ph * 2) { e.vt = 0.22 / enr; e.vn++; this.meteor(p.x + rand(-80, 80), p.y + rand(-55, 55), e.dmg * 0.75, 1.0, 24, '#9a8aff', true); }
+        if (e.st > 2.8) set('idle', 1.8);
+        break;
+      }
+      case 'blink': { // vanishes in a puff of black smoke and reappears beside you
+        if (e.st < 0.45) { e.warn = 0; if (Math.random() < 0.6) this.spark(e.x + rand(-20, 20), e.y - rand(10, 60), 1, '#2a2238', 40, 0.6, 4, false, -30); }
+        else if (!e.done) {
+          e.done = true; this.burst(e.x, e.y - 40, 24, '#1e1a28', 120, 0.6);
+          const a = rand(TAU); e.x = clamp(p.x + Math.cos(a) * 120, 40, this.world.pw - 40); e.y = clamp(p.y + Math.sin(a) * 80, 60, this.world.ph - 20);
+          this.burst(e.x, e.y - 40, 24, '#8a7aff', 140, 0.6); this.ring(e.x, e.y, 50, '#b8a8ff'); sfx.whoosh();
+        }
+        if (e.st > 1.1) set(pick(['lightning', 'idle']), 1.4);
+        break;
+      }
     }
     e.x = clamp(e.x, 40, this.world.pw - 40); e.y = clamp(e.y, 60, this.world.ph - 20);
     if (Math.hypot(p.x - e.x, p.y - (e.y - 18)) < e.r + p.r) this.damagePlayer(e.dmg * enr);
@@ -968,7 +1048,7 @@ export class Game {
     }
   }
   fireball(x, y, a, sp, dmg, z = 0) { if (this.ebullets.length < 300) this.ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, life: 5, r: 4, z }); }
-  meteor(x, y, dmg, t = 1.1, r = 30, c) { this.meteors.push({ x, y, t, r, dmg, c }); }
+  meteor(x, y, dmg, t = 1.1, r = 30, c, bolt) { this.meteors.push({ x, y, t, r, dmg, c, bolt }); }
 
   // ───────── damage ─────────
   hurt(e, dmg, o = {}) {
@@ -1458,15 +1538,23 @@ export class Game {
     this.shake = 9 + drop * 2; this.stop(0.08); sfx.smash(); sfx.boom();
   }
   burstCdMax() { return Math.min(this.p.burstCd, this.p.dashCd * 0.8); }
-  burstAttack() {
-    const p = this.p, r = 52 * p.area;
+  burstAttack() { // E: every hero's own flavour (CH.moves.burst): colours plus one small twist
+    const p = this.p, B = (CH.moves && CH.moves.burst) || {}, fx = B.fx, c = B.c || ['#9af0ff', '#ffffff', '#5ac8ff'], r = 52 * p.area, dmg = 10 + this.lvl * 3 + p.baseDmg;
     p.burstCdT = this.burstCdMax();
-    this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; this.hurt(e, 10 + this.lvl * 3 + p.baseDmg, { kb: 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); });
-    if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, 10 + this.lvl * 3 + p.baseDmg, { canCrit: true });
+    let n = 0;
+    this.near(p.x, p.y, r + 12, (e) => {
+      if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return;
+      this.hurt(e, dmg, { kb: fx === 'knock' ? 320 : 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); n++;
+      if (fx === 'daze' && !e.golden) e.frz = Math.max(e.frz || 0, this.time + 0.6);
+      if (fx === 'hack' && !e.golden) e.hacked = Math.max(e.hacked || 0, this.time + 2);
+    });
+    if (fx === 'rage' && n && !this.rageOn) this.rage = Math.min(100, this.rage + Math.min(10, n * 2));
+    if (fx === 'heal' && n) p.hp = Math.min(p.maxHp, p.hp + Math.min(4, n));
+    if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, dmg, { canCrit: true });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.hurt(this.golden, 0, { kb: 160 });
     smash(this, p.x, p.y, r, 'burst');
-    this.ring(p.x, p.y, r, '#9af0ff'); this.ring(p.x, p.y, r * 0.6, '#ffffff');
-    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, pick(['#9af0ff', '#ffffff', '#5ac8ff']), 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
+    this.ring(p.x, p.y, r, c[0]); this.ring(p.x, p.y, r * 0.6, c[1]);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, c[k % 3], 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
     this.shake = Math.max(this.shake, 2); sfx.smash();
   }
   // Q power by hero: rage | clap | hack | prayer | friends
@@ -1554,13 +1642,13 @@ export class Game {
       const ids = new Set(), L2 = 300; for (let k = 1; k <= 15; k++) this.meleeHit(p.x + ca * k * 20, p.y + sa * k * 20, 16, p.baseDmg * 14, 90, { ids, crit: true });
       this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.3, c: (W.bullet && W.bullet.col) || '#9aff9a' }); p.aim = a; p.muzzle = 0.2; this.shake = 6; sfx.boom();
     } else if (sk === 'grenade') { const ts = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 220); for (let k = 0; k < 3; k++) { const e = ts[(Math.random() * ts.length) | 0]; const tx = e ? e.x : p.x + ca * 90, ty = e ? e.y : p.y + sa * 90; this.nades.push({ sx: p.x, sy: p.y - 14, tx: tx + rand(-10, 10), ty: ty + rand(-10, 10), t: 0, dur: 0.55, dmg: p.baseDmg * 9 }); } sfx.dash(); }
-    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 4, 2.5); this.text(p.x, p.y - 44, 0, '#fff', true, '📝 POP QUIZ!'); }
+    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 4, 2.5); if (W.spec.shout) this.text(p.x, p.y - 44, 0, '#fff', true, W.spec.shout); }
     else if (sk === 'spin') { const R2 = 56 * p.area; this.meleeHit(p.x, p.y, R2, p.baseDmg * 7, 170, { crit: true }); this.ring(p.x, p.y, R2, this.bladeCol()); p.spin = 0.35; this.shake = 4; sfx.smash(); }
-    else if (sk === 'buckshot') {
-      p.aim = a;
-      for (let k = 0; k < 14; k++) this.bullet(p.x + ca * 14, p.y - 11 + sa * 14, a + rand(-0.42, 0.42), 2.6, p.zs);
-      this.near(p.x, p.y, 60, (e) => { if (Math.hypot(e.x - p.x, e.y - p.y) < 60 && Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), a)) < 0.6) { e.kx += ca * 220; e.ky += sa * 220; } });
-      p.muzzle = 0.18; this.shake = 5; sfx.boom();
+    else if (sk === 'stomp') { // Dacius's Tantrum Stomp: a rage-red shockwave that knocks back, dazes, and tops up rage
+      const R2 = 92 * p.area; this.clap(R2, p.baseDmg * 5, 0.9, true); this.ring(p.x, p.y, R2, '#ff5a2a'); this.ring(p.x, p.y, R2 * 0.6, '#ffcf4a');
+      this.near(p.x, p.y, R2, (e) => { if (e.boss) return; const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (d < R2 + e.r) { e.kx += (e.x - p.x) / d * 240; e.ky += (e.y - p.y) / d * 240; } });
+      if (!this.rageOn) this.rage = Math.min(100, this.rage + 15);
+      this.burst(p.x, p.y, 16, '#ff8a3a', 140, 0.5); this.shake = 7; sfx.smash();
     } else if (sk === 'uppercut') {
       const ids = new Set();
       p.mv = { vx: ca * 330, vy: sa * 330, t: 0.2, tick: () => { this.meleeHit(p.x, p.y, 14, p.baseDmg * 3, 120, { ids, quiet: true }); this.spark(p.x - ca * 8, p.y - 8, 2, '#ff8a3a', 30, 0.3, 3, true); },
@@ -1794,6 +1882,7 @@ export class Game {
     for (const m of this.meteors) { const z = zt(m.x, m.y); ctx.fillStyle = m.c || '#ff2a1a'; ctx.beginPath(); ctx.ellipse(m.x, m.y - z, m.r * (1.2 - m.t * 0.2), m.r * 0.7 * (1.2 - m.t * 0.2), 0, 0, TAU); ctx.fill(); }
     const B = this.boss;
     if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); const [mx, my] = muzzle(B); ctx.moveTo(mx, my); ctx.arc(mx, my, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
+    if (B && B.warn === 3) { ctx.fillStyle = '#9a8aff'; ctx.beginPath(); ctx.moveTo(B.hx, B.hy2); ctx.arc(B.hx, B.hy2, 190, B.ang - 0.3, B.ang + 0.3); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (this.L.arena) drawArenaGround(this, ctx); else drawStageGround(this, ctx, t);
@@ -1856,6 +1945,7 @@ export class Game {
         ctx.globalCompositeOperation = 'source-over';
         drawRelic(ctx, o.id, o.x, y - 2 + Math.sin(t * 3) * 1.5);
         if (Math.random() < 0.05) { this.zHint = z; this.spark(o.x + rand(-8, 8), o.y - 10, 1, '#fff2a0', 10, 0.6, 2, true, -30); this.zHint = null; }
+      } else if (o.k === 'egg') { drawEgg(ctx, o, y, t);
       } else if (o.k === 'sedan') {
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(o.x, y, 17, 4, 0, 0, TAU); ctx.fill();
         drawSedan(ctx, o.x, y, 1);

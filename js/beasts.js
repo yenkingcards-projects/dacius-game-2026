@@ -317,4 +317,4 @@ export const BEASTS = {
   boss_muckmaw: { draw: muckmaw, top: 118, shed: ['#55602a', '#3f8040', '#ffcf3a'] },
 };
 // which puppet a boss uses: heroes whose gauntlet bosses have their own art (not dragons) keep that art
-export const beastOf = (cfg) => (cfg.spr.startsWith('boss_') ? BEASTS[cfg.spr] : cfg.art ? BEASTS[cfg.art] : cfg.emoji || cfg.tint ? null : BEASTS[cfg.spr]) || null;
+export const beastOf = (cfg) => (cfg.art ? BEASTS[cfg.art] : cfg.emoji || cfg.tint ? null : BEASTS[cfg.spr]) || null; // a hero's own art (Barnold's Wonders bosses) wins over the swamp puppet

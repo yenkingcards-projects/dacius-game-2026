@@ -3,6 +3,7 @@
 import { text as itext } from './icons.js';
 import { spr, S } from './sprites.js';
 import { sfx } from './audio.js';
+import { CH } from './characters.js';
 import { consume } from './input.js';
 import { rand, pick, TAU, clamp, lerp } from './util.js';
 
@@ -140,39 +141,53 @@ export class HellCut extends Scene {
     ctx.restore();
     const by = gy - 38 * sc;
     if (t < 3.1) this.bubble(ctx, x + 4 * sc, by, 'Ahh… ahh… here we go again.', 1.75, 18);
-    else this.bubble(ctx, x + 4 * sc, by + jump, 'Time to punch some demons in the face.', 3.15, 26, 0.6, '#b8241a');
+    else this.bubble(ctx, x + 4 * sc, by + jump, 'Time to get FIRED UP and bring my ducks home!', 3.15, 26, 0.6, '#b8241a');
     this.end(ctx);
   }
 }
 
-// ── First duck-thief brute: "Ah shiiiiiiii—" ──
+// ── First thief brute: each hero gets their own two lines. title/short name the thief; sub uses the hero's collectible ──
+export const THIEF = {
+  dacius: { col: '#b8241a', title: 'DUCK THIEF BRUTE', say: ['HEY! Those are MY golden ducks!', 'Okay. Now I am FIRED UP!'] },
+  twobeard: { col: '#1a4ab8', title: 'FISH THIEF OGRE', say: ['Is that... a bag of my FISH?', 'Both beards agree. Give. Them. BACK.'] },
+  kenny: { col: '#140404', title: 'TOY THIEF MECH', say: ['Wait. Those are my cats\' toys.', 'No respawns for you, buddy. Hand them over.'] },
+  barnold: { col: '#1a7a34', title: 'FOOTBALL THIEF GOBLIN', say: ['Those footballs are for the kids!', 'Lord, give me strength. And a good tackle.'] },
+  thrillhouse: { col: '#3a3a5a', title: 'BOOK THIEF ZOMBIE', say: ['Excuse me. Those are LIBRARY books.', 'And they are very, very overdue.'] },
+  bbear: { col: '#c0560a', title: 'CATERPILLAR THIEF BEAR', say: ['Oh no, the caterpillars! Are they okay?', 'Let\'s talk it out. Then I\'m taking them home.'] },
+};
+export const thiefOf = () => THIEF[CH.id] || THIEF.dacius;
 export class BruteCut extends Scene {
-  constructor() { super(4.2); }
+  constructor() { super(6.6); this.T = thiefOf(); }
   tick(a, b) {
     const at = (x) => a < x && b >= x;
     for (const s of [0.5, 0.95, 1.4, 1.85]) if (at(s)) { sfx.smash(); this.shake = 6; }
-    if (at(3.15)) { sfx.roar(); this.shake = 16; }
+    if (at(2.9)) { sfx.roar(); this.shake = 16; }
+    if (at(4.0)) sfx.punch();
+    if (b > 4.0 && b < 5.0 && Math.random() < 0.4) this.spark(this.W * 0.27 + rand(-20, 20), this.gy - 30 * this.sc, pick([CH.color, '#ffcf4a', '#ffffff']), -90);
   }
   draw(ctx, W, H) {
     this.begin(ctx, W, H, 'rgba(12,0,0,0.88)', 'rgba(255,40,10,0.35)');
-    const { t, sc, gy } = this, bsc = sc + 1;
+    const { t, sc, gy, T } = this, bsc = sc + 1;
     this.floor(ctx, '#2a0e08', '#5a2418');
+    this.sparks(ctx);
     this.shaken(ctx);
-    // brute stomps in carrying 3 ducks
-    const bx = t < 2.0 ? lerp(W + 30 * bsc, W * 0.66, ease(t / 2.0)) : W * 0.66 + (t > 3.15 ? rand(-3, 3) : 0);
+    // the thief stomps in carrying 3 of your things
+    const bx = t < 2.0 ? lerp(W + 30 * bsc, W * 0.66, ease(t / 2.0)) : W * 0.66 + (t > 2.9 && t < 3.3 ? rand(-3, 3) : 0);
     const step = t < 2.0 ? Math.floor(t / 0.45) % 2 : 0;
     this.shadow(ctx, bx, 14 * bsc);
-    spr(ctx, 'brute', bx, gy, step, true, t > 3.15 && t < 3.25, bsc);
+    spr(ctx, 'brute', bx, gy, step, true, t > 2.9 && t < 3.0, bsc);
     for (let k = 0; k < 3; k++) spr(ctx, 'duck', bx + (k - 1) * 9 * bsc / 2, gy - 33 * bsc - Math.abs(Math.sin(t * 6 + k)) * 6, 0, k === 1, false, sc - 1);
-    // dacius
+    // the hero: jolts at the sight, gets pushed back by the roar, then hops up ready to go
     const dx = W * 0.27, jolt = t > 1.25 && t < 1.55 ? -Math.sin((t - 1.25) / 0.3 * Math.PI) * 8 * sc : 0;
-    this.shadow(ctx, dx, 9 * sc);
-    this.dacius(ctx, dx + (t > 3.15 ? -(t - 3.15) * 30 : 0), gy + jolt, sc, {});
-    if (t > 1.25 && t < 2.0) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; itext(ctx, '!!', dx, gy - 40 * sc + jolt); }
+    const hop = t > 4.0 && t < 4.4 ? -Math.sin((t - 4.0) / 0.4 * Math.PI) * 9 * sc : 0, push = t > 2.9 ? -Math.min(0.4, t - 2.9) * 30 : 0;
+    this.shadow(ctx, dx + push, 9 * sc);
+    this.dacius(ctx, dx + push, gy + jolt + hop, sc, {});
+    if (t > 1.25 && t < 1.9) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; itext(ctx, '!!', dx, gy - 40 * sc + jolt); }
     ctx.restore();
-    if (t >= 1.7 && t < 3.15) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, 'Ah shiiiiiiiiiiii—', 1.7, 12, 1 + (t - 1.7) * 1.2);
-    if (t >= 3.15 && t < 3.22) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
-    this.title(ctx, 3.2, 'DUCK THIEF BRUTE', 'It has 3 of your golden ducks', '#ff5a3a');
+    if (t >= 1.5 && t < 2.9) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, T.say[0], 1.5, 32);
+    if (t >= 4.0) this.bubble(ctx, dx + push + 4 * sc, gy - 38 * sc + hop, T.say[1], 4.0, 30, 0.5, T.col);
+    if (t >= 2.9 && t < 2.97) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
+    if (t < 3.95) this.title(ctx, 2.95, T.title, `It has 3 of your ${CH.words.collect.many}`, '#ff5a3a');
     this.end(ctx);
   }
 }
@@ -234,6 +249,63 @@ export class CdCut extends Scene {
       ctx.globalAlpha = this.K();
     }
     this.title(ctx, 4.65, 'THE DROP', 'David C just hit every demon in hell', '#fff2a0');
+    this.end(ctx);
+  }
+}
+
+// ── Barnold's last boss: Emperor Palpatax comes back from somewhere (plays before the fight) ──
+const jag = (ctx, x0, y0, x1, y1, c, w) => {
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0);
+  for (let i = 1; i <= 6; i++) { const k = i / 6, j = i < 6 ? rand(-10, 10) : 0; ctx.lineTo(lerp(x0, x1, k) + j, lerp(y0, y1, k) + j); }
+  ctx.stroke();
+};
+export class EmperorCut extends Scene {
+  constructor() { super(8.2); }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    for (const s of [0.35, 1.0, 6.0]) if (at(s)) { sfx.boom(); this.shake = 10; }
+    if (at(1.5)) sfx.whoosh();
+    if (at(5.2)) sfx.skill();
+    if (at(6.6)) { sfx.roar(); this.shake = 14; }
+    if (Math.random() < 0.35) this.spark(rand(this.W), this.gy + rand(0, 20), pick(['#8a7aff', '#b8a8ff', '#3a3448']), -30);
+  }
+  flash(ctx, t0, len = 0.08) { if (this.t >= t0 && this.t < t0 + len) { ctx.fillStyle = 'rgba(230,224,255,0.85)'; ctx.fillRect(0, 0, this.W, this.H); } }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(6,4,10,0.93)', 'rgba(120,100,255,0.35)');
+    const { t, sc, gy } = this, esc = sc - 1.5;
+    // the throne behind him
+    const ex = W * 0.68, tw = 60 * esc, th = 92 * esc;
+    ctx.fillStyle = '#16121e'; ctx.fillRect(ex - tw / 2, gy - th, tw, th); ctx.fillStyle = '#2a2240'; ctx.fillRect(ex - tw / 2 - 6, gy - th - 8, tw + 12, 10);
+    ctx.fillStyle = '#3a2a5a'; ctx.fillRect(ex - tw / 2 + 6, gy - th + 10, tw - 12, th * 0.5);
+    this.floor(ctx, '#120e18', '#3a3448');
+    this.sparks(ctx);
+    this.shaken(ctx);
+    // he rises out of the dark
+    const rise = ease((t - 1.2) / 1.4), fade = clamp((t - 1.2) / 1.2, 0, 1);
+    if (t > 1.2) {
+      ctx.globalAlpha = this.K() * fade; this.shadow(ctx, ex, 26 * esc);
+      spr(ctx, 'boss_muckmaw', ex, gy + (1 - rise) * 30 * esc, t > 5.2 && t < 6.6 ? Math.floor(t * 10) % 2 : 0, true, false, esc);
+      ctx.globalAlpha = this.K();
+    }
+    // Barnold
+    const bx = W * 0.24, back = t > 6.0 ? Math.min(1, (t - 6.0) / 0.3) * -10 * sc : 0;
+    this.shadow(ctx, bx, 9 * sc);
+    this.dacius(ctx, bx + back, gy, sc, {});
+    // lightning from his hands at Barnold, who blocks it with the red sword
+    if (t > 5.2 && t < 6.6) {
+      ctx.globalCompositeOperation = 'lighter';
+      const hy = gy - 22 * esc, tx = bx + 14 * sc + back, ty = gy - 20 * sc;
+      for (let i = 0; i < 3; i++) { jag(ctx, ex - 25 * esc, hy, tx, ty + rand(-8, 8), pick(['#8a7aff', '#b8a8ff']), 3); jag(ctx, ex - 25 * esc, hy, tx, ty + rand(-8, 8), '#ffffff', 1); }
+      ctx.fillStyle = 'rgba(255,60,60,0.5)'; ctx.fillRect(tx - 2, ty - 18 * sc / 2, 4, 18 * sc);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+    this.flash(ctx, 0.35); this.flash(ctx, 1.0); this.flash(ctx, 6.0, 0.12);
+    if (t > 0.35 && t < 1.1) { jag(ctx, rand(W), 0, ex + rand(-60, 60), gy - th, '#e0d8ff', 2); }
+    if (t >= 2.3 && t < 4.4) this.bubble(ctx, ex - 10 * esc, gy - 92 * esc, 'Somehow… I have returned.', 2.3, 13, 0.6, '#3a1a6a');
+    if (t >= 4.4 && t < 5.3) this.bubble(ctx, ex - 10 * esc, gy - 92 * esc, 'Ah ha ha ha HA!', 4.4, 18, 1.5, '#3a1a6a');
+    if (t >= 5.4 && t < 6.9) this.bubble(ctx, bx + 4 * sc, gy - 38 * sc, 'Returned from WHERE? Sword\'s red.', 5.4, 20);
+    this.title(ctx, 6.7, 'EMPEROR PALPATAX', 'The Dark Lord of Taxes is back', '#b8a8ff');
     this.end(ctx);
   }
 }

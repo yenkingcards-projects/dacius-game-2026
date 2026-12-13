@@ -2,7 +2,7 @@
 import { openPanel, closePanel, PRINCESS, head, chip } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
-import { UPGRADES, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
+import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
 import { SKINS } from './shop.js';
 import { CH } from './characters.js';
@@ -19,22 +19,41 @@ const closeBtn = (pn, res, label = 'Close') => {
   const b = pn.querySelector('#pClose'); if (b) b.onclick = () => { closePanel(); res(); };
 };
 
+// 16×16 pixel flower for the Flower Book, painted once per open. Locked flowers are a closed grey bud.
+const shade = (hex, k) => `#${hex.slice(1).match(/../g).map((h) => Math.round(parseInt(h, 16) * k).toString(16).padStart(2, '0')).join('')}`;
+function flowerArt(f, i, got) {
+  const c = cv(16, 16), g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R(7, 8, 2, 8, got ? '#2f7a24' : '#3a3a3a'); R(4, 11, 3, 2, got ? '#3a9a2a' : '#444'); R(9, 13, 3, 2, got ? '#3a9a2a' : '#444');
+  if (!got) { R(6, 4, 4, 5, '#555'); R(7, 3, 2, 1, '#666'); R(6, 8, 4, 1, '#333'); return c; }
+  if (f.tall) { for (let k = 0; k < 7; k++) R(k % 2 ? 8 : 6, 1 + k, 2, 1, k % 2 ? f.m : f.c); R(7, 0, 2, 1, f.c); return c; }
+  const n = [5, 4, 6, 8, 5, 6][i % 6], big = f.big ? 1.2 : 1, petal = new Set();
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 16; x++) {
+    const dx = x + 0.5 - 8, dy = y + 0.5 - 5.5, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    if (r < 5.2 * big * (0.55 + 0.45 * Math.abs(Math.cos((a * n) / 2)))) petal.add(y * 16 + x);
+  }
+  for (const q of petal) { const x = q % 16, y = (q / 16) | 0, edge = !petal.has(q - 1) || !petal.has(q + 1) || !petal.has(q - 16) || !petal.has(q + 16); R(x, y, 1, 1, edge ? shade(f.c, 0.7) : f.c); }
+  R(6, 4, 4, 3, f.m); R(7, 3, 2, 5, f.m); R(7, 4, 1, 1, '#ffffff66');
+  return c;
+}
+
 // resolves 'replant' if the player prestiged the garden
 export function flowerBook() {
   return new Promise((res) => {
     const n = save.ducksDelivered, next = FLOWERS.find((f) => f.at > n), stars = save.gardenStars || 0;
-    const rows = FLOWERS.map((f) => {
-      const got = n >= f.at, k = f.at ? Math.min(1, n / f.at) : 1, w = save.wishes[f.n];
-      return `<div class="frow ${got ? 'got' : ''}"><i class="fsw" style="--c:${f.c};--m:${f.m}"></i><b>${got ? f.n : '???'}</b>
-        <span class="fbar"><i style="width:${(k * 100).toFixed(0)}%"></i></span><em>${got ? '✔' : `${f.at - n} 🐤`}</em><small>${f.at} 🐤</small>
-        <div class="fwish ${w ? 'done' : ''}">${got ? `${w ? '🌟' : '💭'} ${f.wish.desc} <span>${w ? '✔' : `🐲 ${f.wish.reward}`}</span>` : '💭 ???'}</div></div>`;
+    const tiles = FLOWERS.map((f) => {
+      const got = n >= f.at, k = f.at ? Math.min(1, n / f.at) : 1, w = save.wishes[f.n], seg = Math.round(k * 10);
+      return `<div class="ftile ${got ? 'got' : ''} ${w ? 'wish' : ''} ${f === next ? 'next' : ''}" style="--c:${f.c}">
+        <span class="fart"></span><b>${got ? f.n : '???'}</b><em>${got ? (w ? '🌟' : '') : `${f.at - n} 🐤`}</em>
+        <span class="fseg">${'<i class="on"></i>'.repeat(seg)}${'<i></i>'.repeat(10 - seg)}</span>
+        <small class="fwish">${got ? `${w ? 'Wish granted' : `💭 ${f.wish.desc}`}${w ? '' : ` <span>🐲 ${f.wish.reward}</span>`}` : `Blooms at ${f.at} 🐤`}</small></div>`;
     }).join('');
     const done = gardenDone(n), wishes = FLOWERS.filter((f) => save.wishes[f.n]).length;
     const pn = openPanel(`${head('Flower Book')}
       <div class="chips">${chip(`🐤 ${n}`, 'gold')}${chip(`🌟 ${wishes}/${FLOWERS.length}`, 'mint')}${next ? chip(`Next: ${next.n} · ${next.at - n} 🐤`) : chip('All blooming', 'hot')}${stars ? chip(`⭐ ${stars} · +${stars * 10}% 🐤 +${stars * 5}% dmg`, 'gold') : ''}</div>
-      <div class="book">${rows}</div>
+      <div class="fgrid">${tiles}</div>
       ${done ? `<p class="psub">Replant to restart the flowers for a ⭐: +10% 🐤 and +5% damage, forever.</p>` : ''}
       <div class="btns">${done ? '<button class="btn" id="pReplant">Replant</button>' : ''}<button class="btn ${done ? 'alt' : ''}" id="pClose">Back</button></div>`, 'menu');
+    pn.querySelectorAll('.fart').forEach((el, i) => el.append(flowerArt(FLOWERS[i], i, n >= FLOWERS[i].at)));
     closeBtn(pn, res);
     const rp = pn.querySelector('#pReplant');
     if (rp) rp.onclick = () => { save.gardenStars = stars + 1; save.ducksDelivered = 0; save.wishes = {}; persist(); sfx.infinite(); closePanel(); res('replant'); };
@@ -63,7 +82,7 @@ export function kitchen() {
 export function armoury() {
   return new Promise((res) => {
     const render = () => {
-      const items = UPGRADES.map((u) => {
+      const items = heroUpgrades().map((u) => {
         const r = up(u.id), max = r >= u.max, cost = max ? 0 : u.cost(r), can = !max && save.scales >= cost;
         return `<div class="shopi ${max ? 'max' : ''}"><div class="si">${u.icon}</div><div class="sb"><b>${u.name}</b><span>${u.desc}</span>
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
@@ -98,12 +117,14 @@ export function tradingPost() {
   return new Promise((res) => {
     const cur = CH.words.currency; let changed = false;
     const render = () => {
-      const skins = Object.entries(SKINS).filter(([, k]) => !k.hero || k.hero === CH.id).map(([id, k]) => {
+      const srow = ([id, k]) => {
         const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && !k.story && save.scales >= k.cost;
         const sw = k.look ? `<i class="skinsw" style="--a:${k.look.a};--t:${k.look.t}"></i>` : `<i class="skinsw" style="--a:${CH.look.a};--t:${CH.look.t}"></i>`;
         return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
           ${on ? '<span class="state">Wearing</span>' : k.story && !own ? '<span class="state lock">Story reward</span>' : `<button class="btn price ${own ? 'alt' : ''}" data-s="${id}" ${!own && !can ? 'disabled' : ''}>${own ? 'Wear' : `${cur.icon} ${k.cost}`}</button>`}</div>`;
-      }).join('');
+      };
+      const skins = Object.entries(SKINS).filter(([, k]) => (!k.hero || k.hero === CH.id) && !k.from).map(srow).join('');
+      const colours = Object.entries(SKINS).filter(([, k]) => k.from && k.from !== CH.id).map(srow).join('');
       const wrow = (id) => {
         const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
         return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span></div>
@@ -113,7 +134,8 @@ export function tradingPost() {
       const pn = openPanel(`${head('Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
         <h3 class="ph3">Hero Powers</h3><div class="shop">${pows}</div>
         <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
-        <h3 class="ph3">Skins</h3><div class="shop">${skins}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+        <h3 class="ph3">Skins</h3><div class="shop">${skins}</div>
+        <h3 class="ph3">Hero Colours <small>wear one to borrow that hero's signature weapon</small></h3><div class="shop">${colours}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
       pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
