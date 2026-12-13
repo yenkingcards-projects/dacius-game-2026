@@ -57,6 +57,15 @@ export const TREE_SKILLS = {
 export const treeInfo = (k) => ({ ...TREES[k], ...((CH.treeSkin || {})[k] || {}) });
 export const heroTrees = () => CH.trees.filter((k) => TREES[k]);
 
+const SHOES = {
+  dacius: { icon: '🩴', name: 'Flip Flops', desc: '+10% move speed, +5% rage gain', flavor: 'Flip, flop, FIRED UP.', also: (p) => { p.rageGain *= 1.05; } },
+  twobeard: { icon: '🥿', name: 'Purple & Gold Hi-Tops', desc: '+10% move speed, −5% dash cooldown', flavor: 'Showtime footwork.', also: (p) => { p.dashCd *= 0.95; } },
+  kenny: { icon: '👞', name: 'The Concords', desc: '+10% move speed, +3% crit chance', flavor: 'Black and grey. Never creased.', also: (p) => { p.crit += 0.03; } },
+  barnold: { icon: '🛼', name: 'Woah, Are Those Jordans?', desc: '+10% move speed, +5% damage', flavor: 'Yes. Yes they are.', also: (p) => { p.dmgMul *= 1.05; } },
+  thrillhouse: { icon: '👡', name: 'Dad Shoes', desc: '+10% move speed, +8 max HP', flavor: 'Comfortable. Supportive. Great for mowing.', also: (p) => { p.maxHp += 8; p.hp += 8; } },
+  bbear: { icon: '👢', name: 'Paint-Splattered Dad Shoes', desc: '+10% move speed, +5% XP', flavor: 'Every splat is a happy little accident.', also: (p) => { p.xpMul *= 1.05; } },
+};
+const shoe = () => SHOES[CH.id] || SHOES.dacius;
 export const CARDS = [
   // ── LEAD HYMN ──
   { id: 'hot_barrels', tree: 'lead', tier: 1, rar: 'common', max: 5, icon: '🌡️', name: 'Hot Barrels', desc: '+18% minigun fire rate', apply: (G, p) => { p.fireRate *= 1.18; } },
@@ -187,7 +196,8 @@ export const CARDS = [
   { id: 'lesson', char: 'thrillhouse', rar: 'rare', max: 3, icon: '🍎', name: 'Lesson Plan', desc: '+20% XP, +10% damage', apply: (G, p) => { p.xpMul *= 1.2; p.dmgMul *= 1.1; } },
   { id: 'deck', char: 'thrillhouse', rar: 'epic', max: 5, icon: '🃏', name: 'Card Trick', desc: 'Flick a fan of piercing playing cards. More cards per level.', apply: (G) => { G.w.cards++; } },
   // ── GENERIC ──
-  { id: 'sabatons', rar: 'common', max: 4, icon: '👟', name: 'Swift Sabatons', desc: '+10% move speed', apply: (G, p) => { p.speed *= 1.1; } },
+  // the speed card is each hero's own shoes (SHOES below)
+  { id: 'sabatons', rar: 'common', max: 4, get icon() { return shoe().icon; }, get name() { return shoe().name; }, get desc() { return shoe().desc; }, get flavor() { return shoe().flavor; }, apply: (G, p) => { p.speed *= 1.1; shoe().also(p); } },
   { id: 'magnet', rar: 'common', max: 3, icon: '🧲', name: 'Duck Magnet', desc: '+40% pickup range', apply: (G, p) => { p.pickup *= 1.4; } },
   { id: 'surge', filler: true, rar: 'common', max: 999, icon: '⚡', name: 'Power Surge', desc: '+4% damage, +5 max HP. (Shows up once most cards are maxed.)', apply: (G, p) => { p.dmgMul *= 1.04; p.maxHp += 5; G.heal(5, true); } },
   { id: 'snack', rar: 'common', max: 99, icon: '🍗', name: 'Royal Snack', desc: 'Heal 40% HP', apply: (G, p) => { G.heal(p.maxHp * 0.4, true); } },
