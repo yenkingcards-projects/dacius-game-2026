@@ -153,7 +153,7 @@ export function updateArena(G, e, dt) {
   e.pst = e.st; e.st += dt;
   const once = (t) => e.pst < t && e.st >= t;
   if (!e.enraged && G.t > 240) { e.enraged = true; UI.banner(`${c.short} ENRAGES`, 'Faster attacks. Finish it!', 2400, 'dead'); sfx.roar(); }
-  const sp = (1 + 0.12 * (e.phase - 1)) * (e.enraged ? 1.3 : 1) * (e.guard === 'shield' ? 0.85 : 1);
+  const sp = (1 + 0.12 * (e.phase - 1)) * (e.enraged ? 1.3 : 1) * (e.guard === 'shield' ? 0.85 : 1) * Math.sqrt(G.chase || 1);
   const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, toP = Math.atan2(dy, dx);
   const turn = (a, rate) => { e.face += clamp(angDiff(a, e.face), -rate * dt, rate * dt); };
   const walk = (a, s) => { e.x += Math.cos(a) * s * dt; e.y += Math.sin(a) * s * dt; if (!e.fly) W.collide(e); };

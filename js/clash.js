@@ -210,7 +210,7 @@ export function updateShadow(G, e, dt) {
   const go = (sp) => { const f = d > 24 && W.steer(e.x, e.y); const ux = f ? f[0] : dx / d, uy = f ? f[1] : dy / d; e.x += (ux * sp + e.kx) * dt; e.y += (uy * sp + e.ky) * dt; };
   e.kx *= 0.85; e.ky *= 0.85;
   if (e.mv === 'walk') {
-    go(e.spd);
+    go(Math.max(e.spd, p.speed * 0.82)); // keeps pace with your speed upgrades
     if (e.cool <= 0) { e.mv = d < 70 ? 'slam' : d < 200 ? pick(['dash', 'dash', 'bolts']) : 'bolts'; e.st = 0; e.la = a; }
   } else if (e.mv === 'dash') { // lines up (you see the red line), then rushes through
     if (e.st < 0.55) e.la = e.st < 0.4 ? a : e.la;

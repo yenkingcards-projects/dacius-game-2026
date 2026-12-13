@@ -223,7 +223,7 @@ export function updateChamp(G, e, dt) {
       if (e.hitCd <= 0) { e.hitCd = 0.8; tg.hp -= tg.ally ? tg.max * 0.4 : 30 + S.wave * 4; tg.flash = 0.1; tg.hitT = G.time; e.swing = 0.15; }
     } else if (d > (tg === p ? 18 : 6)) {
       const f = tg === p && d > 24 && W.steer(e.x, e.y), ux = f ? f[0] : dx / d, uy = f ? f[1] : dy / d;
-      e.x += (ux * e.spd + e.kx) * dt; e.y += (uy * e.spd + e.ky) * dt; e.face = ux < 0 ? -1 : 1;
+      const v = Math.max(e.spd, G.p.speed * (e.lord ? 0.6 : 0.74)); e.x += (ux * v + e.kx) * dt; e.y += (uy * v + e.ky) * dt; e.face = ux < 0 ? -1 : 1;
     }
     if (tg === p && e.cool <= 0) { e.mv = dp < 60 * big ? 'slam' : dp < 190 ? pick(['dash', 'bolts']) : 'bolts'; if (e.lord && Math.random() < 0.25) e.mv = 'call'; e.st = 0; e.la = Math.atan2(p.y - e.y, p.x - e.x); }
   } else if (e.mv === 'dash') {

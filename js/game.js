@@ -876,6 +876,7 @@ export class Game {
   // ───────── enemies ─────────
   updateEnemies(dt) {
     const p = this.p, W = this.world, sl = this.slow * this.mod.haste, kd = Math.exp(-dt * 9), now = this.time;
+    { const p0 = this.p, cs = p0.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) / 74; this.chase = clamp(1 + (cs - 1) * 0.85, 1, 1.6); } // enemies speed up when you do
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.flash -= dt;
@@ -894,7 +895,7 @@ export class Game {
       if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (!H.wp && hd < e.r + (H.r || 16)) { vx = vy = 0; this.lanes ? laneHit(this, e, H) : raidCore(this, e); } }
       const f = !H && !e.fly && d > 20 && W.steer(e.x, e.y);
       if (!H) { if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; } }
-      let s = e.spd * sl;
+      let s = e.spd * sl * (H ? 1 : this.chase * (d > this.viewR ? 1.35 : 1)); // fast builds get chased; stragglers off-screen catch up
       // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
       if (e.lunge) {
         e.lungeCd -= dt;
@@ -959,7 +960,7 @@ export class Game {
     const hover = (spd) => {
       e.orb += dt * 0.5;
       const tx = p.x + Math.cos(e.orb) * 120, ty = p.y - 60 + Math.sin(e.orb * 1.3) * 40;
-      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, spd * dt);
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, spd * (this.chase || 1) * dt);
       e.x += dx / d * s; e.y += dy / d * s;
     };
     const [mouthX, mouthY] = muzzle(e), mud = e.cfg.mud;
@@ -1090,7 +1091,13 @@ export class Game {
       this.burst(w.x, w.y - 10, 6, '#c05ad0', 60, 0.5);
     }
   }
-  fireball(x, y, a, sp, dmg, z = 0, life = 5) { if (this.ebullets.length < 300) this.ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, life, r: 4, z }); }
+  // enemy shots: quicker with heat/tier and your speed (capped), never linger (max 2.8s), fade before they vanish, and the screen never holds more than 140
+  fireball(x, y, a, sp, dmg, z = 0, life = 2.8) {
+    if (this.ebullets.length >= 140) return;
+    sp *= Math.min(1.45, (1 + 0.04 * this.heat + 0.03 * this.levelIdx) * Math.sqrt(this.chase || 1));
+    life = Math.min(life, 2.8);
+    this.ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, life, life0: life, r: 4, z });
+  }
   meteor(x, y, dmg, t = 1.1, r = 30, c, bolt) { this.meteors.push({ x, y, t, r, dmg, c, bolt }); }
 
   // ───────── damage ─────────
@@ -1858,7 +1865,7 @@ export class Game {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       b.z += (p.zs - b.z) * Math.min(1, dt * 3);
       if (Math.random() < 0.3) { this.zHint = b.z; this.spark(b.x, b.y, 1, '#ff7a1a', 10, 0.3, 2, true); this.zHint = null; }
-      const hit = Math.hypot(p.x - b.x, p.y - 10 - b.y) < b.r + 5;
+      const hit = b.life > 0.15 && Math.hypot(p.x - b.x, p.y - 10 - b.y) < b.r + 5;
       if (hit) this.damagePlayer(b.dmg);
       const wall = this.world.arena && this.world.g[this.world.idx(b.x, b.y)] === 2; // in walled rings, shots burst on walls and pillars
       if (wall && Math.random() < 0.5) this.spark(b.x, b.y, 2, '#ffb05a', 30, 0.25, 2, true);
@@ -2052,7 +2059,8 @@ export class Game {
     for (const b of this.bullets) { if (b.look || b.col) continue; const y = b.y - b.z; ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.018, y - b.vy * 0.018); }
     ctx.stroke();
     for (const b of this.bullets) { if (!b.col || b.look) continue; const y = b.y - b.z; ctx.strokeStyle = this.infinite ? '#ff9ad0' : b.col; ctx.lineWidth = b.bw || 2; ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.024, y - b.vy * 0.024); ctx.stroke(); if (b.arrow) { ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x - 1, y - 1, 2, 2); } }
-    for (const b of this.ebullets) { const y = b.y - (b.z || 0); ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(b.x, y, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.arc(b.x, y, 2, 0, TAU); ctx.fill(); }
+    for (const b of this.ebullets) { const y = b.y - (b.z || 0); ctx.globalAlpha = Math.min(1, b.life / 0.4); ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(b.x, y, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.arc(b.x, y, 2, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
     for (const P of this.particles) { if (P.life <= 0 || !P.add) continue; ctx.globalAlpha = P.life / P.max; ctx.fillStyle = P.color; const s = P.size * (0.5 + 0.5 * P.life / P.max); ctx.fillRect(P.x - s / 2, P.y - P.z - s / 2, s, s); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     for (const P of this.particles) { if (P.life <= 0 || P.add) continue; ctx.globalAlpha = P.life / P.max * 0.7; ctx.fillStyle = P.color; ctx.fillRect(P.x - P.size / 2, P.y - P.z - P.size / 2, P.size, P.size); }
