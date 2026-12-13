@@ -11,7 +11,7 @@ import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
 import { MASTERY, masteryLevel, HEAT, up, heroUpgrades, enterCode } from './meta.js';
 import { STORY, storyOf, storyDone } from './story.js';
-import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
+import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.js';
 import { save, persist, tryCode } from './save.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
@@ -68,16 +68,51 @@ const LANDMARK = { garden: [{ x: 300, y: 36, w: 140, h: 58 }], hall: [{ x: 296, 
   trail: [{ x: 336, y: 52, w: 68, h: 42 }] };
 const DOOR = { x: 370, y: 104 };
 const HOME = { garden: 'hobbit hole', hall: 'hall', castle: 'castle', beach: 'beach shack', swamp: 'swamp hut', trail: 'art cabin' };
+
+// ── building parts, shared by every hub home so doors read as doors ──
+const shade = (c, k) => { const n = parseInt(c.slice(1), 16), f = (v) => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+// x,y = top left of the doorway. o: frame colour, arch (rounded top), dbl (double doors), studs, lamp side (1 right, -1 left, 0 none)
+function door(g, x, y, w, h, c, o = {}) {
+  const fr = o.frame || '#3a2614', dk = shade(c, -0.38), lt = shade(c, 0.22), bot = y + h;
+  E(g, x + w / 2, bot + 3, w * 0.75, 3, 'rgba(0,0,0,0.25)'); // shadow on the ground
+  R(g, x - 3, bot, w + 6, 3, '#9a948a'); R(g, x - 3, bot, w + 6, 1, '#c8c2b6'); R(g, x - 3, bot + 2, w + 6, 1, '#6a665e'); // stone step
+  R(g, x + 1, bot + 3, w - 2, 2, '#a8402e'); R(g, x + 1, bot + 3, w - 2, 1, '#c85a42'); // doormat
+  if (o.arch) { E(g, x + w / 2, y + 1, w / 2 + 3, w / 2.4 + 3, fr); E(g, x + w / 2, y + 1, w / 2, w / 2.4, c); }
+  R(g, x - 3, y, w + 6, h, fr); R(g, x - 3, y, 1, h, shade(fr, 0.25)); R(g, x + w + 2, y, 1, h, shade(fr, -0.3)); // frame
+  if (!o.arch) { R(g, x - 4, y - 3, w + 8, 3, fr); R(g, x - 4, y - 3, w + 8, 1, shade(fr, 0.3)); } // lintel
+  R(g, x, y, w, h, c); R(g, x, y, w, 1, dk); R(g, x, y, 1, h, dk); // door, set back a little
+  const leaves = o.dbl ? [[x, w / 2], [x + w / 2, w / 2]] : [[x, w]];
+  for (const [lx, lw] of leaves) { // two raised panels per leaf
+    const pw = Math.max(2, Math.round(lw - 5)), ph = Math.round((h - 8) / 2);
+    for (const py of [y + 3, y + 5 + ph]) { R(g, lx + 2, py, pw, ph, dk); R(g, lx + 3, py + 1, pw - 2, ph - 2, c); R(g, lx + 3, py + 1, pw - 2, 1, lt); }
+  }
+  if (o.dbl) R(g, x + w / 2 - 0.5, y, 1, h, dk);
+  if (o.studs) for (let sy = y + 2; sy < bot - 1; sy += 4) for (const sx of [x + 1, x + w - 2]) R(g, sx, sy, 1, 1, '#c8c0a8');
+  const kx = o.dbl ? x + w / 2 + 1 : x + w - 4, ky = y + Math.round(h * 0.55); // handle with a shine
+  R(g, kx, ky, 2, 2, '#c9a14a'); R(g, kx, ky, 1, 1, '#fff6c0'); if (o.dbl) { R(g, kx - 4, ky, 2, 2, '#c9a14a'); R(g, kx - 4, ky, 1, 1, '#fff6c0'); }
+  if (o.lamp !== 0) { // little wall lantern beside the door
+    const lx = o.lamp === -1 ? x - 9 : x + w + 5, ly = y + 2;
+    E(g, lx + 1.5, ly + 3, 7, 7, 'rgba(255,220,120,0.18)'); R(g, lx, ly - 1, 3, 1, '#2a2a2a'); R(g, lx - 1, ly, 5, 6, '#2a2a2a'); R(g, lx, ly + 1, 3, 4, '#ffe08a'); R(g, lx, ly + 1, 1, 2, '#fff8d0');
+  }
+}
+// framed window: cross bars, a sill and a glint on the glass
+function win(g, x, y, w, h, fr, glass = '#8ad0f0') {
+  R(g, x - 1, y - 1, w + 2, h + 2, fr); R(g, x, y, w, h, glass); R(g, x, y + h - 2, w, 2, shade(glass, -0.25));
+  R(g, x + (w >> 1), y, 1, h, fr); R(g, x, y + (h >> 1), w, 1, fr);
+  R(g, x + 1, y + 1, 2, 1, '#ffffff'); R(g, x + 1, y + 2, 1, 1, '#ffffff');
+  R(g, x - 2, y + h + 1, w + 4, 2, shade(fr, -0.2)); R(g, x - 2, y + h + 1, w + 4, 1, shade(fr, 0.25));
+}
+const ground = (g, x, y, w) => E(g, x, y, w, 5, 'rgba(0,0,0,0.22)'); // soft shadow where a building meets the grass
 function decor(g, rng, st) {
   if (st === 'swamp') {
     E(g, 476, 62, 46, 20, '#1e3a2a'); E(g, 476, 60, 42, 17, '#2a5a44'); for (let k = 0; k < 7; k++) { const x = 442 + rng() * 68, y = 52 + rng() * 16; E(g, x, y, 4, 2.4, '#5aa040'); R(g, x, y - 1, 1, 2, '#2a5a44'); }
     for (const [x, y] of [[300, 40], [560, 46], [470, 104]]) { R(g, x - 2, y, 4, 22, '#4a3a22'); E(g, x, y - 4, 16, 10, '#2a4a1a'); E(g, x - 6, y - 8, 9, 7, '#3a5e22'); for (let k = 0; k < 5; k++) R(g, x - 12 + k * 6, y + 2, 1, 6 + (k % 3) * 3, '#6a8a4a'); }
     for (let k = 0; k < 9; k++) { const x = 434 + rng() * 90, y = 74 + rng() * 6; R(g, x, y - 10, 1, 10, '#5a7a3a'); R(g, x - 1, y - 13, 3, 5, '#6a4020'); }
     // ramshackle swamp hut
-    R(g, 342, 58, 56, 36, '#5a4428'); for (let y = 60; y < 94; y += 5) R(g, 342, y, 56, 1, '#3e2e1a'); R(g, 350, 58, 2, 36, '#3e2e1a'); R(g, 388, 58, 2, 36, '#3e2e1a');
+    ground(g, 370, 95, 36); R(g, 342, 58, 56, 36, '#5a4428'); R(g, 342, 58, 56, 4, '#3a2a16'); for (let y = 60; y < 94; y += 5) R(g, 342, y, 56, 1, '#3e2e1a'); R(g, 350, 58, 2, 36, '#3e2e1a'); R(g, 388, 58, 2, 36, '#3e2e1a');
     P(g, [334, 62, 366, 34, 406, 60, 402, 64, 338, 66], '#3a5a2a'); P(g, [340, 60, 366, 38, 398, 58], '#4a7a34'); for (let k = 0; k < 10; k++) R(g, 340 + k * 6, 62 + (k % 3), 2, 4, '#2a4a1a');
     R(g, 388, 30, 6, 16, '#6a6a5a'); R(g, 386, 28, 10, 3, '#4a4a3a'); // crooked stovepipe
-    R(g, 360, 74, 20, 20, '#2a1a0e'); E(g, 370, 74, 10, 6, '#2a1a0e'); R(g, 376, 82, 2, 2, '#c9a14a');
+    door(g, 362, 74, 16, 20, '#6a4426', { arch: true, frame: '#2e2010', lamp: 0 });
     E(g, 354, 70, 4, 4, '#3e2e1a'); E(g, 354, 70, 3, 3, '#ffd86a'); E(g, 388, 72, 4, 4, '#3e2e1a'); E(g, 388, 72, 3, 3, '#ffd86a');
   } else if (st === 'garden') { // Dacius's hobbit hole: a round green door in a grassy hill
     g.save(); g.beginPath(); g.rect(280, 0, 180, 95); g.clip();
@@ -87,7 +122,8 @@ function decor(g, rng, st) {
     E(g, 370, 80, 20, 20, '#8a8070'); E(g, 370, 80, 18, 18, '#a89e8a'); for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; R(g, 370 + Math.cos(a) * 19 - 1, 80 + Math.sin(a) * 19 - 1, 2, 2, '#6a6050'); }
     E(g, 370, 80, 15, 15, '#2e8a3a'); for (let x = 358; x < 384; x += 5) R(g, x, 66, 1, 28, '#1e6a2a'); E(g, 370, 80, 2.5, 2.5, '#ffd23a'); E(g, 369.5, 79.5, 1, 1, '#fff6a0');
     for (const wx of [330, 410]) { E(g, wx, 72, 9, 9, '#6a4428'); E(g, wx, 72, 7, 7, '#ffe8a0'); R(g, wx - 7, 72, 14, 1, '#6a4428'); R(g, wx, 65, 1, 14, '#6a4428'); R(g, wx - 9, 82, 18, 4, '#7a4a28'); for (let k = 0; k < 5; k++) R(g, wx - 7 + k * 3.5, 80, 2, 2, k % 2 ? '#ff5a7a' : '#ffd23a'); }
-    R(g, 352, 92, 36, 3, '#9a9080');
+    R(g, 352, 92, 36, 3, '#9a9080'); R(g, 352, 92, 36, 1, '#c8bea8'); R(g, 360, 94, 20, 1, '#a8402e');
+    E(g, 393, 72, 6, 6, 'rgba(255,220,120,0.22)'); R(g, 391, 68, 4, 7, '#2a2a2a'); R(g, 392, 69, 2, 5, '#ffe08a'); R(g, 392, 69, 1, 2, '#fff8d0'); // lantern by the door
     g.restore();
     R(g, 402, 30, 9, 16, '#8a6a5a'); R(g, 400, 28, 13, 3, '#5a4a3a'); for (let y = 33; y < 46; y += 4) R(g, 402, y, 9, 1, '#6a4a3a'); // chimney
     R(g, 440, 78, 2, 16, '#5a3a20'); R(g, 435, 72, 12, 7, '#c83a2a'); R(g, 435, 72, 12, 2, '#e85a4a'); // mailbox
@@ -95,15 +131,17 @@ function decor(g, rng, st) {
     for (let y = 16; y < 56; y += 4) R(g, 270, y, 290, 4, ['#1a5a8a', '#2a6a9a', '#3a7aaa', '#4a8aba', '#5a9aca', '#6aaad6', '#7abae0', '#8ac8e8', '#a0d8f0', '#c0e8f8'][((y - 16) / 4) | 0]);
     for (let x = 270; x < 560; x += 3) R(g, x, 54 + Math.round(Math.sin(x * 0.12) * 1.5), 3, 2, '#ffffff');
     for (const [x, y] of [[296, 100], [540, 104]]) { for (let k = 0; k < 7; k++) R(g, x + Math.round(Math.sin(k * 0.5) * 3), y - k * 4, 3, 4, '#8a5a2a'); for (const a of [-2.6, -2.0, -1.2, -0.5]) { for (let k = 0; k < 6; k++) R(g, x + 1 + Math.cos(a) * k * 2.4, y - 28 + Math.sin(a) * k * 1.2 + k * k * 0.25, 3, 2, '#2a8a3a'); } }
-    R(g, 344, 60, 52, 34, '#c8955a'); for (let x = 344; x < 396; x += 4) R(g, x, 60, 1, 34, '#a0703a'); R(g, 344, 90, 52, 4, '#8a5a2a'); // beach shack
+    ground(g, 370, 95, 34); R(g, 344, 60, 52, 34, '#c8955a'); for (let x = 344; x < 396; x += 4) R(g, x, 60, 1, 34, '#a0703a'); R(g, 344, 90, 52, 4, '#8a5a2a'); // beach shack
     P(g, [334, 64, 370, 34, 406, 64], '#d8b860'); P(g, [340, 62, 370, 38, 400, 62], '#e8cc78'); for (let x = 336; x < 406; x += 3) R(g, x, 63, 1, 4 + (x % 2), '#b8963e');
-    R(g, 362, 72, 16, 22, '#6a3a1a'); R(g, 374, 82, 2, 2, '#ffd23a'); R(g, 348, 70, 9, 8, '#5ac0e0'); R(g, 383, 70, 9, 8, '#5ac0e0'); R(g, 352, 70, 1, 8, '#fff'); R(g, 387, 70, 1, 8, '#fff');
+    R(g, 344, 64, 52, 2, 'rgba(0,0,0,0.2)'); door(g, 363, 72, 14, 20, '#3a8ab0', { frame: '#f4ead0', lamp: 1 }); win(g, 348, 70, 9, 8, '#f4ead0', '#5ac0e0'); win(g, 383, 70, 9, 8, '#f4ead0', '#5ac0e0');
     R(g, 354, 50, 32, 7, '#ff6a3a'); R(g, 356, 52, 28, 1, '#fff'); R(g, 356, 54, 18, 1, '#fff'); // surf sign
     E(g, 470, 96, 13, 5, '#ff5a5a'); R(g, 469, 96, 2, 14, '#ddd'); E(g, 470, 95, 13, 3, '#ffffff'); R(g, 420, 92, 4, 16, '#ff9a3a'); R(g, 420, 92, 4, 2, '#fff');
   } else if (st === 'hall') {
     R(g, 296, 34, 148, 60, '#a8442a'); for (let y = 36; y < 94; y += 3) R(g, 296, y, 148, 1, '#8a3420');
     for (let x = 304; x < 440; x += 14) if (x < 356 || x > 382) { R(g, x, 44, 7, 10, '#f4f0e8'); R(g, x + 1, 45, 5, 8, '#3a4a5a'); R(g, x, 66, 7, 10, '#f4f0e8'); R(g, x + 1, 67, 5, 8, '#3a4a5a'); }
-    R(g, 296, 32, 148, 3, '#f4f0e8'); R(g, 360, 74, 20, 20, '#f4f0e8'); R(g, 364, 78, 12, 16, '#5a3020');
+    ground(g, 370, 95, 80); R(g, 296, 32, 148, 3, '#f4f0e8'); R(g, 296, 90, 148, 4, '#7a2e1a'); R(g, 296, 90, 148, 1, '#c8c0b0');
+    R(g, 356, 58, 28, 4, '#f4f0e8'); P(g, [354, 58, 370, 50, 386, 58], '#f4f0e8'); R(g, 356, 62, 2, 32, '#f4f0e8'); R(g, 382, 62, 2, 32, '#f4f0e8'); // white portico
+    door(g, 361, 72, 18, 20, '#5a3020', { dbl: true, frame: '#e8e2d4', lamp: 0 });
     R(g, 358, 10, 24, 26, '#a8442a'); R(g, 358, 10, 24, 2, '#f4f0e8'); R(g, 362, 0, 16, 11, '#f4f0e8'); E(g, 370, 17, 5, 5, '#f4f0e8'); E(g, 370, 17, 3.5, 3.5, '#fff'); R(g, 370, 15, 1, 3, '#222'); R(g, 370, 17, 2, 1, '#222');
     P(g, [362, 0, 370, -14, 378, 0], '#f4f0e8');
     E(g, 486, 104, 9, 10, '#7a5a2a'); E(g, 486, 100, 7, 7, '#9a7a3a'); R(g, 477, 110, 18, 3, '#5a3a1a'); R(g, 484, 98, 1, 10, '#2a1a0a'); R(g, 478, 92, 16, 2, '#5a3a1a');
@@ -112,9 +150,9 @@ function decor(g, rng, st) {
     for (let k = 0; k < 40; k++) R(g, 280 + rng() * 270, 30 + rng() * 28, 3, 2, rng() < 0.5 ? '#6a8a4a' : '#8aa860'); // sage scrub on the hills
     E(g, 520, 22, 12, 12, '#ffe86a'); E(g, 520, 22, 9, 9, '#fff6b0'); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; R(g, 520 + Math.cos(a) * 17 - 1, 22 + Math.sin(a) * 17 - 1, 3, 3, '#ffd23a'); } // sunshine
     for (const [x, y] of [[300, 96], [452, 100]]) { R(g, x - 2, y - 34, 4, 34, '#d8d0c0'); R(g, x - 1, y - 30, 1, 26, '#a89a8a'); for (const [dx, dy] of [[-10, -38], [8, -40], [0, -48], [-6, -30], [10, -30]]) E(g, x + dx, y + dy, 9, 6, dx % 4 ? '#7a9a6a' : '#5a7a4a'); } // eucalyptus
-    R(g, 344, 60, 52, 34, '#a8784a'); for (let y = 62; y < 94; y += 4) R(g, 344, y, 52, 1, '#8a5e36'); R(g, 344, 90, 52, 4, '#6a4428'); // log cabin
+    ground(g, 370, 95, 34); R(g, 344, 60, 52, 34, '#a8784a'); for (let y = 62; y < 94; y += 4) R(g, 344, y, 52, 1, '#8a5e36'); R(g, 344, 90, 52, 4, '#6a4428'); // log cabin
     P(g, [336, 64, 370, 38, 404, 64], '#c84a2a'); P(g, [342, 62, 370, 42, 398, 62], '#e86a3a');
-    R(g, 362, 72, 16, 22, '#5a3a20'); R(g, 374, 82, 2, 2, '#ffd23a'); R(g, 348, 70, 10, 9, '#8ad8ff'); R(g, 382, 70, 10, 9, '#8ad8ff'); R(g, 352, 70, 1, 9, '#fff'); R(g, 386, 70, 1, 9, '#fff');
+    R(g, 344, 64, 52, 2, 'rgba(0,0,0,0.2)'); door(g, 363, 72, 14, 20, '#2e7a4a', { frame: '#5a3a20', lamp: -1 }); win(g, 348, 70, 10, 9, '#5a3a20', '#8ad8ff'); win(g, 382, 70, 10, 9, '#5a3a20', '#8ad8ff');
     for (const [x, c] of [[350, '#ff5ab0'], [354, '#ffe23a'], [384, '#3ac8ff'], [388, '#5ae05a']]) R(g, x, 77, 2, 2, c); // paint pots in the windows
     R(g, 412, 70, 2, 24, '#7a5030'); R(g, 404, 66, 26, 9, '#7a5030'); R(g, 406, 68, 22, 5, '#e8d8a8'); R(g, 408, 70, 18, 1, '#6a4428'); // TRAILHEAD sign
     for (let k = 0; k < 26; k++) { const x = 280 + rng() * 260, y = 98 + rng() * 10; R(g, x, y, 2, 2, rng() < 0.6 ? '#ff8a1a' : '#ffd23a'); R(g, x, y + 2, 1, 2, '#5a7a3a'); } // poppies
@@ -122,10 +160,11 @@ function decor(g, rng, st) {
   } else if (st === 'castle') {
     const wall = '#eef0f8', sh = '#c8cce0', roof = '#4a7ad8', gold = '#ffcf3a';
     R(g, 300, 50, 140, 44, wall); for (let x = 300; x < 440; x += 8) R(g, x, 46, 5, 5, wall); R(g, 300, 88, 140, 6, sh);
-    R(g, 356, 66, 28, 28, '#8a6ad0'); E(g, 370, 66, 14, 10, '#8a6ad0'); R(g, 360, 72, 20, 22, '#4a2a6a');
+    ground(g, 370, 95, 74);
     for (const [x, w, h] of [[302, 14, 60], [424, 14, 60], [336, 14, 74], [390, 14, 74], [362, 16, 90]]) {
       R(g, x, 94 - h, w, h, wall); R(g, x + w - 3, 94 - h, 3, h, sh); P(g, [x - 2, 94 - h, x + w / 2, 94 - h - 22, x + w + 2, 94 - h], roof); R(g, x + w / 2 - 1, 94 - h - 26, 2, 5, gold); R(g, x + 4, 94 - h + 8, 3, 5, '#4a2a6a');
     }
+    door(g, 361, 72, 18, 21, '#7a5232', { arch: true, dbl: true, studs: true, frame: '#a8acc4', lamp: 0 }); for (const lx of [350, 388]) { E(g, lx + 1, 78, 6, 6, 'rgba(255,200,120,0.25)'); R(g, lx, 74, 3, 7, '#3a3a4a'); R(g, lx + 1, 75, 1, 4, '#ffcf6a'); } // torches
     for (let k = 0; k < 900; k++) { const x = rng() * PW, y = rng() * PH; R(g, x, y, 1, 1, '#ffffff'); }
   }
 }
@@ -169,7 +208,7 @@ export class Hub {
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
-    if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => 'Silver Sedan' });
+    if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
   }
   dragonsOpen() { return save.wins > 0 || save.unlocked.dragons; }
   async replant() {
@@ -334,7 +373,7 @@ export class Hub {
       } else if (id === 'fountain') {
         if (await records() === 'prestige') { this.bake(); UI.banner(`⭐ PRESTIGE ${save.prestige}`, 'Foes are faster and tougher now. Good luck!', 3200, 'win'); }
       } else if (id === 'sedan') {
-        sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
+        sfx.honk(); await UI.say('casual', pick(carBrag(CH.id)));
       } else if (id === 'hero') {
         this.busy = false; this.o.onSwitch(); return;
       } else if (id === 'hell' || id === 'golden' || id === 'dragons' || id === 'arena' || id === 'endless' || id === 'clash') {
