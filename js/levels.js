@@ -84,13 +84,26 @@ const DUELS = [
   { dur: 1e9, name: 'The Midnight Café', theme: 1, arena: 'wraith', spawns: () => [], rate: () => 0, look: { floor: ['#3a2a20', '#44322a', '#2e2018'], brick: ['#6a4a3a', '#44302a', '#1e140e'], rock: ['#44302a', '#2a1c16', '#120a08'], bg: '#0a0604', ring: '#ffcf8a55' } },
 ];
 
+// Each Boss Arena run is five duels: the knight, a guest, the golem OR the amp, another guest, the wraith.
+// Guests are campaign bosses brought into the ring, sized to where they stand in the run, so no two runs match.
+const GUESTS = ['mossback', 'gnarlroot', 'hiss', 'chomp', 'croak', 'muckmaw', 'scorch', 'frost', 'aurum'];
+const GUEST_HP = [0, 11000, 0, 19000, 0];
+export function arenaRun() {
+  const [kn, gr, amp, wr] = DUELS, bag = GUESTS.slice(), guest = (i) => {
+    const k = bag.splice((Math.random() * bag.length) | 0, 1)[0], b = BOSSES[k], from = DUELS[(Math.random() * 4) | 0];
+    return { dur: 1e9, name: `Guest Duel · ${b.short.split(' ').map((w) => w[0] + w.slice(1).toLowerCase()).join(' ')}`, theme: from.theme, duel: true, boss: k, bossAt: 1.2,
+      bossMul: GUEST_HP[i] / b.hp, scales: 3, look: from.look, spawns: () => [['imp', 1]], rate: () => 0 };
+  };
+  return [kn, guest(1), Math.random() < 0.5 ? gr : amp, guest(3), wr];
+}
+
 export const MODES = {
   hell: { name: 'Hell Run', icon: '🔥', levels: HELL },
   golden: { name: 'Golden Chase', icon: '👹', levels: GOLDEN },
   dragons: { name: 'Dragon Gauntlet', icon: '🐉', levels: DRAGONS, headStart: 7 },
   arena: { name: 'Boss Arena', icon: '⚔️', levels: DUELS, headStart: 8 },
   endless: { name: 'Endless Depths', icon: '♾️', levels: ENDLESS },
-  clash: { name: 'Base Clash', icon: '🏰', levels: [{ name: 'Base Clash', clash: true, theme: 0, dur: 1e9, hpm: 1.2,
+  clash: { name: 'Base Clash', icon: '🏰', headStart: 5, levels: [{ name: 'Base Clash', clash: true, theme: 0, dur: 1e9, hpm: 1.2,
     look: { floor: ['#3a5a3a', '#426442', '#2e4a2e'], brick: ['#8a7a6a', '#5a4a3a', '#2a2018'], rock: ['#5a6a5a', '#3a4a3a', '#1a261a'], bg: '#0a140a' },
     spawns: () => [['imp', 1]], rate: () => 0 }] },
 };

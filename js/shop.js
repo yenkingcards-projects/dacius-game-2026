@@ -18,6 +18,6 @@ export const SKINS = {
 // Hero Colours: every hero's own armour colours (from: hero id). Wearing them lends that hero's signature weapon (weapons.js borrowed).
 for (const [id, c] of Object.entries(CHARACTERS)) {
   const L = c.look, look = {}; for (const k of ['a', 'aHi', 'aLo', 't', 'tHi', 'tLo', 'core']) if (L[k]) look[k] = L[k];
-  SKINS['hc_' + id] = { name: `${c.short} Colours`, icon: c.icon, desc: `${c.short}'s armour colours. Wear them to carry ${WEAPONS[c.weapons[0]].name}.`, cost: 30, look, from: id };
+  SKINS['hc_' + id] = { name: `${c.short} Colours`, icon: c.icon, desc: `${c.short}'s armour colours. Wear them to carry ${WEAPONS[c.weapons[0]].name}.`, look, from: id, cost: 250 };
 }
 for (const [hero, st] of Object.entries(STORY)) SKINS[st.skin.id] = { ...st.skin, cost: 0, hero, story: true };

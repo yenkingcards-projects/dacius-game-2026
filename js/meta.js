@@ -215,7 +215,7 @@ export function settleRun(r) {
   if (r.mode === 'clash' && r.result === 'win') { save.clashWins = (save.clashWins || 0) + 1; out.unlocks.push(`🏰 Rival base destroyed! (${save.clashWins} win${save.clashWins > 1 ? 's' : ''})`); }
   if (r.mode === 'arena') {
     const beat = r.level - 1 + (r.result === 'win' ? 1 : 0);
-    if (beat > save.arenaBest) { save.arenaBest = beat; out.unlocks.push(`⚔️ New arena best: ${beat}/4 duels`); }
+    if (beat > save.arenaBest) { save.arenaBest = beat; out.unlocks.push(`⚔️ New arena best: ${beat}/${r.levels} duels`); }
     if (r.result === 'win') { save.arenaWins++; out.scales += 20; out.unlocks.push('🏆 Arena Champion · +20'); }
   }
   // story mode: chapters pay the first time, the last one gives the story skin

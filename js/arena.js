@@ -290,11 +290,11 @@ export function updateArena(G, e, dt) {
       break;
     }
     case 'notes': {
-      const arms = 2 + e.phase;
+      const arms = e.phase >= 3 ? 4 : 3; // fewer arms, slower bursts and short-lived notes: they fade before they fill the stage
       e.vt = (e.vt || 0) - dt;
-      if (e.st > 0.4 && e.vt <= 0 && e.st < 2.8) {
-        e.vt = 0.16; e.spin = (e.spin || 0) + 0.27;
-        for (let k = 0; k < arms; k++) G.fireball(e.x, e.y - 18, e.spin + (k * TAU) / arms, (e.guard === 'shield' ? 62 : 82) * sp, dmg * 0.5);
+      if (e.st > 0.4 && e.vt <= 0 && e.st < 2.6) {
+        e.vt = 0.26; e.spin = (e.spin || 0) + 0.33;
+        for (let k = 0; k < arms; k++) G.fireball(e.x, e.y - 18, e.spin + (k * TAU) / arms, (e.guard === 'shield' ? 70 : 90) * sp, dmg * 0.45, 0, 2.2);
         if (Math.random() < 0.4) G.note(e.x + rand(-12, 12), e.y - 40);
       }
       if (e.st > 3.2) done(1.1);

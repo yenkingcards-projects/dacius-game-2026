@@ -162,7 +162,7 @@ export class Hub {
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
       { id: 'hell', x: 640, y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
-      { id: 'arena', x: 310, y: 384, r: 24, label: () => `⚔️ BOSS ARENA · four 1v1 duels · learn their tells${save.arenaBest ? ` · beaten ${save.arenaBest}/4` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
+      { id: 'arena', x: 310, y: 384, r: 24, label: () => `⚔️ BOSS ARENA · five 1v1 duels, new guests every run${save.arenaBest ? ` · best ${save.arenaBest}/5` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
       { id: 'endless', x: 200, y: 384, r: 24, label: () => `♾️ ENDLESS DEPTHS · floor after floor, every boss, no bottom${save.deepBest ? ` · deepest: floor ${save.deepBest}` : ''}` },
       { id: 'clash', x: 90, y: 384, r: 24, label: () => `🏰 BASE CLASH · smash their base, guard yours${save.clashWins ? ` · 🏆 ${save.clashWins}` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
