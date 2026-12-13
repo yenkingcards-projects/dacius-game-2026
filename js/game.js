@@ -22,6 +22,7 @@ import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
+import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 // Auto-pick order at the end of a level: rarer is better; a snack only counts when you are hurt.
@@ -587,8 +588,8 @@ export class Game {
     }
     // camera
     const k = 1 - Math.exp(-dt * 8);
-    const B = this.L.arena && this.boss, bk = B ? 0.35 : 0, by = B ? 0.55 : 0; // arena: frame the boss too (more in y, so the HUD never hides its head)
-    this.cam.x = lerp(this.cam.x, B ? lerp(p.x, B.x, bk) : p.x, k); this.cam.y = lerp(this.cam.y, (B ? lerp(p.y, B.y - 24, by) : p.y) - 8 - p.zs, k);
+    const A = this.L.arena, B = this.boss && (A || Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < 260) && this.boss, bk = B ? (A ? 0.35 : 0.2) : 0, by = B ? (A ? 0.55 : 0.38) : 0; // frame the boss too (more in y, so the HUD never hides its head)
+    this.cam.x = lerp(this.cam.x, B ? lerp(p.x, B.x, bk) : p.x, k); this.cam.y = lerp(this.cam.y, (B ? lerp(p.y, B.y - (A ? 24 : 50), by) : p.y) - 8 - p.zs, k);
     this.zHint = null;
     this.shake = Math.max(0, this.shake - dt * 20); this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
   }
@@ -865,9 +866,10 @@ export class Game {
     e.st += dt;
     const f = e.hp / e.maxHp, ph = f < 0.3 ? 3 : f < 0.65 ? 2 : 1;
     if (ph > e.phase) {
-      e.phase = ph; sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
+      e.phase = ph; shedBits(this, e); sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
       UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves!' : '', 1800, 'dragon');
     }
+    if (updateBossStage(this, e, dt)) { e.x = clamp(e.x, 40, this.world.pw - 40); e.y = clamp(e.y, 60, this.world.ph - 20); return; } // a stage trick has it (bossstage.js)
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
     const hover = (spd) => {
       e.orb += dt * 0.5;
@@ -875,7 +877,7 @@ export class Game {
       const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, spd * dt);
       e.x += dx / d * s; e.y += dy / d * s;
     };
-    const mouthX = e.x, mouthY = e.y - (e.cfg.mouth ?? 52), mud = e.cfg.mud;
+    const [mouthX, mouthY] = muzzle(e), mud = e.cfg.mud;
     switch (e.state) {
       case 'enter': hover(90); if (e.st > 2.5) set('idle', 1.5); break;
       case 'idle': {
@@ -884,7 +886,7 @@ export class Game {
           const M = e.cfg.moves, opts = [...M[1]];
           if (ph >= 2) opts.push(...M[2]);
           if (ph >= 3) opts.push(...M[3]);
-          set(pick(opts));
+          set(e.force || pick(opts)); e.force = null;
         }
         break;
       }
@@ -989,6 +991,7 @@ export class Game {
     }
     if (this.infinite) d = Infinity;
     if (e.arena) { d = arenaTake(this, e, d); if (!d) return; }
+    if (e.win) d *= e.win.mul; // stunned by its stage trick
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
     if (o.kb && !e.boss) {
@@ -1015,9 +1018,9 @@ export class Game {
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill();
-    if (e.prop) return arenaProp(this, e);
+    if (e.prop) return e.root ? stageProp(this, e) : arenaProp(this, e);
     if (e.boss) {
-      if (this.L.arena) this.pendingLv += 2;
+      if (this.L.arena) this.pendingLv += 2; else endStage(this, e);
       this.boss = null; this.bossDone = true; this.dragons++; this.scales += e.cfg.scales;
       for (let k = 0; k < 2; k++) this.pickups.push({ k: 'ing', id: 'steak', x: e.x + rand(-20, 20), y: e.y + rand(-10, 10), v: 1, mag: false, t: 0 });
       this.dropIng(e.x, e.y, 4); if (Math.random() < 0.35) this.pickups.push({ k: 'ing', id: 'phoenix', x: e.x, y: e.y + 12, v: 1, mag: false, t: 0 });
@@ -1790,10 +1793,10 @@ export class Game {
     ctx.globalAlpha = 0.25 + Math.sin(t * 20) * 0.1;
     for (const m of this.meteors) { const z = zt(m.x, m.y); ctx.fillStyle = m.c || '#ff2a1a'; ctx.beginPath(); ctx.ellipse(m.x, m.y - z, m.r * (1.2 - m.t * 0.2), m.r * 0.7 * (1.2 - m.t * 0.2), 0, 0, TAU); ctx.fill(); }
     const B = this.boss;
-    if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(B.x, B.y - 52); ctx.arc(B.x, B.y - 52, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
+    if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); const [mx, my] = muzzle(B); ctx.moveTo(mx, my); ctx.arc(mx, my, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    if (this.L.arena) drawArenaGround(this, ctx);
+    if (this.L.arena) drawArenaGround(this, ctx); else drawStageGround(this, ctx, t);
     // event markers on the ground
     const ev = this.ev;
     if (ev && ev.type === 'hill') {
@@ -1910,6 +1913,7 @@ export class Game {
       for (let i = 1; i < b.pts.length; i++) { const [x0, y0] = b.pts[i - 1], [x1, y1] = b.pts[i]; ctx.lineTo((x0 + x1) / 2 + rand(-6, 6), (y0 + y1) / 2 + rand(-6, 6) - p.zs); ctx.lineTo(x1, y1 - zt(x1, y1 + 10)); }
       ctx.stroke();
     }
+    if (!this.L.arena) drawStageOver(this, ctx, t);
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
     for (const T of this.texts) {
@@ -2134,12 +2138,13 @@ export class Game {
     const bob = e.fly ? Math.sin(t * 5 + e.id) * 2 : 0;
     const fr = Math.floor(t * (e.fly ? 10 : 6) + e.id) % 2;
     if (e.arena) return drawArenaBoss(this, ctx, e, t);
-    if (e.prop) return drawPylon(this, ctx, e, t);
+    if (e.prop) return e.root ? drawRoot(this, ctx, e, t) : drawPylon(this, ctx, e, t);
     if (e.boss) {
       if (e.enraged || e.phase >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.18)'; ctx.beginPath(); ctx.arc(e.x, e.y - 50, 60, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+      if (drawBeast(this, ctx, e, t, e.win ? 0 : bob)) return drawStun(this, ctx, e, t);
       const fi = Math.floor(t * 4) % S[e.spr].f.length, A = ctx.globalAlpha;
       warpSprite(ctx, e, S[e.spr].f[fi][0], e.x, e.y - e.fly + bob, t, e.flash > 0);
-      if (e.flash > 0) { ctx.globalAlpha = A * 0.55; warpSprite(ctx, e, S[e.spr].wf[fi][0], e.x, e.y - e.fly + bob, t, true); ctx.globalAlpha = A; } // same pose, part white: you can still see him under constant fire
+      if (e.flash > 0) { ctx.globalAlpha = A * 0.55; warpSprite(ctx, e, S[e.spr].wf[fi][0], e.x, e.y - e.fly + bob, t, true); ctx.globalAlpha = A; } drawStun(this, ctx, e, t); // same pose, part white: you can still see him under constant fire
       return;
     }
     const y = e.y - (e.zs || 0);

@@ -6,9 +6,9 @@ import { R, E, P } from './sprites.js';
 import { limb, bone, rope, ribbon } from './rig.js';
 
 export const TOP = { knight: 80, grill: 78, amp: 82, wraith: 84 }; // how tall each one stands (labels sit above this)
-const line = (g, pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); };
-const crack = (g, t, pts, hot = '#ff8a2a') => { line(g, pts, 2, '#2a0e10'); line(g, pts, 1, Math.sin(t * 9 + pts[0]) > -0.4 ? hot : '#b03a14'); };
-const at = (x, y, a, hx, hy) => [hx + x * Math.cos(a) - y * Math.sin(a), hy + x * Math.sin(a) + y * Math.cos(a)];
+export const line = (g, pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); };
+export const crack = (g, t, pts, hot = '#ff8a2a') => { line(g, pts, 2, '#2a0e10'); line(g, pts, 1, Math.sin(t * 9 + pts[0]) > -0.4 ? hot : '#b03a14'); };
+export const at = (x, y, a, hx, hy) => [hx + x * Math.cos(a) - y * Math.sin(a), hy + x * Math.sin(a) + y * Math.cos(a)];
 
 // ───── SIR CLANKS-A-LOT: a bean-tin body, bucket helm, cape, plume, tower shield and a very long sword ─────
 export function knight(p, g, t, e, f) {

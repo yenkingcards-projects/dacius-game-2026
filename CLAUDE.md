@@ -56,6 +56,8 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/foil.js` | Card art: `FOILS[rarity]` frames and foil patterns, drawn as layered low-res canvases that lean to the pointer (`liveCards`) |
 | `js/rig.js` | Boss rigging: `Puppet` (springs, planted feet, 2-bone limbs, rope chains, outline + light pass) and `warpSprite`, which makes any flat boss sprite breathe, lean and squash |
 | `js/bossart.js` | The four arena bosses as rigged puppets; each phase breaks something off. Pose sheet: `docs/bosses.html` |
+| `js/beasts.js` | The campaign bosses as rigged puppets (`BEASTS`): one `dragon` with palettes and extras (`DRAKES`: Dacius's three and Twobeard's three) and the six swamp bosses. Each phase breaks something off; each sets `e.muz`, where its shots come from. Pose sheet: `docs/beasts.html?k=boss_hiss` |
+| `js/bossstage.js` | Stage tricks for the campaign bosses (`TRICKS`, keyed by `BOSSES` slot, so every hero's gauntlet bosses share them). From phase 2, every 9–12s: solve it and the boss is stunned (`e.win`, ×2 damage, no contact damage); fail and it costs you |
 | `js/puzzles.js` | **Data + logic:** Zelda-style puzzles. Seals (`crack`, `boulder`, rune `bars` + `crystal`s) and boom `barrel`s; `BREAKS` says which skill tag breaks what; skills call `smash(G, x, y, r, tag)` |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
@@ -100,7 +102,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 2. Add a portal to `PORTALS` in `hub.js`.
 3. Handle its unlock in `meta.js` `settleRun`.
 
-**Add a boss.** Add it to `BOSSES` and give it a sprite (hand-drawn in `foes.js`, registered as `boss_<name>` in `buildSprites`, or a `tint()` recolour). Moves are `breath`, `volley`, `swoop`, `summon`, `meteor`, `spit` and `roots`. Ground bosses set `fly: 0` and `mouth`.
+**Add a boss.** Add it to `BOSSES` and give it a sprite (hand-drawn in `foes.js`, registered as `boss_<name>` in `buildSprites`, or a `tint()` recolour). For a rigged one add a puppet to `BEASTS` in `beasts.js` (check it on `docs/beasts.html`); without one, `warpSprite` animates the flat sprite. Give it a stage trick in `TRICKS` (`bossstage.js`): it must telegraph, be solvable at walking speed (74) and not solve itself if you stand still. Moves are `breath`, `volley`, `swoop`, `summon`, `meteor`, `spit` and `roots`. Ground bosses set `fly: 0` and `mouth`.
 
 **Add a weapon.** Add it to `WEAPONS` in `weapons.js`, then handle its auto attack in `meleeAttack` (or the minigun branch), its `special()` and its `ultimate()` in `game.js`, and a draw case in `drawPlayer`.
 

@@ -115,8 +115,8 @@ export function warpSprite(ctx, e, img, x, y, t, flash) {
   if (dt) { s.v = ((e.x - s.lx) / dt) * 0.4 + (s.v || 0) * 0.6; s.lx = e.x; }
   // pose by move: crouch before a swoop, rear back to breathe or spit, swell to summon
   const wind = e.state === 'swoop' && e.st < 0.9, go = e.state === 'swoop' && !wind && e.st < 1.7, rear = e.state === 'breath' || e.state === 'spit' || e.state === 'volley';
-  const toSq = wind ? -0.16 * Math.min(1, e.st * 2) : go ? 0.12 : rear ? (e.state === 'breath' && e.st < 0.9 ? 0.12 : Math.sin(t * 22) * 0.025) : e.state === 'summon' || e.state === 'meteor' ? 0.1 + Math.sin(t * 18) * 0.03 : e.state === 'roots' ? (e.st < 0.3 ? 0.1 : -0.1) : 0;
-  const toLean = Math.max(-16, Math.min(16, -(s.v || 0) * 0.05)) + (wind ? -(e.sdx || 0) * 9 : go ? (e.sdx || 0) * 14 : rear ? Math.cos(e.ang || 0) * 5 : 0);
+  const toSq = wind ? -0.16 * Math.min(1, e.st * 2) : go ? 0.12 : rear ? (e.state === 'breath' && e.st < 0.9 ? 0.12 : Math.sin(t * 22) * 0.025) : e.state === 'summon' || e.state === 'meteor' ? 0.1 + Math.sin(t * 18) * 0.03 : e.state === 'roots' ? (e.st < 0.3 ? 0.1 : -0.1) : e.state === 'dizzy' ? -0.2 : 0;
+  const toLean = Math.max(-16, Math.min(16, -(s.v || 0) * 0.05)) + (wind ? -(e.sdx || 0) * 9 : go ? (e.sdx || 0) * 14 : rear ? Math.cos(e.ang || 0) * 5 : e.state === 'dizzy' ? Math.sin(t * 4) * 12 : 0);
   if (flash && !s.fl) s.sd -= 1.1; s.fl = flash;
   for (let i = 0; i < 2; i++) { const h = dt / 2; s.ld += ((toLean - s.lean) * 70 - s.ld * 7) * h; s.lean += s.ld * h; s.sd += ((toSq - s.sq) * 130 - s.sd * 9) * h; s.sq += s.sd * h; }
   const w = img.width, h = img.height, sy = 1 + s.sq + Math.sin(t * 2.2) * 0.018, sx = 1 - s.sq * 0.6, H = Math.round(h * sy), step = 2;
