@@ -3,6 +3,7 @@ import { TAU, cv } from './util.js';
 import { FOES } from './foes.js';
 import { SKINS } from './shop.js';
 import { save } from './save.js';
+import { icon } from './icons.js';
 
 function crisp(c) {
   const g = c.getContext('2d');
@@ -273,14 +274,14 @@ function altar(g, f) { // 18x20 rage altar (frame 1 = spent)
   R(g, 5, 8, 8, 4, '#4a3a3a'); E(g, 9, 7, 4, 3, f ? '#6a5a5a' : '#e8e2d0'); R(g, 7, 6, 1, 2, '#1a0a0a'); R(g, 10, 6, 1, 2, '#1a0a0a');
   if (!f) { P(g, [5, 6, 9, 0, 13, 6], '#ff5a1a'); P(g, [7, 6, 9, 2, 11, 6], '#ffcf4a'); }
 }
-// emoji -> pixel sprite (2 frames: idle and a squash). ex: [[emoji, size k, dx k, dy k]] drawn on top.
+// icon (icons.js, keyed by emoji) -> sprite (2 frames: idle and a squash). ex: [[emoji, size k, dx k, dy k]] drawn on top.
 function emoji(name, ch, w, h, o = {}) {
   const fn = (g, f) => {
     const k = f ? 0.93 : 1, sz = Math.min(w, h) * (o.fit || 0.98);
     g.save(); g.translate(w / 2, h); g.scale((o.sx || 1) * (f ? 1.04 : 1), (o.sy || 1) * k);
-    g.textAlign = 'center'; g.textBaseline = 'bottom'; g.font = `${sz}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    g.fillText(ch, 0, sz * 0.06);
-    for (const [e, s2, dx, dy] of o.extra || []) { g.font = `${sz * s2}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; g.fillText(e, dx * sz, dy * sz); }
+    const put = (e, s, x, y) => { const c = icon(e, Math.max(6, Math.round(s) - 2)); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height)); };
+    put(ch, sz, 0, 0);
+    for (const [e, s2, dx, dy] of o.extra || []) put(e, sz * s2, dx * sz, dy * sz);
     if (o.hat === 'fur') { E(g, 0, -sz * 0.86, sz * 0.36, sz * 0.14, '#5a3a20'); for (let i = 0; i < 14; i++) R(g, -sz * 0.34 + i * sz * 0.05, -sz * 0.98 + (i % 3), 2, 3, '#7a5432'); R(g, -sz * 0.3, -sz * 0.8, sz * 0.6, sz * 0.06, '#3a2410'); }
     g.restore();
   };

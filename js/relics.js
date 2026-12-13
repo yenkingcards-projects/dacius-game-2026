@@ -3,6 +3,7 @@
 // Completing a whole category unlocks a permanent SET bonus.
 //
 // To add a relic: append to RELICS with { id, cat, name, desc, apply(G, p) } and add a draw case in drawRelic.
+import { text as itext } from './icons.js';
 import { save } from './save.js';
 import { TS } from './world.js';
 
@@ -85,7 +86,7 @@ const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x),
 export function drawRelic(c, id, x, y, scale = 1) {
   const r = relicById[id];
   c.save(); c.translate(Math.round(x), Math.round(y)); if (scale !== 1) c.scale(scale, scale);
-  if (!BASE_IDS.has(id)) { c.font = '13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(r.icon, 0, -1); }
+  if (!BASE_IDS.has(id)) { c.font = '13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; itext(c, r.icon, 0, -1); }
   else if (r.cat === 'pedal') {
     R(c, -6, -13, 12, 13, '#111'); R(c, -5, -12, 10, 11, r.color); R(c, -5, -12, 10, 2, '#ffffff55');
     R(c, -4, -10, 2, 2, '#ddd'); R(c, 2, -10, 2, 2, '#ddd'); R(c, -1, -10, 2, 2, '#ddd');

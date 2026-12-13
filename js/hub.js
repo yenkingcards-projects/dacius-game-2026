@@ -1,5 +1,6 @@
 // The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
+import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P, S, applyHeroSprites } from './sprites.js';
 import { royalOffer, byId, treeInfo, heroTrees } from './cards.js';
@@ -39,7 +40,7 @@ function drawStall(ctx, x, y, t) {
   r(-6, -21, 10, 7, '#c8a060'); r(-6, -21, 10, 1, '#e8c890'); // crate
   r(7, -24, 2, 10, '#7ae0ff'); r(5, -26, 6, 3, '#24304a'); // zapper on display
   const b = Math.sin(t * 3) * 1;
-  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TRADING POST', x, y - 37 + b);
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, 'TRADING POST', x, y - 37 + b);
 }
 const BLOCK = [
   { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
@@ -382,7 +383,7 @@ export class Hub {
       if (open) for (let i = 0; i < 6; i++) { const a = spin * t * (2.4 + i * 0.4) + i; ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, a, a + 3.8); ctx.stroke(); }
       ctx.restore();
       const lb = (CH.modes[q.id] || q.label).toUpperCase();
-      ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; ctx.fillText(lb, x, 280);
+      ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; itext(ctx, lb, x, 280);
       if (!open) { ctx.fillStyle = '#c9c9d4'; ctx.fillRect(x - 5, PY - 6, 10, 8); ctx.strokeStyle = '#c9c9d4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, PY - 7, 3.5, Math.PI, 0); ctx.stroke(); }
     }
     // trophy shelf contents + parked sedan
@@ -393,7 +394,7 @@ export class Hub {
     ctx.restore(); ctx.save();
     const wd = CH.words, ro = `${wd.currency.icon} ${save.scales}   ${wd.collect.icon} ${save.ducksHeld}`;
     ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, ctx.measureText(ro).width + 10, 16);
-    ctx.fillStyle = '#fff'; ctx.fillText(ro, 10, 18);
+    ctx.fillStyle = '#fff'; itext(ctx, ro, 10, 18);
     ctx.translate(-cx, -cy);
     // actors (y-sorted)
     const p = this.p;

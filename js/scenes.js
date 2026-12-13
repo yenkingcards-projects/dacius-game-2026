@@ -1,5 +1,6 @@
 // Short talking cutscenes: entering hell, the first duck-thief brute, and the David C CD.
 // Each is skippable and drawn over the paused game, same as the 150-kill punch scene.
+import { text as itext } from './icons.js';
 import { spr, S } from './sprites.js';
 import { sfx } from './audio.js';
 import { consume } from './input.js';
@@ -45,7 +46,7 @@ class Scene {
     const maxW = Math.min(this.W * 0.62, 420), lines = wrap(ctx, text, maxW);
     const lw = Math.max(...lines.map((l) => ctx.measureText(l).width)), pad = fs * 0.6, lh = fs * 1.2;
     const bw = lw + pad * 2, bh = lines.length * lh + pad * 1.4;
-    const bx = clamp(x - bw * 0.3, 10, this.W - bw - 10), by = y - bh - 14;
+    const bx = clamp(x - bw * 0.3, 10, this.W - bw - 10), by = Math.max(this.H * 0.12 + 6, y - bh - 14); // never under the letterbox
     const pop = ease((this.t - t0) / 0.15), s = 0.6 + pop * 0.4;
     ctx.save(); ctx.translate(bx + bw * 0.3, by + bh); ctx.scale(s, s); ctx.translate(-(bx + bw * 0.3), -(by + bh));
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#140404'; ctx.lineWidth = 3;
@@ -58,7 +59,7 @@ class Scene {
       let cx = bx + pad;
       for (const ch of part) {
         const j = shakeAmt ? rand(-shakeAmt, shakeAmt) : 0;
-        ctx.fillText(ch, cx + j, by + pad * 0.7 + i * lh + j); cx += ctx.measureText(ch).width;
+        itext(ctx, ch, cx + j, by + pad * 0.7 + i * lh + j); cx += ctx.measureText(ch).width;
       }
     });
     ctx.restore(); ctx.textBaseline = 'alphabetic';
@@ -68,14 +69,14 @@ class Scene {
     if (this.t < t0) return;
     const k = ease((this.t - t0) / 0.35), { W, H } = this;
     ctx.save(); ctx.translate(W / 2, H * 0.24); ctx.scale(0.6 + k * 0.4, 0.6 + k * 0.4); ctx.globalAlpha = this.K() * k; ctx.textAlign = 'center';
-    ctx.font = `${Math.round(H / 12)}px ${HD}`; ctx.lineWidth = 6; ctx.strokeStyle = '#140404'; ctx.strokeText(big, 0, 0); ctx.fillStyle = col; ctx.fillText(big, 0, 0);
-    if (small) { ctx.font = `bold ${Math.round(H / 26)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeText(small, 0, H / 16); ctx.fillStyle = '#fff'; ctx.fillText(small, 0, H / 16); }
+    ctx.font = `${Math.round(H / 12)}px ${HD}`; ctx.lineWidth = 6; ctx.strokeStyle = '#140404'; ctx.strokeText(big, 0, 0); ctx.fillStyle = col; itext(ctx, big, 0, 0);
+    if (small) { ctx.font = `bold ${Math.round(H / 26)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeText(small, 0, H / 16); ctx.fillStyle = '#fff'; itext(ctx, small, 0, H / 16); }
     ctx.restore();
   }
   end(ctx) {
     const { W, H } = this, K = this.K(); ctx.globalAlpha = 1;
     const bh = Math.round(H * 0.12 * K); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (bh > 10 && this.t > 0.6 && this.t < this.dur - 0.5) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
+    if (bh > 10 && this.t > 0.6 && this.t < this.dur - 0.5) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; itext(ctx, 'SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
   }
   // Dacius with the head drawn separately so it can nod
   dacius(ctx, x, y, sc, { frame = 0, flip = false, nod = 0, phones = false } = {}) {
@@ -119,7 +120,7 @@ export class HellCut extends Scene {
     const pg = ctx.createLinearGradient(0, gy - gh, 0, gy); pg.addColorStop(0, '#ffcf4a'); pg.addColorStop(0.5, '#ff5a1a'); pg.addColorStop(1, '#6a0a04');
     ctx.fillStyle = pg; ctx.beginPath(); ctx.moveTo(gx - gw / 2, gy); ctx.lineTo(gx - gw / 2, gy - gh + gw / 2); ctx.arc(gx, gy - gh + gw / 2, gw / 2, Math.PI, 0); ctx.lineTo(gx + gw / 2, gy); ctx.fill();
     ctx.globalAlpha = this.K() * (0.5 + Math.sin(t * 8) * 0.2); ctx.fillStyle = '#fff2a0'; ctx.fillRect(gx - gw * 0.18, gy - gh * 0.7, gw * 0.36, gh * 0.7); ctx.globalAlpha = this.K();
-    ctx.font = `${Math.round(H / 22)}px ${HD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#140404'; ctx.fillText('HELL', gx, gy - gh - 18);
+    ctx.font = `${Math.round(H / 22)}px ${HD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#140404'; itext(ctx, 'HELL', gx, gy - gh - 18);
     this.floor(ctx, '#2a0e08', '#5a2418');
     this.sparks(ctx);
     this.shaken(ctx);
@@ -167,7 +168,7 @@ export class BruteCut extends Scene {
     const dx = W * 0.27, jolt = t > 1.25 && t < 1.55 ? -Math.sin((t - 1.25) / 0.3 * Math.PI) * 8 * sc : 0;
     this.shadow(ctx, dx, 9 * sc);
     this.dacius(ctx, dx + (t > 3.15 ? -(t - 3.15) * 30 : 0), gy + jolt, sc, {});
-    if (t > 1.25 && t < 2.0) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; ctx.fillText('!!', dx, gy - 40 * sc + jolt); }
+    if (t > 1.25 && t < 2.0) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; itext(ctx, '!!', dx, gy - 40 * sc + jolt); }
     ctx.restore();
     if (t >= 1.7 && t < 3.15) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, 'Ah shiiiiiiiiiiii—', 1.7, 12, 1 + (t - 1.7) * 1.2);
     if (t >= 3.15 && t < 3.22) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
@@ -205,7 +206,7 @@ export class CdCut extends Scene {
     this.shadow(ctx, dx, 9 * sc);
     this.dacius(ctx, dx, gy + (onBeat ? Math.round(nod * 0.25) : 0), sc, { nod, phones: true });
     // floating notes
-    if (onBeat) { ctx.font = `bold ${6 * sc}px Rubik, sans-serif`; ctx.textAlign = 'center'; for (let i = 0; i < 4; i++) { const k = (t * 0.6 + i / 4) % 1; ctx.globalAlpha = this.K() * (1 - k); ctx.fillStyle = ['#7ad8ff', '#c08aff', '#ffcf4a', '#ff7ab0'][i]; ctx.fillText('♪♫♬♩'[i], dx + Math.sin(k * 6 + i) * 18 * sc / 2 + (i - 1.5) * 10, gy - 40 * sc - k * 50); } ctx.globalAlpha = this.K(); }
+    if (onBeat) { ctx.font = `bold ${6 * sc}px Rubik, sans-serif`; ctx.textAlign = 'center'; for (let i = 0; i < 4; i++) { const k = (t * 0.6 + i / 4) % 1; ctx.globalAlpha = this.K() * (1 - k); ctx.fillStyle = ['#7ad8ff', '#c08aff', '#ffcf4a', '#ff7ab0'][i]; itext(ctx, '♪♫♬♩'[i], dx + Math.sin(k * 6 + i) * 18 * sc / 2 + (i - 1.5) * 10, gy - 40 * sc - k * 50); } ctx.globalAlpha = this.K(); }
     // the CD, spinning
     const cx = W * 0.66, cy = gy - 26 * sc, r = 17 * sc;
     const ps = ease(t / 0.6);
@@ -214,7 +215,7 @@ export class CdCut extends Scene {
     if (g) { ['#d8d8e0', '#ff9ad0', '#9ae0ff', '#fff2a0', '#c0a0ff', '#d8d8e0'].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c)); ctx.fillStyle = g; } else ctx.fillStyle = '#d0d0e0';
     ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#140404'; ctx.stroke();
     ctx.fillStyle = '#140a24'; ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(r * 0.3)}px ${HD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('DAVID C', 0, -r * 0.27);
+    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(r * 0.3)}px ${HD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; itext(ctx, 'DAVID C', 0, -r * 0.27);
     ctx.fillStyle = '#d8d8e0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, TAU); ctx.fill(); ctx.textBaseline = 'alphabetic';
     ctx.restore();
     ctx.restore();
@@ -229,7 +230,7 @@ export class CdCut extends Scene {
     if (t > 0.6 && t < 4.6) { // now-playing tag under the disc
       ctx.globalAlpha = this.K() * ease((t - 0.6) / 0.3); ctx.textAlign = 'center';
       ctx.font = `bold ${Math.round(H / 30)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeStyle = '#140404';
-      ctx.strokeText('▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18); ctx.fillStyle = '#7ad8ff'; ctx.fillText('▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18);
+      ctx.strokeText('▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18); ctx.fillStyle = '#7ad8ff'; itext(ctx, '▶ NOW PLAYING: DAVID C', cx, cy + r + H / 18);
       ctx.globalAlpha = this.K();
     }
     this.title(ctx, 4.65, 'THE DROP', 'David C just hit every demon in hell', '#fff2a0');

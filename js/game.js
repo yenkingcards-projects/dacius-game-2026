@@ -1,4 +1,5 @@
 // The run: 3 levels (4:30 kill-quota, 4:30 kill-quota, 10 min boss), cards, rage, ducks, Scorchmaw.
+import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
@@ -20,6 +21,7 @@ import { WEAPONS, heroWeapons, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
+import { warpSprite } from './rig.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
 // Auto-pick order at the end of a level: rarer is better; a snack only counts when you are hurt.
@@ -585,8 +587,8 @@ export class Game {
     }
     // camera
     const k = 1 - Math.exp(-dt * 8);
-    const B = this.L.arena && this.boss, bk = B ? 0.35 : 0; // arena: frame the boss too
-    this.cam.x = lerp(this.cam.x, B ? lerp(p.x, B.x, bk) : p.x, k); this.cam.y = lerp(this.cam.y, (B ? lerp(p.y, B.y - 16, bk) : p.y) - 8 - p.zs, k);
+    const B = this.L.arena && this.boss, bk = B ? 0.35 : 0, by = B ? 0.55 : 0; // arena: frame the boss too (more in y, so the HUD never hides its head)
+    this.cam.x = lerp(this.cam.x, B ? lerp(p.x, B.x, bk) : p.x, k); this.cam.y = lerp(this.cam.y, (B ? lerp(p.y, B.y - 24, by) : p.y) - 8 - p.zs, k);
     this.zHint = null;
     this.shake = Math.max(0, this.shake - dt * 20); this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
   }
@@ -1820,7 +1822,7 @@ export class Game {
       } else if (k.k === 'ing') {
         const g = INGREDIENTS[k.id], b = Math.sin(t * 4 + k.x) * 1.5, c = RARITY[g.rar].color;
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c + '50'; ctx.beginPath(); ctx.arc(k.x, y - 5 + b, g.rar === 'common' ? 6 : 8 + Math.sin(t * 6) * 1.5, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-        ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.icon, k.x, y - 1 + b);
+        ctx.font = '9px sans-serif'; ctx.textAlign = 'center'; itext(ctx, g.icon, k.x, y - 1 + b);
       } else spr(ctx, k.k, k.x, y + 3 + (k.k === 'heart' ? Math.sin(t * 5) : 0));
     }
     // duck airstrike: shadows grow, ducks fall
@@ -1854,7 +1856,7 @@ export class Game {
       } else if (o.k === 'sedan') {
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(o.x, y, 17, 4, 0, 0, TAU); ctx.fill();
         drawSedan(ctx, o.x, y, 1);
-        ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.3; ctx.fillStyle = '#e0e4ec'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔑', o.x, y - 18); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.3; ctx.fillStyle = '#e0e4ec'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '🔑', o.x, y - 18); ctx.globalAlpha = 1;
       } else spr(ctx, o.k, o.x, y + 2, o.used ? 1 : 0);
     }
     drawPuzzles(this, ctx, vis);
@@ -1864,7 +1866,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!vis(e.x, e.y, e.boss ? 120 : 40)) continue;
       dl.push(e);
-      const rx = e.arena ? e.r * 1.3 : e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); ctx.moveTo(e.x + rx, ey); ctx.ellipse(e.x, ey, rx, rx * 0.4, 0, 0, TAU);
+      const rx = e.arena ? e.r * 1.7 : e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); ctx.moveTo(e.x + rx, ey); ctx.ellipse(e.x, ey, rx, rx * 0.4, 0, 0, TAU);
     }
     const py = p.y - p.zs;
     ctx.moveTo(p.x + 8, py); ctx.ellipse(p.x, py, p.car > 0 ? 17 : 8, p.car > 0 ? 4 : 3, 0, 0, TAU);
@@ -1882,7 +1884,7 @@ export class Game {
     Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t))); this._rt = t;
     for (const b of this.bullets) if (b.look) spr(ctx, 'b_' + b.look, b.x, b.y - b.z + 4, 0, b.vx < 0);
     ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center';
-    for (const wk of this.walkers) { ctx.globalAlpha = Math.min(1, wk.t); spr(ctx, wk.spr, wk.x, wk.y - zt(wk.x, wk.y), Math.floor(t * 6) % 2, wk.vx < 0, false, wk.sc); ctx.fillStyle = '#ff9ad0'; ctx.fillText('♥', wk.x, wk.y - zt(wk.x, wk.y) - 26 + Math.sin(t * 5) * 2); }
+    for (const wk of this.walkers) { ctx.globalAlpha = Math.min(1, wk.t); spr(ctx, wk.spr, wk.x, wk.y - zt(wk.x, wk.y), Math.floor(t * 6) % 2, wk.vx < 0, false, wk.sc); ctx.fillStyle = '#ff9ad0'; itext(ctx, '♥', wk.x, wk.y - zt(wk.x, wk.y) - 26 + Math.sin(t * 5) * 2); }
     ctx.globalAlpha = 1;
     for (const al of this.allies) { const a = t * 1.8 + al.a; spr(ctx, 'friend', p.x + Math.cos(a) * 46, py + Math.sin(a) * 30, Math.floor(t * 8) % 2, Math.cos(a + 1.57) < 0); }
     // orbit ducks
@@ -1915,7 +1917,7 @@ export class Game {
       ctx.globalAlpha = Math.min(1, T.life * 3);
       if (T.big) ctx.font = 'bold 13px Rubik, sans-serif';
       const y = T.y - (T.z || 0);
-      ctx.fillStyle = '#000'; ctx.fillText(T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; ctx.fillText(T.s, T.x, y);
+      ctx.fillStyle = '#000'; itext(ctx, T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; itext(ctx, T.s, T.x, y);
       if (T.big) ctx.font = 'bold 9px Rubik, sans-serif';
     }
     ctx.globalAlpha = 1;
@@ -1931,7 +1933,7 @@ export class Game {
       const a = Math.atan2(ty - p.y, tx - p.x), ex = clamp(W / 2 + Math.cos(a) * W, 16, W - 16), ey = clamp(H / 2 + Math.sin(a) * H, 22, H - 16);
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(1, -7); ctx.lineTo(1, 7); ctx.fill();
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.fill(); ctx.restore();
-      ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText(label, ex - Math.cos(a) * 9, ey - Math.sin(a) * 9 + 5);
+      ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; itext(ctx, label, ex - Math.cos(a) * 9, ey - Math.sin(a) * 9 + 5);
     };
     let best = null, bd = 1e9;
     for (const k of this.pickups) if (k.k === 'duck') { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < bd) { bd = d; best = k; } }
@@ -1961,8 +1963,8 @@ export class Game {
     if (this.golden) dot(this.golden.x, this.golden.y, '#ffd23a', 2);
     if (this.boss) dot(this.boss.x, this.boss.y, '#ff3a1a', 2.5);
     dot(this.p.x, this.p.y, Math.sin(t * 8) > -0.3 ? '#fff' : '#6aff5a', 1.5);
-    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#000'; ctx.fillText(`${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw + 1, y0 + mh + 10);
-    ctx.fillStyle = '#cfe8ff'; ctx.fillText(`${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw, y0 + mh + 9);
+    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#000'; itext(ctx, `${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw + 1, y0 + mh + 10);
+    ctx.fillStyle = '#cfe8ff'; itext(ctx, `${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw, y0 + mh + 9);
   }
   queueCut(make, done = () => {}) { this.cutQ.push({ make, done }); }
   playCut(c) { return new Promise((res) => { c.onDone = res; this.cut = c; document.body.classList.add('cut'); }); }
@@ -2135,7 +2137,9 @@ export class Game {
     if (e.prop) return drawPylon(this, ctx, e, t);
     if (e.boss) {
       if (e.enraged || e.phase >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.18)'; ctx.beginPath(); ctx.arc(e.x, e.y - 50, 60, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
-      spr(ctx, e.spr, e.x, e.y - e.fly + bob, Math.floor(t * 4) % 2, false, e.flash > 0);
+      const fi = Math.floor(t * 4) % S[e.spr].f.length, A = ctx.globalAlpha;
+      warpSprite(ctx, e, S[e.spr].f[fi][0], e.x, e.y - e.fly + bob, t, e.flash > 0);
+      if (e.flash > 0) { ctx.globalAlpha = A * 0.55; warpSprite(ctx, e, S[e.spr].wf[fi][0], e.x, e.y - e.fly + bob, t, true); ctx.globalAlpha = A; } // same pose, part white: you can still see him under constant fire
       return;
     }
     const y = e.y - (e.zs || 0);
@@ -2151,20 +2155,20 @@ export class Game {
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,210,60,${0.25 + Math.sin(t * 8) * 0.08})`; ctx.beginPath(); ctx.arc(e.x, y - 16, 22, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
       spr(ctx, 'golden', e.x, y, fr, flip, e.flash > 0);
       ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(e.x - 6, y - 32); ctx.lineTo(e.x - 6, y - 38); ctx.lineTo(e.x - 3, y - 35); ctx.lineTo(e.x, y - 39); ctx.lineTo(e.x + 3, y - 35); ctx.lineTo(e.x + 6, y - 38); ctx.lineTo(e.x + 6, y - 32); ctx.fill();
-      if (st) { ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', e.x + Math.sin(t * 6) * 6, y - 42); }
-      else if (e.slowT > 0) { ctx.fillStyle = '#9ae0ff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SLOWED', e.x, y - 42); }
+      if (st) { ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '💫', e.x + Math.sin(t * 6) * 6, y - 42); }
+      else if (e.slowT > 0) { ctx.fillStyle = '#9ae0ff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, 'SLOWED', e.x, y - 42); }
       return;
     } else {
       if (e.wind > 0) { // lunge telegraph: red wedge on the ground and a "!"
         const r0 = 30 + e.r * 2, k = 1 - e.wind / (e.type === 'brute' ? 0.6 : 0.42);
         ctx.globalAlpha = 0.18 + 0.3 * k; ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(e.x, y); ctx.arc(e.x, y, r0 * (0.5 + 0.5 * k), e.la - 0.45, e.la + 0.45); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-        ctx.fillStyle = '#ff3a2a'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', e.x, y - e.fly - S[e.spr].h * e.scale - 6);
+        ctx.fillStyle = '#ff3a2a'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '!', e.x, y - e.fly - S[e.spr].h * e.scale - 6);
       }
       if (e.elite) { ctx.strokeStyle = `hsl(${(t * 200) % 360},100%,60%)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(e.x, y, e.r + 3, (e.r + 3) * 0.45, 0, 0, TAU); ctx.stroke(); }
       const frz = e.frz > t0;
       spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale);
-      if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
-      if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
+      if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
+      if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
     }
     if (e.burnT > 0 && Math.random() < 0.15) this.spark(e.x, e.y - e.hy, 1, '#ff7a1a', 15, 0.3, 2, true, -40);
     if (e.hp < e.maxHp || e.elite || e.rift || e.v) {
