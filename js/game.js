@@ -203,7 +203,7 @@ export class Game {
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
-    this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
+    this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.gad = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.corners = null; this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.shake = 0; this.hurtFlash = 0; this.target = null; this.targetT = 0;
@@ -377,6 +377,30 @@ export class Game {
     UI.banner(`⬇️ FLOOR ${i + 1}`, L.boss ? `${BOSSES[L.boss].short} waits on this floor` : `Slay ${L.quota} · ${nb === 1 ? 'boss next floor' : `boss in ${nb} floors`}`, 2200, L.boss ? 'dragon' : '');
     this.busy = false;
   }
+  // Between levels: pick a road. Each one gives something and costs something.
+  async crossroads() {
+    const p = this.p, cur = CH.words.currency, cost = 12, top = (n, rars) => {
+      const out = [];
+      for (let k = 0; k < 8 && out.length < n; k++) for (const c of offer(this, 8, 4, true)) if (rars.includes(c.rar) && !out.includes(c) && c.id !== 'surge') out.push(c);
+      return out.slice(0, n);
+    };
+    const roads = [
+      { id: 'road_hard', rar: 'road', icon: '🔥', name: 'The Hard Road', desc: 'Pick an Epic or Legendary card now. Demons get +12% HP for the rest of the run.' },
+      { id: 'road_rest', rar: 'road', icon: '⛲', name: 'Healing Spring', desc: 'Heal to full and +20 max HP. No card.' },
+      { id: 'road_coin', rar: 'road', icon: '🪙', name: 'Coin Flip', desc: 'Heads: a free Legendary card. Tails: a random Hell Modifier is added.' },
+    ];
+    if (this.scales >= cost) roads.push({ id: 'road_shop', rar: 'road', icon: '🛒', name: 'Wandering Trader', desc: `Pay ${cost} ${cur.many} ${cur.icon} to pick 1 of 4 Rare-or-better cards.` });
+    const r = save.autoPick ? (p.hp < p.maxHp * 0.6 ? roads[1] : roads[0]) : await UI.chooseCard({ title: '🛤️ Crossroads', sub: 'Pick your road to the next level', cards: roads });
+    if (!r) return;
+    if (save.autoPick) UI.toast(`🛤️ ${r.icon} ${r.name}`);
+    const grab = async (cards, title) => { if (!cards.length) return; const c = save.autoPick ? cards[0] : await UI.chooseCard({ title, cards, levels: cards.map((x) => this.owned[x.id] || 0) }); if (c) await this.take(c, save.autoPick); };
+    if (r.id === 'road_hard') { this.mod.hpMul *= 1.12; await grab(top(3, ['epic', 'legendary']), '🔥 The Hard Road'); }
+    else if (r.id === 'road_rest') { p.maxHp += 20; this.heal(p.maxHp, true); this.ring(p.x, p.y, 60, '#7affb0'); sfx.heart(); }
+    else if (r.id === 'road_coin') {
+      if (Math.random() < 0.5) { UI.banner('🪙 HEADS!', 'A free Legendary card', 1600, 'win'); await grab(top(1, ['legendary']).concat(top(1, ['epic'])).slice(0, 1), '🪙 Heads!'); }
+      else { const m = modOffer(this, 1)[0]; UI.banner('🪙 TAILS…', m ? `${m.icon} ${m.name}` : 'Lucky, nothing bad left', 1800, 'rage'); if (m) await this.take(m, true); }
+    } else if (r.id === 'road_shop') { this.scales -= cost; await grab(top(4, ['rare', 'epic', 'legendary']), '🛒 Wandering Trader'); }
+  }
   async interlude(i) {
     this.busy = true;
     if (this.L.deep) { // no talking down here: a breather, and a boon after each boss
@@ -398,6 +422,7 @@ export class Game {
     const c = await UI.chooseCard({ title: '👑 Royal Boon', cards: royalOffer(this, 3) });
     await this.take(c);
     if (!this.noInterludeHeal) this.heal(this.p.maxHp * 0.3, true);
+    await this.crossroads();
     this.busy = false;
   }
   // Rare hidden lore: after a Dacius Hell Run win, sometimes a flashback to the day he got Gerald.
@@ -554,6 +579,7 @@ export class Game {
     if (this.L.arena) updateArenaFx(this, dt);
     this.updateWeapons(dt);
     this.updateBullets(dt);
+    if (this.gad.length) this.updateGadgets(dt);
     this.updateShots(dt);
     this.updateEBullets(dt);
     this.updatePickups(dt);
@@ -903,7 +929,7 @@ export class Game {
 
   // ───────── enemies ─────────
   updateEnemies(dt) {
-    const p = this.p, W = this.world, sl = this.slow * this.mod.haste, kd = Math.exp(-dt * 9), now = this.time;
+    const p = this.p, W = this.world, sl = this.slow * this.mod.haste, kd = Math.exp(-dt * 9), now = this.time, dc = this.gad.find((g) => g.k === 'decoy');
     { const p0 = this.p, cs = p0.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) / 74; this.chase = clamp(1 + (cs - 1) * 0.85, 1, 1.6); } // enemies speed up when you do
     for (const e of this.enemies) {
       if (e.dead) continue;
@@ -923,7 +949,8 @@ export class Game {
       if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (!H.wp && hd < e.r + (H.r || 16)) { vx = vy = 0; this.lanes ? laneHit(this, e, H) : raidCore(this, e); } }
       const f = !H && !e.fly && d > 20 && W.steer(e.x, e.y);
       if (!H) { if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; } }
-      let s = e.spd * sl * (H ? 1 : this.chase * (d > this.viewR ? 1.35 : 1)); // fast builds get chased; stragglers off-screen catch up
+      if (dc && !H && !e.boss) { const ddx = dc.x - e.x, ddy = dc.y - e.y, dd = Math.hypot(ddx, ddy) || 1; if (dd < 260) { vx = ddx / dd; vy = ddy / dd; } } // the decoy wins
+      let s = e.spd * sl * (H ? 1 : this.chase * (d > this.viewR ? 1.35 : 1)) * (e.slowE > now ? 0.6 : 1); // fast builds get chased; stragglers off-screen catch up
       // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
       if (e.lunge) {
         e.lungeCd -= dt;
@@ -1504,6 +1531,7 @@ export class Game {
   meleeAfter(n, fin, reach, pm) {
     const p = this.p;
     if (p.mLeech) this.heal(Math.min(n, 4) * p.mLeech, true);
+    if (fin && this.wpn.crumbs) { this.heal(3, true); this.spark(p.x, p.y - 8, 5, '#e0a050', 50, 0.4, 2, true); }
     if (fin && p.mWave) {
       const ca = Math.cos(p.aim), sa = Math.sin(p.aim), ids = new Set();
       for (let k = 1; k <= 3; k++) { const x = p.x + ca * (reach + k * 18), y = p.y + sa * (reach + k * 18); this.meleeHit(x, y, 14 + 3 * p.mWave, p.baseDmg * 1.6 * p.mWave * pm, 90, { ids, quiet: true }); this.ring(x, y, 12 + 3 * p.mWave, '#ffe7a0'); }
@@ -1549,6 +1577,7 @@ export class Game {
       this.hurt(e, dmg, { canCrit: true, forceCrit: o.crit, kb, kbA: Math.atan2(dy, dx), noText: o.quiet && Math.random() < 0.6, melee: true });
       if (this.wpn.zap && !e.boss && Math.random() < 0.4) this.zap(e, dmg * 0.5);
       if (p.burn && !e.dead) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
+      if (this.wpn.slow && !e.boss) e.slowE = this.time + 1.5;
     };
     this.near(x, y, r + 30, hit);
     if (this.boss && !this.boss.dead) hit(this.boss);
@@ -1781,11 +1810,17 @@ export class Game {
     else if (sk === 'helpers') { this.clap(110 * p.area, D * 7, 2.2); this.heal(p.maxHp * 0.12 * pw); this.ring(p.x, p.y, 110 * p.area, col); }
   }
   // F: weapon special
-  special() {
+  special(roll) {
     const p = this.p, W = WEAPONS[this.weapon], a = this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a);
-    p.specCdT = W.spec.cd * p.specMul; this.skT = this.time + 0.8;
-    this.text(p.x, p.y - 34, 0, '#ffe07a', true, W.spec.icon + ' ' + W.spec.name);
-    const sk = W.spec.kind;
+    if (!roll) { p.specCdT = W.spec.cd * p.specMul; this.skT = this.time + 0.8; this.text(p.x, p.y - 34, 0, '#ffe07a', true, W.spec.icon + ' ' + W.spec.name); }
+    const sk = roll || W.spec.kind;
+    if (sk === 'gamble') { // Lucky Dice: roll for a random skill
+      const r = pick([['turret', '🤖 Turret'], ['vortex', '🌪️ Tornado'], ['decoy', '🦆 Decoy'], ['nova', '✨ Nova'], ['stun', '💫 Stun'], ['grenade', '💣 Grenades']]);
+      this.text(p.x, p.y - 46, 0, '#ffffff', true, '🎲 ' + r[1]); sfx.card(); return this.special(r[0]);
+    }
+    if (sk === 'decoy') { this.gad.push({ k: 'decoy', x: p.x, y: p.y, t: 4, col: '#ffe14a' }); sfx.quack(); return; }
+    if (sk === 'turret') { this.gad.push({ k: 'turret', x: p.x, y: p.y, t: 6, ft: 0, col: '#9ad0ff' }); sfx.dash(); return; }
+    if (sk === 'vortex') { this.gad.push({ k: 'vortex', x: p.x + ca * 80, y: p.y + sa * 80, t: 1.3, col: W.color }); sfx.dash(); return; }
     if (sk === 'shot') { const S = W.spec; this.skillShot({ a: this.shotAngle(), sp: S.sp, range: S.range, r: S.r, dmg: p.baseDmg * S.dmg, col: W.color, fx: S.fx, bounce: S.bounce || 0, cd: 'spec' }); }
     else if (sk === 'noscope') { for (let r = 0; r < 2; r++) for (let k = 0; k < 20; k++) this.bullet(p.x, p.y - 11, (k / 20) * TAU + r * 0.15, 1.6, p.zs, true); p.spin = 0.4; this.shake = 4; sfx.boom(); }
     else if (sk === 'trick') { for (let k = 0; k < 6; k++) this.bullet(p.x, p.y - 11, a + (k - 2.5) * 0.2, 2.2, p.zs, false, { bounce: 4 }); p.muzzle = 0.15; sfx.boom(); }
@@ -1910,8 +1945,35 @@ export class Game {
     if (this.bullets.length > 400) return;
     const p = this.p, B = this.wpn.bullet || {};
     const look = o.look || B.look, sp = (!o.look && B.sp) || (look === 'book' || look === 'ball' || look === 'spark' ? 250 : look === 'card' ? 300 : 340);
-    this.bullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: p.baseDmg * mul, pierce: o.pierce ?? p.pierce, life: p.range * (p.lv > 0 ? 1.2 : 1) / (sp * 0.88), hits: null, z, crit,
-      look, col: o.look ? null : B.col, bw: B.w, arrow: B.arrow && !o.look, home: B.home, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce, sk: this.skT > this.time });
+    const life = p.range * (p.lv > 0 ? 1.2 : 1) / (sp * 0.88);
+    this.bullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: p.baseDmg * mul, pierce: o.pierce ?? (B.rang ? 99 : p.pierce), life, life0: life, hits: null, z, crit,
+      look, col: o.look ? null : B.col, bw: B.w, arrow: B.arrow && !o.look, home: B.home, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce, sk: this.skT > this.time,
+      boom: B.boom, rang: B.rang, slow: B.slow, dice: B.dice, rt: 0 });
+  }
+  // gadgets from the newer specials: a decoy demons chase, a little turret, a tornado that pulls foes in
+  updateGadgets(dt) {
+    const p = this.p, G = this.gad;
+    for (let i = G.length - 1; i >= 0; i--) {
+      const g = G[i]; g.t -= dt;
+      if (g.k === 'turret') {
+        g.ft -= dt;
+        if (g.ft <= 0) {
+          g.ft = 0.28; let best = null, bd = 230 * 230;
+          this.near(g.x, g.y, 230, (e) => { if (e.dead || e.golden) return; const d2 = (e.x - g.x) ** 2 + (e.y - g.y) ** 2; if (d2 < bd) { bd = d2; best = e; } });
+          if (best) this.bullet(g.x, g.y - 14, Math.atan2(best.y - best.hy - (g.y - 14), best.x - g.x), 0.8, p.zs, false, { look: 'spark' });
+        }
+      } else if (g.k === 'vortex') {
+        this.near(g.x, g.y, 120, (e) => { if (e.boss || e.golden || e.dead) return; const dx = g.x - e.x, dy = g.y - e.y, d = Math.hypot(dx, dy); if (d < 120 && d > 6) { e.kx += (dx / d) * 700 * dt; e.ky += (dy / d) * 700 * dt; } });
+        if (Math.random() < 0.6) this.spark(g.x + rand(-40, 40), g.y + rand(-30, 30), 1, g.col, 0, 0.4, 2, true);
+      }
+      if (g.t > 0) continue;
+      if (g.k !== 'turret') { // the decoy pops, the tornado blows apart
+        const R = (g.k === 'vortex' ? 70 : 64) * p.area;
+        this.meleeHit(g.x, g.y, R, p.baseDmg * (g.k === 'vortex' ? 9 : 8), 220, { crit: true });
+        this.ring(g.x, g.y, R, g.col); this.burst(g.x, g.y - 8, 18, g.col, 140, 0.5); this.shake = Math.max(this.shake, 4); sfx.boom();
+      }
+      G.splice(i, 1);
+    }
   }
   updateBullets(dt) {
     const p = this.p, W = this.world, boss = this.boss;
@@ -1922,6 +1984,11 @@ export class Game {
         const want = Math.atan2(tg.y - (tg.hy || 0) - b.y, tg.x - b.x), a = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy), na = a + clamp(angDiff(want, a), -5 * dt, 5 * dt);
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
+      if (b.rang) { // boomerang: halfway out it turns round, can hit everything again, and flies home
+        b.rt += dt;
+        if (!b.back && b.life < b.life0 * 0.5) { b.back = true; b.hits = null; }
+        if (b.back) { const dx = p.x - b.x, dy = p.y - 11 - b.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(b.vx, b.vy); b.vx = dx / d * sp; b.vy = dy / d * sp; b.life = d < 14 || b.rt > 3 ? 0 : Math.max(b.life, 0.1); }
+      }
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       b.z += (W.hAt(b.x, b.y + 11) * LH - b.z) * Math.min(1, dt * 5);
       let dead = b.life <= 0;
@@ -1931,9 +1998,13 @@ export class Game {
           if (b.hits && b.hits.includes(e.id)) return;
           const dx = e.x - b.x, dy = e.y - e.hy - b.y;
           if (dx * dx + dy * dy > (e.r + 3) ** 2) return;
+          let dm = b.dmg, fc = b.crit, six = false;
+          if (b.dice) { const r = 1 + ((Math.random() * 6) | 0); dm *= r / 3.5; six = r === 6; if (six) { fc = true; this.text(e.x, e.y - e.hy - 14, 0, '#ffe07a', true, '🎲 6!'); } }
           this._bulletKill = true;
-          this.hurt(e, b.dmg, { canCrit: true, forceCrit: b.crit, kb: 25 * p.kbMul, kbA: Math.atan2(b.vy, b.vx) });
+          this.hurt(e, dm, { canCrit: true, forceCrit: fc, kb: 25 * p.kbMul, kbA: Math.atan2(b.vy, b.vx) });
           this._bulletKill = false;
+          if (b.slow && !e.boss) e.slowE = this.time + 1.2;
+          if (b.boom || six) { const R = (b.boom || 26) * p.area; this.meleeHit(b.x, b.y + 11, R, dm * 0.7, 90, { quiet: true, ids: new Set([e]) }); this.ring(b.x, b.y + 11, R, b.boom ? '#ffe14a' : '#ffffff'); if (b.boom) { this.burst(b.x, b.y, 6, '#ffe14a', 80, 0.35); dead = true; return true; } }
           if (this.wpn.zap && Math.random() < 0.35) this.zap(e, b.dmg * 0.6);
           if (p.burn) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
           sfx.hit();
@@ -2083,6 +2154,18 @@ export class Game {
       const z = zt(d.x, d.y), k = d.t / 0.5, gy = d.y - z;
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(d.x, gy, 10 * (1 - k * 0.6), 4 * (1 - k * 0.6), 0, 0, TAU); ctx.fill();
       spr(ctx, d.spr || 'bomb', d.x, gy - k * 110, 0, d.x & 1);
+    }
+    for (const g of this.gad) {
+      const gy = g.y - zt(g.x, g.y);
+      if (g.k === 'vortex') {
+        ctx.strokeStyle = g.col; ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) { const r = 14 + ((t * 2 + k / 3) % 1) * 60; ctx.globalAlpha = 1 - r / 80; ctx.beginPath(); ctx.ellipse(g.x, gy, r, r * 0.55, t * 4 + k, 0.4, 4.6); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(g.x, gy, 10, 4, 0, 0, TAU); ctx.fill();
+        spr(ctx, g.k === 'decoy' ? 'gad_decoy' : 'gad_turret', g.x, gy + Math.sin(t * 6) * (g.k === 'decoy' ? 1 : 0), 0, false);
+        if (g.t < 1 && g.k === 'decoy' && ((t * 10) | 0) % 2) { ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g.x, gy - 12, 16, 0, TAU); ctx.stroke(); }
+      }
     }
     // room props, relics, the sedan
     for (const o of this.props) {

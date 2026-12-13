@@ -53,9 +53,9 @@ export const head = (title, right = '') => `<div class="phead"><h2 class="ptitle
 export const chip = (body, cls = '') => `<span class="chip ${cls}">${body}</span>`;
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
-const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
+const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', deal: '⚖️ Trade-off', road: '🛤️ Crossroads', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 // the colour of the sky behind a card's picture when no skill tree sets it
-const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', meal: '#7ab040' };
+const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', deal: '#18a088', road: '#3a9a5a', meal: '#7ab040' };
 export function cardHTML(c, i, lv = 0) {
   const tree = c.tree ? treeInfo(c.tree) : null, pick = c.rar === 'tree' || c.rar === 'weapon';
   const kind = pick ? (c.rar === 'tree' ? 'Skill tree' : 'Weapon') : tree ? `${tree.name} · tier ${c.tier}` : RL[c.rar] || '';

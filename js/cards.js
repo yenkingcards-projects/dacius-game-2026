@@ -237,6 +237,16 @@ export const CARDS = [
     // ── DRAGON'S MAW EXCLUSIVES (only offered on boss levels) ──
   { id: 'scalebreaker', rar: 'epic', max: 3, boss: true, icon: '🐲', name: 'Scalebreaker', desc: '+35% damage to dragons and whelps', apply: (G, p) => { p.dragonDmg = (p.dragonDmg || 1) * 1.35; } },
   // ── HELL MODIFIERS (drawn at the start of every level) ──
+  // ⚖️ Trade-offs: a big upside with a real cost. One of each, three per run at most, from level 3 on.
+  { id: 'deal_heavy', rar: 'deal', max: 1, icon: '🐘', name: 'Heavy Hitter', desc: '+60% damage. −30% attack speed.', apply: (G, p) => { p.dmgMul *= 1.6; p.fireRate *= 0.7; } },
+  { id: 'deal_feather', rar: 'deal', max: 1, icon: '🪶', name: 'Featherweight', desc: '+25% move speed and dash 30% sooner. −25% max HP.', apply: (G, p) => { p.speed *= 1.25; p.dashCd *= 0.7; p.maxHp *= 0.75; } },
+  { id: 'deal_turtle', rar: 'deal', max: 1, icon: '🐢', name: 'Turtle Shell', desc: '+4 armour and +40 max HP. −20% move speed.', apply: (G, p) => { p.armor += 4; p.maxHp += 40; G.heal(40, true); p.speed *= 0.8; } },
+  { id: 'deal_allin', rar: 'deal', max: 1, icon: '🎰', name: 'All In', desc: 'Every level-up shows 1 more card. Demons get +25% HP.', apply: (G, p) => { p.luck++; G.mod.hpMul *= 1.25; } },
+  { id: 'deal_magnet', rar: 'deal', max: 1, icon: '🧲', name: 'Treasure Magnet', desc: 'Pickup range ×2.5 and +30% XP. −15% damage.', apply: (G, p) => { p.pickup *= 2.5; p.xpMul *= 1.3; p.dmgMul *= 0.85; } },
+  { id: 'deal_overclock', rar: 'deal', max: 1, icon: '⚡', name: 'Overclock', desc: 'Special, dash and E come back 35% faster. −25% max HP.', apply: (G, p) => { p.specMul *= 0.65; p.dashCd *= 0.65; p.burstCd *= 0.65; p.maxHp *= 0.75; } },
+  { id: 'deal_patience', rar: 'deal', max: 1, gun: true, icon: '🎯', name: 'Patience', desc: '+20% crit chance and +25% range. −20% move speed.', apply: (G, p) => { p.crit += 0.2; p.range *= 1.25; p.speed *= 0.8; } },
+  { id: 'deal_brawl', rar: 'deal', max: 1, melee: true, icon: '🥊', name: 'Brawler\'s Oath', desc: '+45% damage and every swing heals you a little. You take 25% more damage.', apply: (G, p) => { p.dmgMul *= 1.45; p.mLeech += 0.5; G.mod.dmgTaken *= 1.25; } },
+  { id: 'deal_lone', rar: 'deal', max: 1, icon: '🐺', name: 'Lone Wolf', desc: '+35% damage. Orbiting buddies never show up in your cards again.', apply: (G, p) => { p.dmgMul *= 1.35; G.lone = true; } },
   { id: 'm_meteor', rar: 'mod', max: 1, icon: '☄️', name: 'Meteor Shower', desc: 'Meteors rain down on everyone. +25% XP.', apply: (G) => { G.mod.meteor = true; G.mod.xpMul *= 1.25; } },
   { id: 'm_bonanza', rar: 'mod', max: 1, icon: '🐥', name: 'Duck Bonanza', desc: 'Golden ducks appear twice as often.', apply: (G) => { G.mod.duckRate *= 2; } },
   { id: 'm_glass', rar: 'mod', max: 1, icon: '🥂', name: 'Glass Cannon', desc: '+50% damage dealt. +50% damage taken.', apply: (G) => { G.mod.dmgDealt *= 1.5; G.mod.dmgTaken *= 1.5; } },
@@ -342,6 +352,9 @@ export const TREE_BONUS = {
 
 function avail(G, c) {
   if (c.melee && !isMelee(G)) return false;
+  if (c.gun && isMelee(G)) return false;
+  if (c.rar === 'deal' && (G.lvl < 3 || dealsHeld(G) >= 3)) return false;
+  if (G.lone && ORB.has(c.id)) return false;
   if (GUN_ONLY.has(c.id) && isMelee(G)) return false;
   if (c.tree && !CH.trees.includes(c.tree)) return false;
   if (c.char && c.char !== CH.id) return false;
@@ -357,7 +370,8 @@ export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss && G.levelIdx 
 // Cards that only make sense for guns (bounce, range, bullets per shot). Melee weapons get the MELEE cards instead.
 const GUN_ONLY = new Set(['hot_barrels', 'hose', 'ap', 'hs_scope', 'collateral', 'ts_bank', 'ts_double', 'print', 'camper', 'montage']);
 export const isMelee = (G) => !!(G.wpn && G.wpn.kind !== 'gun');
-const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2 };
+const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2, deal: 9 };
+const dealsHeld = (G) => CARDS.reduce((n, c) => n + (c.rar === 'deal' && G.owned[c.id] ? 1 : 0), 0);
 function comboPick(G, pool) {
   const cp = pool.filter((c) => c.rar === 'combo' && !c.gift && !G.owned[c.id]);
   if (!cp.length) return null;

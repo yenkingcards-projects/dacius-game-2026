@@ -38,6 +38,14 @@ export const WEAPONS = {
     ult: { name: 'Earthquake', icon: '🌍', kind: 'quake', desc: 'Six rolling shockwaves knock everything flying' },
     unlock: { desc: 'Slay any dragon', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
+  duckgun: {
+    name: 'Duck Launcher', icon: '🦆', color: '#ffe14a', kind: 'gun', draw: 'gun', gun: { len: 1.0, body: '#e8c020', band: '#ff8a2a' }, bullet: { look: 'duck', sp: 230, boom: 40 },
+    desc: 'Lobs rubber ducks that pop on the first demon they hit and splash everything around it.',
+    base: (p) => { p.fireRate *= 0.45; p.baseDmg *= 1.7; p.range *= 0.9; },
+    spec: { name: 'Giant Rubber Duck', icon: '🛁', cd: 9, kind: 'decoy', desc: 'Drop a giant rubber duck. Demons nearby chase it instead of you, then it pops.' },
+    ult: { name: 'Duck Airstrike', icon: '🦆', kind: 'rain', desc: 'Explosive rubber ducks rain on every demon nearby' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
+  },
   // ── Twobeard ──
   clapcannon: {
     name: 'Clap Cannon', icon: '🙌', color: '#5a9aff', kind: 'gun', draw: 'gun', gun: { len: 0.85, body: '#1e3a7a', band: '#7ab0ff' }, bullet: { col: '#9ad0ff', w: 3 },
@@ -61,6 +69,14 @@ export const WEAPONS = {
     spec: { name: 'Close Shave', icon: '🌪️', cd: 5, kind: 'spin', desc: 'A full-circle buzz cut' },
     ult: { name: 'Thunderstruck', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes every beast nearby' },
     unlock: { desc: 'Defeat any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
+  },
+  bearderang: {
+    name: 'Bearderang', icon: '🪃', color: '#c8a05a', kind: 'gun', draw: 'toss', bullet: { look: 'rang', sp: 260, rang: true },
+    desc: 'A boomerang that flies out and comes back to you, cutting through every beast both ways.',
+    base: (p) => { p.fireRate *= 0.6; p.baseDmg *= 1.25; p.range *= 0.75; },
+    spec: { name: 'Beard Tornado', icon: '🌪️', cd: 8, kind: 'vortex', desc: 'Spin up a tornado that pulls beasts together, then blows them apart.' },
+    ult: { name: 'Standing Ovation', icon: '🌩️', kind: 'storm', desc: 'The crowd goes wild: lightning strikes everything nearby' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
   },
   // ── Wheresscuba ──
   mp5k: {
@@ -102,6 +118,14 @@ export const WEAPONS = {
     ult: { name: 'Sweet Laughs', icon: '😂', kind: 'dance', desc: 'Laugh so hard you spin-slash everything for 3 seconds' },
     unlock: { desc: 'Win a Boss Rush', cost: 45, auto: (s) => s.gauntletWins >= 1 },
   },
+  laserdot: {
+    name: 'Laser Pointer', icon: '🔴', color: '#ff3a3a', kind: 'gun', draw: 'gun', gun: { len: 0.55, body: '#2a2a30', band: '#ff3a3a' }, bullet: { col: '#ff3a3a', w: 2, sp: 620, slow: true },
+    desc: 'Fast red dots that zip through 3 bots. Every bot it touches gets distracted and slows down.',
+    base: (p) => { p.fireRate *= 1.15; p.baseDmg *= 0.7; p.pierce += 2; p.range *= 1.2; },
+    spec: { name: 'Print-a-Turret', icon: '🖨️', cd: 9, kind: 'turret', desc: 'Print a little turret that shoots for you for 6 seconds.' },
+    ult: { name: 'Goon Missiles', icon: '🚀', kind: 'missiles', desc: 'A swarm of homing missiles hunts every bot nearby' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
+  },
   // ── Barnold ──
   saber: {
     name: 'Laser Sword', icon: '⚔️', color: '#4aff5a', kind: 'saber', draw: 'saber', blade: '#5aff6a', red: true,
@@ -134,6 +158,14 @@ export const WEAPONS = {
     spec: { name: 'Hawk Shot', icon: '🦅', cd: 5, kind: 'beam', desc: 'One arrow that never stops: pierces everything in a long line' },
     ult: { name: 'Arrow Rain', icon: '🏹', kind: 'rain', drop: 'drop_arrow', desc: 'A storm of arrows falls on every goblin nearby' },
     unlock: { desc: 'Clear level 2 of a run', cost: 20, auto: (s) => s.bestLevel >= 2 },
+  },
+  baguette: {
+    name: 'French Baguette', icon: '🥖', color: '#e0a050', kind: 'saber', draw: 'saber', blade: '#e0a050', reach: 1.3, crumbs: true,
+    desc: 'Melee. A very long, very crunchy bread sword. Long reach, and every finisher drops crumbs that heal you.',
+    base: (p) => { p.maxHp += 20; p.hp += 20; p.armor += 1; },
+    spec: { name: 'Bread Spin', icon: '🌀', cd: 5, kind: 'spin', desc: 'A full-circle bread slash' },
+    ult: { name: 'Snack Break', icon: '🧊', kind: 'freeze', desc: 'Everything freezes for 4 seconds while you heal 30%' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
   },
   // ── Thrillhouse ──
   books: {
@@ -175,6 +207,14 @@ export const WEAPONS = {
     ult: { name: 'Magic Missiles', icon: '🔮', kind: 'missiles', desc: 'A volley of homing magic bolts hunts every zombie nearby' },
     unlock: { desc: 'Clear level 2 of a run', cost: 20, auto: (s) => s.bestLevel >= 2 },
   },
+  dice: {
+    name: 'Lucky Dice', icon: '🎲', color: '#f4f4f8', kind: 'gun', draw: 'toss', bullet: { look: 'die', dice: true },
+    desc: 'Every die rolls on hit: a 1 barely tickles, a 6 crits and pops. Feeling lucky?',
+    base: (p) => { p.fireRate *= 0.8; p.baseDmg *= 1.35; },
+    spec: { name: 'Roll for Initiative', icon: '🎲', cd: 6, kind: 'gamble', desc: 'Roll a die for a random skill: a turret, a tornado, a decoy, a nova, a stun or grenades.' },
+    ult: { name: 'Full-Court Press', icon: '🏀', kind: 'bounce', desc: 'Three waves of bouncing balls in every direction' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
+  },
   // ── BBear ──
   keytar: {
     name: 'Keyboard Piano', icon: '🎹', color: '#f4f4f8', kind: 'gun', draw: 'gun', gun: { len: 1.0, body: '#f4f4f8', band: '#1a1a1a' }, bullet: { look: 'note' },
@@ -202,6 +242,14 @@ export const WEAPONS = {
 };
 // ── Trading Post (any hero) ──
 Object.assign(WEAPONS, {
+  bugnet: {
+    name: 'Bug Net', icon: '🥅', color: '#7ac85a', kind: 'saber', draw: 'saber', blade: '#b8e8a0', reach: 1.25, slow: true,
+    desc: 'Melee. Wide sweeps that tangle every bug they touch, so they slow right down.',
+    base: (p) => { p.maxHp += 20; p.hp += 20; p.armor += 1; p.speed *= 1.04; },
+    spec: { name: 'Catch and Release', icon: '🌀', cd: 8, kind: 'vortex', desc: 'Sweep everything nearby into one big pile, then let it go with a bang.' },
+    ult: { name: 'Dance Party', icon: '🕺', kind: 'dance', desc: 'Dance for 3 seconds: untouchable, sweeping everything around you' },
+    unlock: { desc: 'Clear level 3 of a run', cost: 35, auto: (s) => s.bestLevel >= 3 },
+  },
   zapper: {
     name: 'Shock Zapper', icon: '⚡', color: '#7ae0ff', kind: 'gun', draw: 'gun', gun: { len: 0.85, body: '#24304a', band: '#7ae0ff' }, bullet: { col: '#9af0ff', w: 2 }, zap: true,
     desc: 'Crackling bolts. Hits arc lightning to the next foe over, then the next.',
