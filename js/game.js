@@ -1503,15 +1503,23 @@ export class Game {
     this.shake = 9 + drop * 2; this.stop(0.08); sfx.smash(); sfx.boom();
   }
   burstCdMax() { return Math.min(this.p.burstCd, this.p.dashCd * 0.8); }
-  burstAttack() {
-    const p = this.p, r = 52 * p.area;
+  burstAttack() { // E: every hero's own flavour (CH.moves.burst): colours plus one small twist
+    const p = this.p, B = (CH.moves && CH.moves.burst) || {}, fx = B.fx, c = B.c || ['#9af0ff', '#ffffff', '#5ac8ff'], r = 52 * p.area, dmg = 10 + this.lvl * 3 + p.baseDmg;
     p.burstCdT = this.burstCdMax();
-    this.near(p.x, p.y, r + 12, (e) => { if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return; this.hurt(e, 10 + this.lvl * 3 + p.baseDmg, { kb: 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); });
-    if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, 10 + this.lvl * 3 + p.baseDmg, { canCrit: true });
+    let n = 0;
+    this.near(p.x, p.y, r + 12, (e) => {
+      if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return;
+      this.hurt(e, dmg, { kb: fx === 'knock' ? 320 : 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); n++;
+      if (fx === 'daze' && !e.golden) e.frz = Math.max(e.frz || 0, this.time + 0.6);
+      if (fx === 'hack' && !e.golden) e.hacked = Math.max(e.hacked || 0, this.time + 2);
+    });
+    if (fx === 'rage' && n && !this.rageOn) this.rage = Math.min(100, this.rage + Math.min(10, n * 2));
+    if (fx === 'heal' && n) p.hp = Math.min(p.maxHp, p.hp + Math.min(4, n));
+    if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, dmg, { canCrit: true });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.hurt(this.golden, 0, { kb: 160 });
     smash(this, p.x, p.y, r, 'burst');
-    this.ring(p.x, p.y, r, '#9af0ff'); this.ring(p.x, p.y, r * 0.6, '#ffffff');
-    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, pick(['#9af0ff', '#ffffff', '#5ac8ff']), 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
+    this.ring(p.x, p.y, r, c[0]); this.ring(p.x, p.y, r * 0.6, c[1]);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, c[k % 3], 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
     this.shake = Math.max(this.shake, 2); sfx.smash();
   }
   // Q power by hero: rage | clap | hack | prayer | friends

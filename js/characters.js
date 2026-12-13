@@ -20,6 +20,7 @@
 //   weapons: ids from weapons.js (first = starter). trees: ids from cards.js. treeSkin: rename a shared tree
 //   power: Q ability { kind: rage|clap|hack|prayer|friends, name, icon, desc }
 //   perk: passive { name, icon, desc, apply(G, p) }
+//   moves: the hero's own E burst { name, icon, c: [3 colours], fx: rage|daze|hack|heal|knock, desc } and C slam { name, icon }
 //   story: { intro, interlude: { dragons: [[lines], [lines]] }, lose(run) }. The six-chapter Hell Run story, finale,
 //          epilogue and story skin live in story.js (STORY[id])
 //   relics: { sets: { cat: { name, icon, desc, apply } }, list: [{ id, cat, icon, name, desc, apply }] } (omit = Dacius's)
@@ -35,6 +36,7 @@ export const CHARACTERS = {
     modes: { hell: 'Hell Run', golden: 'Golden Chase', dragons: 'Dragon Gauntlet' },
     hub: { style: 'garden' },
     weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
+    moves: { burst: { name: 'Rage Pop', icon: '💥', c: ['#ff8a3a', '#ffffff', '#ff4a1a'], fx: 'rage', desc: 'knock everything back and fill your rage a little per hit' }, slam: { name: 'Belly Flop', icon: '🌋' } },
     power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Get FIRED UP: double damage, 1.5× attack speed and a warm glowing aura.' },
     perk: { name: 'Fired Up', icon: '🔥', desc: 'Rage builds 15% faster. While raging, a warm glow toasts everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
     story: {},
@@ -61,6 +63,7 @@ export const CHARACTERS = {
     orbit: '🃏', friend: '🐸',
     weapons: ['clapcannon', 'knuckles', 'trimmer'], trees: ['lead', 'wrath', 'fire'],
     treeSkin: { lead: { name: 'Card Shark', icon: '🃏', desc: 'Minigun mastery, dealt fast. More bullets, then more bullets.' }, wrath: { name: 'Clap Back', icon: '👏', desc: 'Bulk, armour, ground pounds and a clap that never ends.' }, fire: { name: 'Overclock', icon: '💻', desc: 'Overheated rigs: burning bullets, exploding beasts, fan exhaust flamers.' } },
+    moves: { burst: { name: 'Clap Back', icon: '👏', c: ['#9ad0ff', '#ffffff', '#3a7aff'], fx: 'daze', desc: 'a quick clap that knocks back and dazes' }, slam: { name: 'Fish Flop', icon: '🐟' } },
     power: { kind: 'clap', name: 'CLAP', icon: '👏', desc: 'THUNDER CLAP: a stunning shockwave, then a clap every half second. Double damage while it lasts.' },
     perk: { name: 'Player Two', icon: '🎮', desc: '+12% move speed, −25% dash cooldown, every dash claps and stuns. 8% less damage.', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.75; p.dmgMul *= 0.92; p.dashClap = true; } },
     story: {
@@ -114,6 +117,7 @@ export const CHARACTERS = {
       aurum: { name: 'NATASHA BEDDINGFIELD · THE UNWRITTEN BOSS', short: 'NATASHA', art: 'popstar' } },
     orbit: '🐈', friend: '🐈', chaserArt: 'banecat',
     weapons: ['mp5k', 'cards', 'shotguns', 'warhammer', 'sword'], trees: ['headshot', 'trick', 'stall'],
+    moves: { burst: { name: 'Ping', icon: '💻', c: ['#9aff9a', '#ffffff', '#3ac85a'], fx: 'hack', desc: 'knock back and hack every bot hit for 2s (+50% damage taken)' }, slam: { name: 'Cat Pounce', icon: '🐈' } },
     power: { kind: 'hack', name: 'HACK', icon: '💻', desc: 'Hack every bot on screen: frozen for 3.5s, +50% damage taken, +25% crit chance while hacked.' },
     perk: { name: 'Headshots Only', icon: '🎯', desc: '+15% crit chance and crits hit 3×. Body shots deal 15% less.', apply: (G, p) => { p.crit += 0.15; p.critMul += 1; p.dmgMul *= 0.85; } },
     story: {
@@ -180,6 +184,7 @@ export const CHARACTERS = {
         phases: [['PALPATAX IS ANNOYED', 'More lightning!'], ['PALPATAX: SO. MUCH. POWER!', 'Lightning everywhere!']] } },
     orbit: '🏈', friend: '🧸',
     weapons: ['saber', 'blaster', 'rifle'], trees: ['scripture', 'prayer', 'service'],
+    moves: { burst: { name: 'Holy Pulse', icon: '✨', c: ['#fff2a0', '#ffffff', '#ffd23a'], fx: 'heal', desc: 'knock back and heal 1 HP per goblin hit (up to 4)' }, slam: { name: 'Eagle Dive', icon: '🦅' } },
     power: { kind: 'prayer', name: 'PRAYER', icon: '🙏', desc: 'Kneel and pray: 2.5s untouchable, steady healing, and pulses of holy light. Double damage while it lasts.' },
     perk: { name: 'Substitutionary Atonement', icon: '✝️', desc: 'Get back up once every run. Acts of Service: +1 armour and goblins sometimes drop hearts.', apply: (G, p) => { G.revives++; p.armor += 1; p.heartDrop = 0.03; } },
     story: {
@@ -234,6 +239,7 @@ export const CHARACTERS = {
       aurum: { name: 'THE GRINCH · HEART TWO SIZES TOO SMALL', short: 'THE GRINCH', art: 'grinch' } },
     orbit: '🐿️', friend: '🙋',
     weapons: ['books', 'scissors', 'basketball', 'redpen'], trees: ['amber', 'amethyst', 'emerald', 'ruby', 'sapphire', 'steel'],
+    moves: { burst: { name: 'Shush!', icon: '📚', c: ['#c8ccd4', '#ffffff', '#7ad8ff'], fx: 'knock', desc: 'the library voice: knocks zombies twice as far' }, slam: { name: 'Plot Twist', icon: '📖' } },
     power: { kind: 'friends', name: 'FRIENDS', icon: '🙋', desc: 'Call your friends: five buddies circle you and bonk everything near. Double damage while they\'re here.' },
     perk: { name: 'Friends Along the Way', icon: '🤝', desc: 'Big zombies and elites you beat turn into friends and walk off happy: +1 friend (currency) and a small heal each.', apply: (G, p) => { p.friendly = true; } },
     story: {
@@ -285,6 +291,7 @@ export const CHARACTERS = {
       aurum: { name: 'THE YETI KING · TOO COOL FOR SCHOOL', short: 'YETI KING', art: 'yetiking' } },
     orbit: '🐛', friend: '🦋',
     weapons: ['keytar', 'brush', 'butterflies'], trees: ['wings', 'cocoon', 'kindness'],
+    moves: { burst: { name: 'Paint Splash', icon: '🎨', c: ['#ff7ab0', '#7ad8ff', '#ffcf4a'], fx: 'daze', desc: 'a splash of paint that knocks back and dazes' }, slam: { name: 'Monarch Drop', icon: '🦋' } },
     power: { kind: 'friends', name: 'KINDNESS', icon: '💛', desc: 'Kill with kindness: five butterfly friends circle you and bonk everything near. Double damage while they\'re here.' },
     perk: { name: 'Too Nice to Beat', icon: '😊', desc: 'Big critters and elites you beat give up and become friends: +1 butterfly (currency) and a small heal each. +15% XP.', apply: (G, p) => { p.friendly = true; p.xpMul *= 1.15; } },
     story: {

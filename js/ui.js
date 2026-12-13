@@ -229,6 +229,11 @@ export function setAbilities(W) {
   $('#abSpecI').textContent = W.spec.icon; $('#abUltI').textContent = W.ult.icon;
   $('#btnSpec').textContent = W.spec.icon; $('#btnUlt').textContent = W.ult.icon;
   $('#abSpec').title = `${W.spec.name}: ${W.spec.desc}`; $('#abUlt').title = `${W.ult.name}: ${W.ult.desc}`;
+  const M = CH.moves || {}, B = M.burst || { name: 'Burst', icon: '💫', desc: 'knock everything back' };
+  $('#abBurst span').textContent = B.icon; $('#btnBurst').textContent = B.icon; $('#abBurst').title = `${B.name} (E): ${B.desc}`;
+  $('#abBurst').parentElement.querySelector('small').innerHTML = `<kbd>E</kbd>${B.name}`;
+  $('#abJump').parentElement.querySelector('small').innerHTML = `<kbd>C</kbd>${(M.slam || { name: 'Slam' }).name}`;
+  hc.jl = undefined; // re-draw the slam dial with this hero's icon
 }
 // Tree skill button (mobile arc) and HUD dial (V). S = TREE_SKILLS entry or null (locked), T = treeInfo.
 export function setTreeSkill(S, T) {
@@ -265,8 +270,9 @@ export function hud(G) {
   const jl = !G.p.canJump; // Jump Slam is locked until its card (level 10)
   if (hc.jl !== jl) {
     hc.jl = jl; $('#abJump').classList.toggle('locked', jl); $('#btnJump').classList.toggle('locked', jl);
-    $('#btnJump').textContent = jl ? '🔒' : '🦘'; $('#abJump span').textContent = jl ? '🔒' : '🦘';
-    $('#abJump').title = jl ? 'Jump Slam: a card for it shows up at level 10' : 'Jump Slam (C): 30s cooldown';
+    const S = (CH.moves && CH.moves.slam) || { name: 'Jump Slam', icon: '🦘' };
+    $('#btnJump').textContent = jl ? '🔒' : S.icon; $('#abJump span').textContent = jl ? '🔒' : S.icon;
+    $('#abJump').title = jl ? `${S.name}: a card for it shows up at level 10` : `${S.name} (C): leap over cliffs and crash down. 30s cooldown`;
   }
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;

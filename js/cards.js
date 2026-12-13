@@ -206,7 +206,7 @@ export const CARDS = [
   { id: 'bighack', rar: 'combo', gift: true, max: 1, icon: '💻', name: 'BIGHACK', desc: 'Infinite damage. Every hit, every foe.', apply: (G) => { G.infinite = true; } }, // BIGHACK code only
   // ── ROYAL BOONS (Queen L & Princess A) ──
   // ── JUMP SLAM: offered from level JUMP_AT (doLevelUp in game.js), never from the normal pool ──
-  { id: 'jump_slam', gift: true, rar: 'epic', max: 1, icon: '🦘', name: 'Jump Slam', desc: 'Unlocks <b>C</b>: leap over cliffs and crash down. Huge stomp, wide stun. 30s cooldown.', apply: (G, p) => { p.canJump = true; p.jumpCdT = 0; } },
+  { id: 'jump_slam', gift: true, rar: 'epic', max: 1, get icon() { return (CH.moves && CH.moves.slam.icon) || '🦘'; }, get name() { return (CH.moves && CH.moves.slam.name) || 'Jump Slam'; }, desc: 'Unlocks <b>C</b>: leap over cliffs and crash down. Huge stomp, wide stun. 30s cooldown.', apply: (G, p) => { p.canJump = true; p.jumpCdT = 0; } },
   { id: 'favor', rar: 'royal', max: 1, icon: '👑', name: "Queen's Favor", desc: '+30% damage', apply: (G, p) => { p.dmgMul *= 1.3; } },
   { id: 'ribbon', rar: 'royal', max: 1, icon: '🎀', name: "Princess's Ribbon", desc: '+1 bullet per shot, +10% fire rate', apply: (G, p) => { p.projectiles++; p.fireRate *= 1.1; } },
   { id: 'picnic', rar: 'royal', max: 1, icon: '🧺', name: 'Royal Picnic', desc: '+50 max HP, full heal', apply: (G, p) => { p.maxHp += 50; p.hp = p.maxHp; } },
