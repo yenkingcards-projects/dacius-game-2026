@@ -22,6 +22,26 @@ export const UPGRADES = [
   { id: 'blessing', icon: '👑', name: 'Royal Favor', desc: 'The Queen offers 4 blessings instead of 3', max: 1, cost: () => 12 },
   { id: 'scales', icon: '🐲', name: 'Dragon Tax', desc: '+20% dragon scales earned per rank', max: 3, cost: (r) => 10 + r * 10 },
 ];
+// Each hero's Armoury: their own names for the core upgrades and one signature upgrade (ARMOURY[hero], applied in applyMeta).
+const ARMOURY = {
+  dacius: { hp: ['❤️', 'Royal Plate'], dmg: ['⚔️', 'Gerald Tune-up'], rage: ['💢', 'Short Temper'], magnet: ['🧲', 'Duck Sense'],
+    sig: { icon: '🌡️', name: 'Hot Barrels', desc: '+8% attack speed per rank', max: 3, apply: (p, r) => { p.fireRate *= 1 + 0.08 * r; } } },
+  twobeard: { hp: ['🛡️', 'Blue Plate'], dmg: ['👏', 'Clap Training'], rage: ['🙌', 'Loud Hands'], magnet: ['🐟', 'Fish Sense'],
+    sig: { icon: '💨', name: 'Second Wind', desc: '−8% dash cooldown per rank', max: 3, apply: (p, r) => { p.dashCd *= 1 - 0.08 * r; } } },
+  kenny: { hp: ['🐈', 'Cat-Crest Armour'], dmg: ['🔫', 'Fresh Mags'], rage: ['💻', 'Overclocked Laptop'], magnet: ['🔍', 'Cat Radar'],
+    sig: { icon: '🎯', name: 'Scope Polish', desc: '+4% crit chance per rank', max: 3, apply: (p, r) => { p.crit += 0.04 * r; } } },
+  barnold: { hp: ['🦅', 'Eagle Plate'], dmg: ['⚔️', 'Saber Polish'], rage: ['🙏', 'Quiet Time'], magnet: ['🧲', 'Good Shepherd'],
+    sig: { icon: '✝️', name: 'Armour of God', desc: '+1 armour per rank', max: 2, apply: (p, r) => { p.armor += r; } } },
+  thrillhouse: { hp: ['🛡️', 'Silver Plate'], dmg: ['📚', 'Lesson Plans'], rage: ['🙋', 'Group Chat'], magnet: ['🎒', 'Lost and Found'],
+    sig: { icon: '📝', name: 'Extra Credit', desc: '+10% XP per rank', max: 3, apply: (p, r) => { p.xpMul *= 1 + 0.1 * r; } } },
+  bbear: { hp: ['🦺', 'Paint-Proof Overalls'], dmg: ['🎹', 'Perfect Pitch'], rage: ['💛', 'Big Smile'], magnet: ['🦋', 'Butterfly Net'],
+    sig: { icon: '🎨', name: 'Bigger Strokes', desc: '+8% attack area per rank', max: 3, apply: (p, r) => { p.area *= 1 + 0.08 * r; } } },
+};
+// the Armoury list for the current hero (the signature upgrade's id is 'sig' in every profile)
+export function heroUpgrades() {
+  const A = ARMOURY[CH.id] || {}, sig = A.sig && { id: 'sig', cost: (r) => 8 + r * 8, ...A.sig };
+  return [...UPGRADES.map((u) => (A[u.id] ? { ...u, icon: A[u.id][0], name: A[u.id][1], desc: u.id === 'rage' ? `Start every level with +25% ${CH.power.name} per rank` : u.desc } : u)), ...(sig ? [sig] : [])];
+}
 export const up = (id) => save.upgrades[id] || 0;
 export function buyWeapon(id) {
   const w = WEAPONS[id];
@@ -29,7 +49,7 @@ export function buyWeapon(id) {
   save.scales -= w.unlock.cost; save.weapons[id] = true; persist(); return true;
 }
 export function buyUpgrade(id) {
-  const u = UPGRADES.find((x) => x.id === id), r = up(id);
+  const u = heroUpgrades().find((x) => x.id === id), r = up(id);
   if (!u || r >= u.max || save.scales < u.cost(r)) return false;
   save.scales -= u.cost(r); save.upgrades[id] = r + 1; persist(); return true;
 }
@@ -66,6 +86,7 @@ export function applyMeta(G) {
   p.dmgMul *= 1 + 0.06 * up('dmg');
   p.pickup *= 1 + 0.12 * up('magnet');
   if (up('luck')) p.luck++;
+  const A = ARMOURY[CH.id]; if (A && A.sig && up('sig')) A.sig.apply(p, up('sig'));
   G.startRage = 25 * up('rage'); G.rerolls = up('reroll'); G.revives = up('revive');
   if (setDone('coffee')) { p.speed *= 1.1; p.dashCd *= 0.85; }
   if (setDone('pedal')) G.pedalboard = true;
@@ -235,7 +256,7 @@ export function enterCode(s) {
   save.bigBak = JSON.stringify(Object.fromEntries(BIG.map((k) => [k, save[k]])));
   save.bighack = true; save.prestige = MAX_PRESTIGE; save.hoard = MAX_HOARD; save.maxHeat = HEAT.length - 1;
   save.wins = Math.max(save.wins, 1); save.prestigeWins = save.wins; save.bestLevel = Math.max(save.bestLevel, 6); save.dragonKills = Math.max(save.dragonKills, 1);
-  for (const u of UPGRADES) save.upgrades[u.id] = u.max;
+  for (const u of heroUpgrades()) save.upgrades[u.id] = u.max;
   for (const k of treesOf(CH.id)) save.mastery[k] = MASTERY_XP[5];
   for (const id of Object.keys(WEAPONS)) { save.weapons[id] = true; save.gold[id] = true; }
   for (const [id, k] of Object.entries(SKINS)) if (!k.hero || k.hero === CH.id) save.skins[id] = true;

@@ -25,6 +25,7 @@ const DEF = {
   peak: { heat: 0, ups: 0, mastery: 0 }, // best ever before a prestige, so % complete never goes down
   hoard: 0,             // 🐲 Dragon Hoard stars: scales melted down for a permanent multiplier (meta.js)
   gold: {},             // golden weapons owned { minigun: true } (⭐1+, meta.js buyGold)
+  lastWeapon: '',       // weapon picked last time at the portal (the picker starts on it)
   autoPick: false,      // auto-pick the best card at every level-up and chest
   bighack: false,       // BIGHACK code on (meta.js enterCode); bigBak / hackBak hold what to restore
 };

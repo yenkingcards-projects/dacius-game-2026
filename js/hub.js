@@ -9,7 +9,7 @@ import { WEAPONS } from './weapons.js';
 import { flowerBook, armoury, garage, records, kitchen, tradingPost } from './panels.js';
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
 import { weaponCards } from './weapons.js';
-import { MASTERY, masteryLevel, HEAT, up, UPGRADES, enterCode } from './meta.js';
+import { MASTERY, masteryLevel, HEAT, up, heroUpgrades, enterCode } from './meta.js';
 import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone } from './relics.js';
 import { save, persist, tryCode } from './save.js';
@@ -351,7 +351,8 @@ export class Hub {
         const modeSub = id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
-        const wpn = wc.length > 1 ? (await UI.chooseCard({ title: 'Choose Your Weapon', cards: wc })).id : wc[0].id;
+        const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
+        save.lastWeapon = wpn; persist();
         this.busy = false; sfx.portal();
         this.o.onPortal(c.id, id, heat, wpn);
         return;
@@ -412,7 +413,7 @@ export class Hub {
     if (save.ducksHeld) bang(626, 92, '#ffcc2a');
     if (!this.o.run.blessing) bang(588, 84, '#ff9ad0');
     if (!this.o.run.meal) bang(96, 26, '#7aff5a');
-    if (UPGRADES.some((u) => up(u.id) < u.max && save.scales >= u.cost(up(u.id)))) bang(253, 62, '#3affc0');
+    if (heroUpgrades().some((u) => up(u.id) < u.max && save.scales >= u.cost(up(u.id)))) bang(253, 62, '#3affc0');
     // butterflies & bees
     for (const f of this.flies) {
       const flap = Math.sin(t * 20 + f.x) > 0;

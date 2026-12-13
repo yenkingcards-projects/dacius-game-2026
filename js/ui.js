@@ -88,6 +88,44 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null 
     addEventListener('keydown', kh);
   });
 }
+// Weapon picker: a grid of small tiles (every weapon always on screen, the grid scrolls if it must) and one detail pane.
+// Arrows / A D cycle, 1–9 jump, Enter or Space picks. Tap a tile to look, tap it again (or the button) to pick.
+export function chooseWeapon(list, last) {
+  return new Promise((res) => {
+    let i = Math.max(0, list.findIndex((w) => w.id === last)), armed = false;
+    const tile = (w, k) => `<button class="wtile" data-i="${k}" style="--tc:${w.color}">${k < 9 && !isTouch ? `<kbd>${k + 1}</kbd>` : ''}<span class="wti">${w.icon}</span><span class="wtn">${w.name}</span></button>`;
+    const own = list.filter((w) => !w.shop), shop = list.filter((w) => w.shop);
+    const pn = openPanel(`<h2 class="ptitle">Choose Your Weapon</h2><div class="wpick"><div class="wgrid">
+      <div class="wgl">${CH.short}'s weapons</div>${own.map((w) => tile(w, list.indexOf(w))).join('')}
+      ${shop.length ? `<div class="wgl">Trading Post</div>${shop.map((w) => tile(w, list.indexOf(w))).join('')}` : ''}</div>
+      <div class="wdet"></div></div><div class="btns"><button class="btn big" id="wGo">PICK</button></div>`, 'choose wpanel');
+    const tiles = [...pn.querySelectorAll('.wtile')], det = pn.querySelector('.wdet'), go = pn.querySelector('#wGo');
+    const show = (k) => {
+      i = (k + list.length) % list.length; const w = list[i];
+      tiles.forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
+      det.style.setProperty('--tc', w.color);
+      det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div><p>${w.desc}</p>
+        <div class="wdm"><span>${w.spec.icon} <b>F</b> ${w.spec.name}</span><span>${w.ult.icon} <b>R</b> ${w.ult.name}</span></div>`);
+      go.textContent = `PICK ${w.name}`.toUpperCase();
+      tiles.find((t) => +t.dataset.i === i).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    const done = () => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(list[i].id); };
+    const kh = (e) => {
+      const k = e.key, n = parseInt(k, 10);
+      if (n >= 1 && n <= Math.min(9, list.length)) { show(n - 1); sfx.card(); }
+      else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'd' || k === 's') { show(i + 1); sfx.card(); }
+      else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'a' || k === 'w') { show(i - 1); sfx.card(); }
+      else if (k === 'Enter' || k === ' ') done();
+      else return;
+      e.preventDefault();
+    };
+    tiles.forEach((t) => t.addEventListener('click', () => { const k = +t.dataset.i; if (k === i) done(); else { show(k); sfx.card(); } }));
+    go.addEventListener('click', done);
+    setTimeout(() => (armed = true), 350);
+    addEventListener('keydown', kh);
+    show(i);
+  });
+}
 export let QUEEN = 'Queen <span class="scr">L</span>', PRINCESS = 'Princess <span class="scr">A</span>';
 let NAMES = {};
 // Point names, HUD labels and icons at the current hero.

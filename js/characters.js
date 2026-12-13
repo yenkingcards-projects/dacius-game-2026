@@ -41,9 +41,9 @@ export const CHARACTERS = {
   },
 
   twobeard: {
-    blurb: 'Quick feet. Every dash claps and stuns.',
+    blurb: 'Clap Cannon, double knuckles, a giant beard trimmer. Every dash claps and stuns.',
     name: 'Twobeard', short: 'Twobeard', icon: '👏', color: '#3a7aff',
-    tagline: 'Same moves as Dacius, blue plate, two beards. Faster on his feet and every dash is a clap.',
+    tagline: 'Blue plate, two beards, his own Clap Cannon. Faster on his feet and every dash is a clap.',
     look: { a: '#2a5ac8', aHi: '#5a9aff', aLo: '#183a8a', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3418', hairHi: '#8a5a2a', hairStyle: 'short', beard: 'two', stub: '#6a4020', emblem: 'gem', core: '#4ac8ff', shirt: '#3aa05a', shirt2: '#e8f0e0', boots: '#1a2a3a' },
     royals: { queen: { name: 'Dr. M', title: 'Dr. M', hair: '#f4d35e', dress: '#3a9a7a', glasses: true }, princesses: [], keeper: '🐠' },
     words: { currency: { one: 'sealed box', many: 'sealed boxes', icon: '📦' }, collect: { one: 'fish', many: 'fish', icon: '🐟' }, foe: { one: 'swamp beast', many: 'swamp beasts' }, hub: 'swamp', hell: 'the Bog', chaser: 'Golden Gator',
@@ -59,7 +59,7 @@ export const CHARACTERS = {
     foes: { imp: { art: 'bogling' }, slime: { art: 'gator' }, bat: { art: 'skeeter' }, skel: { art: 'ogre' }, brute: { art: 'bigogre' }, whelp: { art: 'bogdrake' }, whelp_frost: { art: 'bogdrake', tint: '#8a6a3a', a: 0.55 }, whelp_gold: { art: 'bogdrake', tint: '#2ae0a0', a: 0.5 } },
     bosses: { scorch: { name: 'BOGMAW · EATER OF FISH', short: 'BOGMAW', art: 'bogmaw' }, frost: { name: 'MUDJAW · THE SWAMP KING', short: 'MUDJAW', art: 'mudjaw' }, aurum: { name: 'EMERALD WYRM · HOARDER OF SEALED BOXES', short: 'EMERALD WYRM', art: 'emeraldwyrm' } },
     orbit: '🃏', friend: '🐸',
-    weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
+    weapons: ['clapcannon', 'knuckles', 'trimmer'], trees: ['lead', 'wrath', 'fire'],
     treeSkin: { lead: { name: 'Card Shark', icon: '🃏', desc: 'Minigun mastery, dealt fast. More bullets, then more bullets.' }, wrath: { name: 'Clap Back', icon: '👏', desc: 'Bulk, armour, ground pounds and a clap that never ends.' }, fire: { name: 'Overclock', icon: '💻', desc: 'Overheated rigs: burning bullets, exploding beasts, fan exhaust flamers.' } },
     power: { kind: 'clap', name: 'CLAP', icon: '👏', desc: 'THUNDER CLAP: a stunning shockwave, then a clap every half second. Double damage while it lasts.' },
     perk: { name: 'Player Two', icon: '🎮', desc: '+12% move speed, −25% dash cooldown, every dash claps and stuns. 8% less damage.', apply: (G, p) => { p.speed *= 1.12; p.dashCd *= 0.75; p.dmgMul *= 0.92; p.dashClap = true; } },
@@ -233,7 +233,7 @@ export const CHARACTERS = {
       frost: { name: 'THE EVIL SEA OCTOPUS QUEEN', short: 'OCTOPUS QUEEN', art: 'octoqueen' },
       aurum: { name: 'THE GRINCH · HEART TWO SIZES TOO SMALL', short: 'THE GRINCH', art: 'grinch' } },
     orbit: '🐿️', friend: '🙋',
-    weapons: ['books', 'scissors', 'basketball', 'cards'], trees: ['amber', 'amethyst', 'emerald', 'ruby', 'sapphire', 'steel'],
+    weapons: ['books', 'scissors', 'basketball', 'redpen'], trees: ['amber', 'amethyst', 'emerald', 'ruby', 'sapphire', 'steel'],
     power: { kind: 'friends', name: 'FRIENDS', icon: '🙋', desc: 'Call your friends: five buddies circle you and bonk everything near. Double damage while they\'re here.' },
     perk: { name: 'Friends Along the Way', icon: '🤝', desc: 'Big zombies and elites you beat turn into friends and walk off happy: +1 friend (currency) and a small heal each.', apply: (G, p) => { p.friendly = true; } },
     story: {

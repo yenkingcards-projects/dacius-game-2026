@@ -972,10 +972,11 @@ export class Game {
         else {
           e.warn = 0; e.hx = hx; e.hy2 = hy;
           e.ang += angDiff(ta, e.ang) * Math.min(1, dt * 0.9);
-          for (let k = 0; k < 2; k++) {
+          e.zt = (e.zt || 0) - dt; // new bolts ~30 times a second, not every frame: same look, half the work
+          if (e.zt <= 0 && (e.zt = 0.033)) for (let k = 0; k < 2; k++) {
             const a = e.ang + rand(-cone, cone) * 0.9, d = rand(reach * 0.55, reach), pts = [[hx, hy]];
             for (let s2 = 1; s2 <= 5; s2++) { const r = d * s2 / 5, j = s2 < 5 ? rand(-9, 9) : 0; pts.push([hx + Math.cos(a) * r - Math.sin(a) * j, hy + Math.sin(a) * r + Math.cos(a) * j]); }
-            this.bolts.push({ pts, t: 0.07, c: pick(['#b8a8ff', '#e0d8ff', '#ffffff', '#8a7aff']) });
+            this.bolts.push({ pts, t: 0.08, c: pick(['#b8a8ff', '#e0d8ff', '#ffffff', '#8a7aff']) });
           }
           if (Math.random() < 0.5) this.spark(hx, hy, 1, '#d8ccff', 60, 0.3, 2, true);
           const dx = p.x - hx, dy = p.y - 8 - hy;

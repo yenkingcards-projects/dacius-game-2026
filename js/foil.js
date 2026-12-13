@@ -185,14 +185,17 @@ class Card {
       this.shine(im.data, w, h, this.rim, 0, 0, 0, 0, w, h, this.F.k * 0.72, (x, y) => (x > 1 && y > 1 && x < w - 2 && y < h - 2) && (x < 5 || y < 5 || x >= w - 5 || y >= h - 5));
       g.putImageData(im, 0, 0);
     }
-    // one hard-edged band of glare slides across as it leans
-    const gx = (tx * 0.9 + ty * 0.35 + 0.5) * (w + h) * 0.8;
-    g.fillStyle = 'rgba(255,250,235,.16)';
-    for (let y = 3; y < h - 3; y++) { const b = Math.round(gx - y * 0.6); for (const [o, n] of [[0, 7], [10, 2]]) { const x0 = Math.max(3, b + o), x1 = Math.min(w - 3, b + o + n); if (x1 > x0) g.fillRect(x0, y, x1 - x0, 1); } }
+    // a faint, soft sheen that drifts with the lean (kept gentle: the old hard band was jarring). none for reduced motion
+    if (still.matches) return;
+    const gx = (tx * 0.5 + ty * 0.2 + 0.5) * (w + h) * 0.8;
+    for (const [o, n, al] of [[0, 3, 0.03], [3, 5, 0.06], [8, 3, 0.03]]) {
+      g.fillStyle = `rgba(255,250,235,${al})`;
+      for (let y = 3; y < h - 3; y++) { const b = Math.round(gx - y * 0.6), x0 = Math.max(3, b + o), x1 = Math.min(w - 3, b + o + n); if (x1 > x0) g.fillRect(x0, y, x1 - x0, 1); }
+    }
   }
   step(dt, t) {
-    const idle = still.matches ? [0.12, -0.1] : [Math.sin(t * 0.9 + this.i * 1.4) * 0.42, Math.cos(t * 0.7 + this.i * 1.1) * 0.3];
-    const focus = document.activeElement === this.el && !this.aim, to = this.aim || (focus ? [Math.sin(t * 1.5) * 0.7, Math.cos(t * 1.2) * 0.5] : idle);
+    const idle = still.matches ? [0.12, -0.1] : [Math.sin(t * 0.45 + this.i * 1.4) * 0.2, Math.cos(t * 0.35 + this.i * 1.1) * 0.14];
+    const focus = document.activeElement === this.el && !this.aim, to = this.aim || (focus ? [Math.sin(t * 0.8) * 0.35, Math.cos(t * 0.6) * 0.25] : idle);
     this.vx += ((to[0] - this.tx) * 110 - this.vx * 15) * dt; this.vy += ((to[1] - this.ty) * 110 - this.vy * 15) * dt;
     this.tx += this.vx * dt; this.ty += this.vy * dt;
     this.el.style.setProperty('--rx', `${(-this.ty * 11).toFixed(2)}deg`); this.el.style.setProperty('--ry', `${(this.tx * 13).toFixed(2)}deg`);
@@ -210,7 +213,8 @@ export function liveCards(panel, cards) {
       list = els.map((el, i) => new Card(el, cards[i], i));
     }
     if (!t0) t0 = now;
-    if (now - last > 15) { const dt = Math.min(0.033, (now - last) / 1000); last = now; for (const c of list) c.step(dt, (now - t0) / 1000); }
+    // ~30fps is plenty for a card and halves the cost of the old ~60fps tick
+    if (now - last > 32) { const dt = Math.min(0.05, (now - last) / 1000); last = now; for (const c of list) c.step(dt, (now - t0) / 1000); }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
