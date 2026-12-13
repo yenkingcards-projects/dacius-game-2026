@@ -309,3 +309,82 @@ export class EmperorCut extends Scene {
     this.end(ctx);
   }
 }
+
+// ── Rare Dacius flashback after a Hell Run win: the day Dacius got Gerald ──
+// Warm, faded colours (a memory). ~17 s, skippable. Plays from game.js maybeGerald().
+const gerald = (ctx, x, y, s, spin, glow) => { // Gerald the minigun, drawn in pixels: s = pixel size
+  ctx.save(); ctx.translate(x, y);
+  if (glow) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26 * s); g.addColorStop(0, `rgba(255,200,90,${0.45 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(-26 * s, -26 * s, 52 * s, 52 * s); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.fillStyle = '#140404'; ctx.fillRect(-11 * s, -5 * s, 30 * s, 10 * s);
+  ctx.fillStyle = '#5a5a66'; ctx.fillRect(-10 * s, -4 * s, 12 * s, 8 * s); // body
+  ctx.fillStyle = '#ffb02e'; ctx.fillRect(-10 * s, -4 * s, 12 * s, 2 * s); ctx.fillRect(-4 * s, -4 * s, 2 * s, 8 * s); // orange trim
+  ctx.fillStyle = '#3a3a44'; ctx.fillRect(-14 * s, -2 * s, 4 * s, 7 * s); // grip
+  for (let i = 0; i < 3; i++) { const o = ((spin + i / 3) % 1) * 6 - 3; ctx.fillStyle = i === 1 ? '#c8c8d4' : '#8a8a96'; ctx.fillRect(2 * s, (o - 1) * s, 16 * s, 2 * s); } // spinning barrels
+  ctx.fillStyle = '#ffb02e'; ctx.fillRect(15 * s, -4 * s, 2 * s, 8 * s); // muzzle band
+  ctx.restore();
+};
+export class GeraldCut extends Scene {
+  constructor() { super(17.5); }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    if (at(0.4)) sfx.chord();
+    if (at(3.4)) sfx.dash();
+    if (at(6.2)) { sfx.relic(); this.shake = 6; for (let i = 0; i < 40; i++) this.spark(this.W * 0.6 + rand(-30, 30), this.gy - 20 * this.sc, pick(['#ffcf4a', '#ffffff', '#ffb02e']), -120); }
+    if (at(8.6)) sfx.skill();
+    if (at(14.4)) sfx.infinite();
+    if (b > 6.2 && b < 15 && Math.random() < 0.15) this.spark(this.W * 0.5 + rand(-60, 60), this.gy - rand(10, 50) * this.sc / 4, pick(['#ffe8a0', '#ffffff']), -25);
+  }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(26,16,8,0.93)', 'rgba(255,190,110,0.4)');
+    const { t, sc, gy } = this;
+    this.floor(ctx, '#3a2a1a', '#8a6a3a');
+    // the old garden: a fence and a little tree, all in memory colours
+    ctx.fillStyle = '#4a3622'; for (let i = 0; i < 9; i++) ctx.fillRect(W * 0.08 + i * W * 0.1, gy - 18 * sc / 2, 3 * sc, 18 * sc / 2);
+    ctx.fillRect(W * 0.06, gy - 14 * sc / 2, W * 0.86, 2 * sc);
+    ctx.fillStyle = '#5a4026'; ctx.fillRect(W * 0.86, gy - 34 * sc, 4 * sc, 34 * sc); ctx.fillStyle = '#6a7a3a'; ctx.beginPath(); ctx.arc(W * 0.86 + 2 * sc, gy - 36 * sc, 14 * sc, 0, TAU); ctx.fill();
+    this.sparks(ctx);
+    this.shaken(ctx);
+    const dx = W * 0.36, gx = W * 0.58, held = t > 9.0;
+    // the present: drops in, wobbles, then pops open
+    if (t > 3.2 && t < 6.4) {
+      const k = ease((t - 3.2) / 0.5), wob = t > 4.6 ? Math.sin(t * 30) * Math.min(1, (t - 4.6)) * 3 : 0, bw = 18 * sc, by = gy - (1 - k) * H * 0.6;
+      this.shadow(ctx, gx, 10 * sc);
+      ctx.save(); ctx.translate(gx, by); ctx.rotate(wob * 0.02);
+      ctx.fillStyle = '#c83a3a'; ctx.fillRect(-bw / 2, -bw, bw, bw); ctx.fillStyle = '#ffe07a'; ctx.fillRect(-sc, -bw, 2 * sc, bw); ctx.fillRect(-bw / 2, -bw / 2 - sc, bw, 2 * sc);
+      ctx.beginPath(); ctx.ellipse(-3 * sc, -bw - 2 * sc, 3 * sc, 2 * sc, 0, 0, TAU); ctx.ellipse(3 * sc, -bw - 2 * sc, 3 * sc, 2 * sc, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(bw / 2 - 2, -bw * 0.75, 8 * sc, 5 * sc); ctx.fillStyle = '#5a2a1a'; ctx.font = `bold ${Math.round(sc * 2.2)}px Rubik, sans-serif`; ctx.textAlign = 'left'; itext(ctx, 'For D.', bw / 2, -bw * 0.75 + 3.4 * sc);
+      ctx.restore();
+    }
+    // Gerald rises out of the box, then floats into Dacius's arms
+    if (t >= 6.2) {
+      const rise = ease((t - 6.2) / 1.2), into = ease((t - 8.2) / 0.8);
+      const x = lerp(gx, dx + 9 * sc, into), y = lerp(gy - 12 * sc - rise * 14 * sc, gy - 12 * sc, into) + (held ? 0 : Math.sin(t * 2.4) * 2 * sc / 2);
+      if (!held) gerald(ctx, x, y, sc * 0.9, t * (t > 8.6 ? 1.2 : 0.2), 1 - into * 0.6);
+      if (held) gerald(ctx, x, y, sc * 0.9, t * (t > 10.2 && t < 13 ? 4 : 0.6), 0.4);
+    }
+    this.shadow(ctx, dx, 9 * sc);
+    this.dacius(ctx, dx, gy, sc, { nod: t > 14 && t < 15.5 ? Math.round(Math.abs(Math.sin(t * 6)) * sc) : 0 });
+    // a single happy tear
+    if (t > 13.2 && t < 16) { const k = (t - 13.2) / 2.8; ctx.fillStyle = '#9ad8ff'; ctx.fillRect(dx + 2 * sc, gy - 41 * sc + k * 9 * sc, sc, sc * 1.5); }
+    // dreaming of Hell: little demon silhouettes far away, getting bonked one by one
+    if (t > 11 && t < 14.2) {
+      const k = clamp((t - 11) / 0.4, 0, 1); ctx.globalAlpha = this.K() * 0.55 * k;
+      ctx.fillStyle = '#fff3d8'; ctx.beginPath(); ctx.ellipse(W * 0.7, H * 0.5, W * 0.15, H * 0.1, 0, 0, TAU); ctx.fill();
+      for (let i = 0; i < 4; i++) { const pop = t > 11.6 + i * 0.6; ctx.fillStyle = pop ? '#ffcf4a' : '#7a2a1a'; const ex = W * 0.6 + i * W * 0.06, ey = H * 0.52 - (pop ? Math.min(1, t - 11.6 - i * 0.6) * 20 : 0); ctx.fillRect(ex, ey, 3 * sc, 4 * sc); if (!pop) { ctx.fillRect(ex - sc / 2, ey - sc, sc, sc); ctx.fillRect(ex + 3 * sc - sc / 2, ey - sc, sc, sc); } else { ctx.font = `${Math.round(H / 26)}px ${HD}`; ctx.textAlign = 'center'; itext(ctx, 'POW', ex + sc, ey - sc); } }
+      ctx.globalAlpha = this.K();
+    }
+    ctx.restore();
+    // warm memory wash and soft vignette
+    ctx.fillStyle = 'rgba(255,200,130,0.07)'; ctx.fillRect(0, 0, W, H);
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,10,0,0.55)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    if (t < 3.0) this.title(ctx, 0.4, 'YEARS AGO…', 'Before the rage. Before the ducks.', '#ffe8b0');
+    const by = gy - 42 * sc;
+    if (t >= 4.0 && t < 6.2) this.bubble(ctx, dx + 4 * sc, by, 'A present? For me? Nobody gets me presents.', 4.0, 24);
+    if (t >= 7.2 && t < 9.0) this.bubble(ctx, gx, gy - 30 * sc, 'whirrrrr…', 7.2, 14, 0.5, '#a0601a');
+    if (t >= 9.0 && t < 10.6) this.bubble(ctx, dx + 4 * sc, by, '…hi, Gerald.', 9.0, 10);
+    if (t >= 10.6 && t < 13.2) this.bubble(ctx, dx + 4 * sc, by, 'You and me, buddy. Every demon in Hell is getting punched in the face.', 10.6, 26);
+    if (t >= 13.2 && t < 14.6) this.bubble(ctx, dx + 4 * sc, by, 'I punch. You do… everything else.', 13.2, 24);
+    this.title(ctx, 14.6, 'THE DAY DACIUS MET GERALD', 'Partners since day one.', '#ffcf4a');
+    this.end(ctx);
+  }
+}

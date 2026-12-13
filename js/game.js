@@ -3,7 +3,7 @@ import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
-import { HellCut, BruteCut, CdCut, EmperorCut, thiefOf } from './scenes.js';
+import { HellCut, BruteCut, CdCut, EmperorCut, GeraldCut, thiefOf } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
 import { arenaRun, ET, BOSSES as BASE_BOSSES, MODES, VARIANTS, tierName } from './levels.js';
@@ -186,6 +186,7 @@ export class Game {
       if (r !== 'clear') return this.finish(r);
       if (i < n - 1) await this.interlude(i);
     }
+    await this.maybeGerald();
     this.finish('win');
   }
   setupLevel(i) {
@@ -393,6 +394,16 @@ export class Game {
     await this.take(c);
     if (!this.noInterludeHeal) this.heal(this.p.maxHp * 0.3, true);
     this.busy = false;
+  }
+  // Rare hidden lore: after a Dacius Hell Run win, sometimes a flashback to the day he got Gerald.
+  // 30% a win until you've seen it (guaranteed by the 3rd win), then a 6% replay.
+  async maybeGerald() {
+    if (this.mode !== 'hell' || CH.id !== 'dacius') return;
+    const first = !save.geraldSeen;
+    if (Math.random() >= (first ? (save.wins >= 2 ? 1 : 0.3) : 0.06)) return;
+    await new Promise((r) => setTimeout(r, 1200));
+    await this.playCut(new GeraldCut());
+    if (first) { save.geraldSeen = true; persist(); UI.toast('🧡 Hidden memory found: The Day Dacius Met Gerald'); }
   }
   finish(r) {
     this.busy = true;
