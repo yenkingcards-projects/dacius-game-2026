@@ -308,6 +308,13 @@ export function heroPortrait(look, scale = 4) {
   return c;
 }
 
+// Another hero's full armoured sprite under a new name (Lane Siege rivals), without touching yours.
+export function heroSpriteAs(look, name) {
+  if (S[name]) return; const keep = HERO_SPR.map((k) => S[k]), l = LK;
+  buildHero(look); S[name] = S.dacius;
+  HERO_SPR.forEach((k, i) => (S[k] = keep[i])); LK = l;
+}
+
 // ---------- rigged arms ----------
 // The in-run hero ('hero') has no arms baked in. Each arm is a two-bone chain (upper arm, forearm) solved
 // by IK from shoulder to hand, then rasterised as crisp pixel stamps (dark outline, plate, top-left highlight)

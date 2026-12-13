@@ -41,6 +41,7 @@ export class World {
   constructor(themeIdx, seed, arena) {
     const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
     if (arena === 'clash') { this.buildClash(seed); return; }
+    if (arena === 'lanes') { this.buildLanes(seed); return; }
     if (arena) { this.buildArena(seed); return; }
     const W = (this.w = 150), H = (this.h = 100); // big maps: more to explore
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
@@ -154,6 +155,44 @@ export class World {
     const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the lane
     c.fillStyle = '#ffffff10'; c.fillRect(6 * TS, (cy - 3) * TS, 51 * TS, 7 * TS);
     c.strokeStyle = '#ffffff22'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(6 * TS, cy * TS + 8); c.lineTo(57 * TS, cy * TS + 8); c.stroke(); c.restore();
+    this.buildMini();
+  }
+  // Lane Siege: a square field cut through dense rock. Your base bottom-left, theirs top-right, joined by
+  // three lanes (round the top, straight down the middle, round the bottom) and two jungle cut-throughs.
+  // this.lanes holds each lane's path as points from your base to theirs (lanes.js walks them).
+  buildLanes(seed) {
+    const W = (this.w = 84), H = (this.h = 60); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
+    const g = (this.g = new Uint8Array(W * H).fill(2)); this.hgt = new Uint8Array(W * H);
+    this.rw = new Uint8Array(W * H); this.st = new Uint8Array(W * H); this.sk = new Uint8Array(W * H); this.cham = new Uint8Array(W * H);
+    this.rooms = []; this.secrets = []; this.stairs = []; this.lava = []; this.bub = []; this.pillars = [];
+    const open = (x, y, r) => { for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (i > 1 && j > 1 && i < W - 2 && j < H - 2 && (i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 <= r * r) g[j * W + i] = 3; };
+    const A = [8, H - 8], B = [W - 8, 8];
+    const pts = { top: [A, [7, 7], B], mid: [A, B], bot: [A, [W - 7, H - 7], B] };
+    this.lanes = {};
+    for (const k in pts) { // walk each lane's corners tile by tile, carving as we go
+      const out = [], c = pts[k];
+      for (let n = 0; n < c.length - 1; n++) {
+        const [x0, y0] = c[n], [x1, y1] = c[n + 1], m = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+        for (let i = 0; i <= m; i++) { const x = x0 + ((x1 - x0) * i) / m, y = y0 + ((y1 - y0) * i) / m; open(x, y, k === 'mid' ? 3.2 : 2.8); if (i % 3 === 0 && (i || !n)) out.push([x * TS + 8, y * TS + 8]); }
+      }
+      this.lanes[k] = out;
+    }
+    for (const [x0, y0, x1, y1] of [[8, 24, 30, 30], [W - 30, H - 30, W - 8, H - 24], [24, 8, 30, 24], [W - 24, H - 8, W - 30, H - 24]]) { // jungle cut-throughs
+      const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, 1.6);
+    }
+    open(A[0], A[1], 6.5); open(B[0], B[1], 6.5);
+    for (const [x, y] of [[20, 20], [W - 20, H - 20], [30, H - 30 + 6], [W - 30, 30 - 6]]) open(x, y, 3.4); // little jungle clearings
+    this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
+    this.walkable = 0; for (let i = 0; i < W * H; i++) if (g[i] !== 2) this.walkable++;
+    this.spawnX = A[0] * TS + 40; this.spawnY = A[1] * TS - 24; this.home = [A[0] * TS + 8, A[1] * TS + 8]; this.away = [B[0] * TS + 8, B[1] * TS + 8];
+    this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
+    this.ftx = -1; this.fty = -1;
+    this.render(mulberry32(seed + 99));
+    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the lanes
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const k in this.lanes) { const L = this.lanes[k]; c.strokeStyle = '#ffffff12'; c.lineWidth = k === 'mid' ? 72 : 60; c.beginPath(); L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+      c.strokeStyle = '#ffffff26'; c.lineWidth = 2; c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]); }
+    c.restore();
     this.buildMini();
   }
   // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:

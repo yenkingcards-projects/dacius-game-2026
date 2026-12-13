@@ -69,21 +69,22 @@ export function cardHTML(c, i, lv = 0) {
 }
 const cardCol = (c) => c.color || (c.tree ? treeInfo(c.tree).color : '');
 // reroll (optional): { left: () => n, roll: () => ({ cards, levels }) }
-export function chooseCard({ title, sub = '', cards, levels = [], reroll = null }) {
+export function chooseCard({ title, sub = '', cards, levels = [], reroll = null, skip = '' }) {
   return new Promise((res) => {
     let armed = false, pn;
     const render = () => {
       pn = openPanel(`<h2 class="ptitle">${title}</h2>${sub ? `<p class="psub">${sub}</p>` : ''}
         <div class="cards">${cards.map((c, i) => cardHTML(c, i, levels[i] || 0)).join('')}</div>
-        ${reroll && reroll.left() > 0 ? `<div class="btns"><button class="btn alt" id="reroll">🎲 Reroll ×${reroll.left()}</button></div>` : ''}`, 'choose');
+        ${(reroll && reroll.left() > 0) || skip ? `<div class="btns">${reroll && reroll.left() > 0 ? `<button class="btn alt" id="reroll">🎲 Reroll ×${reroll.left()}</button>` : ''}${skip ? `<button class="btn alt" id="cskip">${skip}</button>` : ''}</div>` : ''}`, 'choose');
       pn.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => done(+b.dataset.i)));
       liveCards(pn, cards.map((c) => ({ id: c.id, name: c.name, rar: c.rar, icon: tr(c.icon), col: cardCol(c) || RC[c.rar] })));
       const rb = pn.querySelector('#reroll'); if (rb) rb.addEventListener('click', doReroll);
+      const sk = pn.querySelector('#cskip'); if (sk) sk.addEventListener('click', () => done(-1));
     };
     const doReroll = () => { if (!armed || !reroll || reroll.left() <= 0) return; const r = reroll.roll(); cards = r.cards; levels = r.levels; sfx.card(); render(); };
     setTimeout(() => (armed = true), 450);
-    const kh = (e) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= cards.length) done(n - 1); if (e.key === 'r' || e.key === 'R') doReroll(); };
-    const done = (i) => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(cards[i]); };
+    const kh = (e) => { if (skip && e.key === 'Escape') return done(-1); const n = parseInt(e.key, 10); if (n >= 1 && n <= cards.length) done(n - 1); if (e.key === 'r' || e.key === 'R') doReroll(); };
+    const done = (i) => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(i < 0 ? null : cards[i]); };
     render();
     addEventListener('keydown', kh);
   });
@@ -262,7 +263,7 @@ export function hud(G) {
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
-  set('hTime', 't', G.clash ? G.clash.status : G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
+  set('hTime', 't', G.lanes ? G.lanes.status : G.clash ? G.clash.status : G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);
