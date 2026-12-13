@@ -244,7 +244,8 @@ export function scroller(t) {
 }
 export function addBuff(name, title) {
   const el = document.createElement('div'); el.className = 'buff'; el.title = title;
-  el.appendChild(portrait(name, 2)); $('#hBuffs').appendChild(el);
+  if (/\p{Extended_Pictographic}/u.test(name)) { el.classList.add('ebuff'); el.textContent = name; } else el.appendChild(portrait(name, 2)); // an emoji key becomes a pixel icon
+  $('#hBuffs').appendChild(el);
 }
 export function clearBuffs() { $('#hBuffs').innerHTML = ''; }
 export function bossBar(on, name = '') { $('#bossbar').classList.toggle('hidden', !on); if (name) $('#bossname').textContent = name; }

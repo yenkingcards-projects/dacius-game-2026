@@ -5,6 +5,7 @@ const DEF = {
   scales: 0,            // 🐲 dragon scales: meta currency, mostly from Dragon's Maw
   upgrades: {},         // Royal Armoury ranks { id: rank }
   relics: {},           // easter eggs found { id: timesFound }
+  treasures: {},        // hero treasures found { id: timesFound } (treasures.js)
   eggs: {},             // fan spots found (eggs.js) { id: 1 }
   mastery: {},          // skill-tree mastery XP { lead, wrath, fire }
   decrees: {},          // achievements earned { id: true }

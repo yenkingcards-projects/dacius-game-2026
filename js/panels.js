@@ -2,6 +2,7 @@
 import { openPanel, closePanel, PRINCESS, head, chip } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
+import { treasureShelf } from './treasures.js';
 import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
 import { SKINS } from './shop.js';
@@ -193,6 +194,7 @@ export function records() {
       <div class="stats">${comp}</div>
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
       <h3 class="ph3">Story <small>${storyCount(save)}/${STORY_LEN}</small></h3><div class="decs">${book}</div>
+      <h3 class="ph3">Treasures <small>${treasureShelf().filter((q) => q.got).length}/${treasureShelf().length}</small></h3><div class="decs">${treasureShelf().map(({ t, got }) => `<div class="dec ${got ? 'on' : ''}"><span>${got ? t.icon : '🔒'}</span><b>${got ? t.name : '???'}</b><small>${got ? t.desc : 'A rare find in a big building on a run'}</small></div>`).join('')}</div>
       <h3 class="ph3">Mastery</h3><div class="mast">${mast}</div>
       <h3 class="ph3">Decrees <small>${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</small></h3><div class="decs">${dec}</div>
       <h3 class="ph3">Prestige <small>⭐ ${pr}/${MAX_PRESTIGE}</small></h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics, skins and Hoard stars stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>

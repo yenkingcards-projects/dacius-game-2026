@@ -11,6 +11,7 @@ import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
 import { placeEgg, drawEgg, hitEgg } from './eggs.js';
+import { rollTreasure, takeTreasure, clearTreasure, treasureVuln, treasureSoak, updateTreasure, drawTreasureFx, drawTreasureProp } from './treasures.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
 import { applyMeta } from './meta.js';
 import { updateEvents, EVENTS } from './events.js';
@@ -197,6 +198,7 @@ export class Game {
   setupLevel(i) {
     this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
     if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
+    clearTreasure(this);
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
@@ -228,6 +230,7 @@ export class Game {
       }
       return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
     };
+    const tre = rollTreasure(this);
     rooms.forEach((r, n) => {
       const used = new Set(), cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS + 4;
       used.add(Math.floor(cx / TS) + ',' + Math.floor(cy / TS));
@@ -235,6 +238,7 @@ export class Game {
       for (let k = 0; k < pots; k++) { const [x, y] = spot(r, used); this.props.push({ k: 'pot', x, y }); }
       if (i === 0 && n === 0 && !this.guitar && CH.id === 'dacius') { this.props.push({ k: 'guitar', x: cx, y: cy }); r.guitar = true; return; }
       if (i === 1 && n === 0 && this.mode === 'hell' && CH.id === 'dacius') { this.props.push({ k: 'cd', x: cx, y: cy }); return; }
+      if (n === 2 && tre) { this.props.push({ k: 'treasure', id: tre.id, x: cx, y: cy }); return; } // a hero treasure (treasures.js)
       if (n === 1 && CH.id === 'thrillhouse' && !this.boxcars && Math.random() < 0.3) { this.props.push({ k: 'boxcars', x: cx, y: cy }); return; } // rare: Box Cars
       for (const ox of [-36, 36]) { // big buildings hold two prizes
         const roll = Math.random(), x = cx + ox;
@@ -279,6 +283,8 @@ export class Game {
         UI.banner('SILVER SEDAN', 'Ram everything · 10s', 2400, 'win');
       } else if (o.k === 'boxcars' && d < 13) {
         this.props.splice(i, 1); this.rollBoxCars(o);
+      } else if (o.k === 'treasure' && d < 13) {
+        this.props.splice(i, 1); takeTreasure(this, o);
       } else if (o.k === 'cd' && d < 13) {
         this.props.splice(i, 1); sfx.card();
         this.burst(o.x, o.y - 10, 30, '#7ad8ff', 120, 0.8);
@@ -580,6 +586,7 @@ export class Game {
     this.updateWeapons(dt);
     this.updateBullets(dt);
     if (this.gad.length) this.updateGadgets(dt);
+    if (this.treas) updateTreasure(this, dt);
     this.updateShots(dt);
     this.updateEBullets(dt);
     this.updatePickups(dt);
@@ -1172,6 +1179,7 @@ export class Game {
       if (p.perfectT > this.time) d *= 1.5;
       const hacked = e.hacked > this.time;
       if (hacked) d *= 1.5;
+      if (this.treas) d *= treasureVuln(this);
       if (o.canCrit && (o.forceCrit || Math.random() < p.crit + (hacked ? 0.25 : 0))) { d *= p.critMul; crit = true; }
     }
     if (this.infinite) d = Infinity;
@@ -1264,6 +1272,7 @@ export class Game {
     if ((!ignoreInv && p.inv > 0) || p.dashT > 0 || p.mv || (this.ultFx && (this.ultFx.k === 'fury' || this.ultFx.k === 'dance' || this.ultFx.k === 'stall')) || this.endTimer > 0 || this.o.god) return;
     if (p.car > 0) d *= 0.3;
     d = Math.max(1, d * this.mod.dmgTaken - p.armor);
+    if (this.treas && treasureSoak(this)) return;
     p.hp -= d; if (!ignoreInv) p.inv = 0.5;
     this.rage = Math.min(100, this.rage + 3 * p.rageGain * (this.bonus('wrath', 6) ? 3 : 1));
     this.shake = Math.max(this.shake, 3); this.hurtFlash = 0.5; sfx.hurt();
@@ -2155,6 +2164,7 @@ export class Game {
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(d.x, gy, 10 * (1 - k * 0.6), 4 * (1 - k * 0.6), 0, 0, TAU); ctx.fill();
       spr(ctx, d.spr || 'bomb', d.x, gy - k * 110, 0, d.x & 1);
     }
+    if (this.treas) drawTreasureFx(this, ctx, t);
     for (const g of this.gad) {
       const gy = g.y - zt(g.x, g.y);
       if (g.k === 'vortex') {
@@ -2176,6 +2186,8 @@ export class Game {
         ctx.beginPath(); ctx.ellipse(o.x, y, 18, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, y - 14, 16, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
         spr(ctx, 'guitar', o.x, y + Math.sin(t * 3) * 1.5 - 2);
         if (Math.random() < 0.04) this.note(o.x + rand(-10, 10), o.y - 30);
+      } else if (o.k === 'treasure') {
+        drawTreasureProp(ctx, o, y, t);
       } else if (o.k === 'boxcars') {
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,70,90,${0.2 + Math.sin(t * 4) * 0.08})`;
         ctx.beginPath(); ctx.ellipse(o.x, y, 16, 7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, y - 8, 13, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
@@ -2301,7 +2313,7 @@ export class Game {
     for (const o of this.props) {
       if (o.k === 'relic' && seen(o.x, o.y)) dot(o.x, o.y, Math.sin(t * 6) > 0 ? '#fff6c0' : '#ffb02e', 1.5);
       else if (o.k === 'sedan' && seen(o.x, o.y)) dot(o.x, o.y, '#d0d4dc', 2);
-      else if (o.k === 'guitar' || o.k === 'cd' || o.k === 'boxcars') dot(o.x, o.y, '#c08aff', 1.5);
+      else if (o.k === 'guitar' || o.k === 'cd' || o.k === 'boxcars' || o.k === 'treasure') dot(o.x, o.y, '#c08aff', 1.5);
     }
     miniPuzzles(this, dot, seen);
     if (this.ev) { const tg = EVENTS[this.ev.type].target(this, this.ev); if (tg) dot(tg[0], tg[1], '#ff7aff', 2); }

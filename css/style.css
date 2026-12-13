@@ -599,3 +599,5 @@ body:not(.touch) #clashHand { bottom: 92px; }
   .pz-tab { max-height: calc(100vh - 130px); }
 }
 @media (max-width: 560px) { .pz-wrap { flex-direction: column; } .pz-side { flex-basis: auto; } }
+
+.buff.ebuff { display: grid; place-items: center; font-size: 16px; }
