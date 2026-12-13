@@ -3,6 +3,7 @@
 import { text as itext } from './icons.js';
 import { spr, S } from './sprites.js';
 import { sfx } from './audio.js';
+import { CH } from './characters.js';
 import { consume } from './input.js';
 import { rand, pick, TAU, clamp, lerp } from './util.js';
 
@@ -145,34 +146,48 @@ export class HellCut extends Scene {
   }
 }
 
-// ── First duck-thief brute: "Ah shiiiiiiii—" ──
+// ── First thief brute: each hero gets their own two lines. title/short name the thief; sub uses the hero's collectible ──
+export const THIEF = {
+  dacius: { col: '#b8241a', title: 'DUCK THIEF BRUTE', say: ['HEY! Those are MY golden ducks!', 'Okay. Now I am FIRED UP!'] },
+  twobeard: { col: '#1a4ab8', title: 'FISH THIEF OGRE', say: ['Is that... a bag of my FISH?', 'Both beards agree. Give. Them. BACK.'] },
+  kenny: { col: '#140404', title: 'TOY THIEF MECH', say: ['Wait. Those are my cats\' toys.', 'No respawns for you, buddy. Hand them over.'] },
+  barnold: { col: '#1a7a34', title: 'FOOTBALL THIEF GOBLIN', say: ['Those footballs are for the kids!', 'Lord, give me strength. And a good tackle.'] },
+  thrillhouse: { col: '#3a3a5a', title: 'BOOK THIEF ZOMBIE', say: ['Excuse me. Those are LIBRARY books.', 'And they are very, very overdue.'] },
+  bbear: { col: '#c0560a', title: 'CATERPILLAR THIEF BEAR', say: ['Oh no, the caterpillars! Are they okay?', 'Let\'s talk it out. Then I\'m taking them home.'] },
+};
+export const thiefOf = () => THIEF[CH.id] || THIEF.dacius;
 export class BruteCut extends Scene {
-  constructor() { super(4.2); }
+  constructor() { super(6.6); this.T = thiefOf(); }
   tick(a, b) {
     const at = (x) => a < x && b >= x;
     for (const s of [0.5, 0.95, 1.4, 1.85]) if (at(s)) { sfx.smash(); this.shake = 6; }
-    if (at(3.15)) { sfx.roar(); this.shake = 16; }
+    if (at(2.9)) { sfx.roar(); this.shake = 16; }
+    if (at(4.0)) sfx.punch();
+    if (b > 4.0 && b < 5.0 && Math.random() < 0.4) this.spark(this.W * 0.27 + rand(-20, 20), this.gy - 30 * this.sc, pick([CH.color, '#ffcf4a', '#ffffff']), -90);
   }
   draw(ctx, W, H) {
     this.begin(ctx, W, H, 'rgba(12,0,0,0.88)', 'rgba(255,40,10,0.35)');
-    const { t, sc, gy } = this, bsc = sc + 1;
+    const { t, sc, gy, T } = this, bsc = sc + 1;
     this.floor(ctx, '#2a0e08', '#5a2418');
+    this.sparks(ctx);
     this.shaken(ctx);
-    // brute stomps in carrying 3 ducks
-    const bx = t < 2.0 ? lerp(W + 30 * bsc, W * 0.66, ease(t / 2.0)) : W * 0.66 + (t > 3.15 ? rand(-3, 3) : 0);
+    // the thief stomps in carrying 3 of your things
+    const bx = t < 2.0 ? lerp(W + 30 * bsc, W * 0.66, ease(t / 2.0)) : W * 0.66 + (t > 2.9 && t < 3.3 ? rand(-3, 3) : 0);
     const step = t < 2.0 ? Math.floor(t / 0.45) % 2 : 0;
     this.shadow(ctx, bx, 14 * bsc);
-    spr(ctx, 'brute', bx, gy, step, true, t > 3.15 && t < 3.25, bsc);
+    spr(ctx, 'brute', bx, gy, step, true, t > 2.9 && t < 3.0, bsc);
     for (let k = 0; k < 3; k++) spr(ctx, 'duck', bx + (k - 1) * 9 * bsc / 2, gy - 33 * bsc - Math.abs(Math.sin(t * 6 + k)) * 6, 0, k === 1, false, sc - 1);
-    // dacius
+    // the hero: jolts at the sight, gets pushed back by the roar, then hops up ready to go
     const dx = W * 0.27, jolt = t > 1.25 && t < 1.55 ? -Math.sin((t - 1.25) / 0.3 * Math.PI) * 8 * sc : 0;
-    this.shadow(ctx, dx, 9 * sc);
-    this.dacius(ctx, dx + (t > 3.15 ? -(t - 3.15) * 30 : 0), gy + jolt, sc, {});
-    if (t > 1.25 && t < 2.0) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; itext(ctx, '!!', dx, gy - 40 * sc + jolt); }
+    const hop = t > 4.0 && t < 4.4 ? -Math.sin((t - 4.0) / 0.4 * Math.PI) * 9 * sc : 0, push = t > 2.9 ? -Math.min(0.4, t - 2.9) * 30 : 0;
+    this.shadow(ctx, dx + push, 9 * sc);
+    this.dacius(ctx, dx + push, gy + jolt + hop, sc, {});
+    if (t > 1.25 && t < 1.9) { ctx.font = `${12 * sc}px ${HD}`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#140404'; ctx.strokeText('!!', dx, gy - 40 * sc + jolt); ctx.fillStyle = '#ffe23a'; itext(ctx, '!!', dx, gy - 40 * sc + jolt); }
     ctx.restore();
-    if (t >= 1.7 && t < 3.15) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, 'Ah shiiiiiiiiiiii—', 1.7, 12, 1 + (t - 1.7) * 1.2);
-    if (t >= 3.15 && t < 3.22) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
-    this.title(ctx, 3.2, 'DUCK THIEF BRUTE', 'It has 3 of your golden ducks', '#ff5a3a');
+    if (t >= 1.5 && t < 2.9) this.bubble(ctx, dx + 4 * sc, gy - 38 * sc, T.say[0], 1.5, 32);
+    if (t >= 4.0) this.bubble(ctx, dx + push + 4 * sc, gy - 38 * sc + hop, T.say[1], 4.0, 30, 0.5, T.col);
+    if (t >= 2.9 && t < 2.97) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W, H); }
+    if (t < 3.95) this.title(ctx, 2.95, T.title, `It has 3 of your ${CH.words.collect.many}`, '#ff5a3a');
     this.end(ctx);
   }
 }

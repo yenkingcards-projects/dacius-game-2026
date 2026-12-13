@@ -3,7 +3,7 @@ import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
-import { HellCut, BruteCut, CdCut, EmperorCut } from './scenes.js';
+import { HellCut, BruteCut, CdCut, EmperorCut, thiefOf } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
@@ -700,7 +700,7 @@ export class Game {
       if (pos) {
         const e = this.spawnEnemy('brute', pos[0], pos[1], true); e.ducks = 3; e.chest = true;
         if (!this.bruteCutDone) { this.bruteCutDone = true; this.queueCut(() => new BruteCut()); }
-        else { UI.banner('DUCK THIEF!', 'It has 3 🐤', 2000); sfx.roar(); }
+        else { UI.banner(`${thiefOf().title.split(' ')[0]} THIEF!`, `It has 3 ${CH.words.collect.icon}`, 2000); sfx.roar(); }
       }
     }
     // golden ducks
