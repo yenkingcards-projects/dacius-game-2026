@@ -2,7 +2,7 @@
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
 import { CUT_AT, Cutscene } from './cutscene.js';
-import { HellCut, BruteCut, CdCut } from './scenes.js';
+import { HellCut, BruteCut, CdCut, EmperorCut } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
 import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
@@ -114,6 +114,7 @@ function getVignette() {
 }
 
 // boss names come from the hero (Kenny fights a laundry monster, not Scorchmaw)
+const BOSS_CUTS = { emperor: EmperorCut };
 const BOSSES = new Proxy(BASE_BOSSES, { get: (o, k) => (o[k] ? { ...o[k], ...((CH.bosses || {})[k] || {}) } : o[k]) });
 
 export class Game {
@@ -185,7 +186,7 @@ export class Game {
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
-    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false;
+    this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
@@ -783,11 +784,15 @@ export class Game {
   spawnBoss() {
     const p = this.p;
     const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.3 * this.heat);
+    if (cfg.cut && BOSS_CUTS[cfg.cut] && this.bossCut !== 2) { // a talking intro plays first, then the boss appears
+      if (!this.bossCut) { this.bossCut = 1; this.queueCut(() => new BOSS_CUTS[cfg.cut](), () => { this.bossCut = 2; this.spawnBoss(); }); }
+      return;
+    }
     const e = this.spawnEnemy('whelp', clamp(p.x, 120, this.world.pw - 120), Math.max(80, p.y - 230));
     Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg * 1.25, fly: cfg.fly ?? 24, hy: (cfg.mouth ?? 52) + 2, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
     this.boss = e;
     UI.bossBar(true, cfg.name);
-    UI.banner(this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…', cfg.name, 3200, 'dragon');
+    UI.banner(cfg.arrive || (this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…'), cfg.name, 3200, 'dragon');
     playMusic('boss'); sfx.roar(); this.shake = 10;
   }
 
@@ -849,6 +854,7 @@ export class Game {
       const m = this.meteors[i]; m.t -= dt;
       if (m.t <= 0) {
         this.meteors.splice(i, 1);
+        if (m.bolt) { const pts = [[m.x + rand(-14, 14), m.y - 160]]; for (let k = 1; k <= 5; k++) pts.push([m.x + (k < 5 ? rand(-10, 10) : 0), m.y - 160 + k * 32]); this.bolts.push({ pts, t: 0.2, c: '#e0d8ff' }); this.bolts.push({ pts, t: 0.12, c: '#ffffff' }); }
         this.aoe(m.x, m.y, m.r, 40, 80); this.ring(m.x, m.y, m.r, m.c || '#ff8a2a'); this.burst(m.x, m.y, 14, m.c || '#ff6a1a', 110, 0.6); sfx.boom();
         if (Math.hypot(p.x - m.x, p.y - m.y) < m.r) this.damagePlayer(m.dmg);
       }
@@ -864,7 +870,8 @@ export class Game {
     const f = e.hp / e.maxHp, ph = f < 0.3 ? 3 : f < 0.65 ? 2 : 1;
     if (ph > e.phase) {
       e.phase = ph; sfx.roar(); this.shake = 8; this.summon(e, 3 + ph * 2);
-      UI.banner(`${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, ph === 3 ? 'New moves!' : '', 1800, 'dragon');
+      const pl = (e.cfg.phases || [])[ph - 2];
+      UI.banner(pl ? pl[0] : `${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, pl ? pl[1] : ph === 3 ? 'New moves!' : '', 1800, 'dragon');
     }
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
     const hover = (spd) => {
@@ -953,6 +960,43 @@ export class Game {
         if (e.st > 1.8) set('idle', 1.6);
         break;
       }
+      // ── Emperor moves (Barnold's last boss): lightning from the hands, a lightning storm, a cloaked blink ──
+      case 'lightning': { // aim (thin purple line), then a crackling cone of lightning that slowly tracks you
+        hover(14);
+        const hx = e.x + (p.x < e.x ? -25 : 25), hy = e.y - e.fly - 22, ta = Math.atan2(p.y - 8 - hy, p.x - hx), reach = 190, cone = 0.3;
+        if (e.st < 0.9) { e.ang = ta; e.warn = 3; e.hx = hx; e.hy2 = hy; if (!e.done) { e.done = true; sfx.skill(); } }
+        else {
+          e.warn = 0; e.hx = hx; e.hy2 = hy;
+          e.ang += angDiff(ta, e.ang) * Math.min(1, dt * 0.9);
+          for (let k = 0; k < 2; k++) {
+            const a = e.ang + rand(-cone, cone) * 0.9, d = rand(reach * 0.55, reach), pts = [[hx, hy]];
+            for (let s2 = 1; s2 <= 5; s2++) { const r = d * s2 / 5, j = s2 < 5 ? rand(-9, 9) : 0; pts.push([hx + Math.cos(a) * r - Math.sin(a) * j, hy + Math.sin(a) * r + Math.cos(a) * j]); }
+            this.bolts.push({ pts, t: 0.07, c: pick(['#b8a8ff', '#e0d8ff', '#ffffff', '#8a7aff']) });
+          }
+          if (Math.random() < 0.5) this.spark(hx, hy, 1, '#d8ccff', 60, 0.3, 2, true);
+          const dx = p.x - hx, dy = p.y - 8 - hy;
+          if (Math.hypot(dx, dy) < reach && Math.abs(angDiff(Math.atan2(dy, dx), e.ang)) < cone) this.damagePlayer(e.dmg * 0.5 * enr);
+          if (e.st > 2.6 + ph * 0.3) set('idle', 2);
+        }
+        break;
+      }
+      case 'storm': { // bolts from the sky on purple circles around you
+        hover(30);
+        e.vt -= dt;
+        if (e.vt <= 0 && e.vn < 4 + ph * 2) { e.vt = 0.22 / enr; e.vn++; this.meteor(p.x + rand(-80, 80), p.y + rand(-55, 55), e.dmg * 0.75, 1.0, 24, '#9a8aff', true); }
+        if (e.st > 2.8) set('idle', 1.8);
+        break;
+      }
+      case 'blink': { // vanishes in a puff of black smoke and reappears beside you
+        if (e.st < 0.45) { e.warn = 0; if (Math.random() < 0.6) this.spark(e.x + rand(-20, 20), e.y - rand(10, 60), 1, '#2a2238', 40, 0.6, 4, false, -30); }
+        else if (!e.done) {
+          e.done = true; this.burst(e.x, e.y - 40, 24, '#1e1a28', 120, 0.6);
+          const a = rand(TAU); e.x = clamp(p.x + Math.cos(a) * 120, 40, this.world.pw - 40); e.y = clamp(p.y + Math.sin(a) * 80, 60, this.world.ph - 20);
+          this.burst(e.x, e.y - 40, 24, '#8a7aff', 140, 0.6); this.ring(e.x, e.y, 50, '#b8a8ff'); sfx.whoosh();
+        }
+        if (e.st > 1.1) set(pick(['lightning', 'idle']), 1.4);
+        break;
+      }
     }
     e.x = clamp(e.x, 40, this.world.pw - 40); e.y = clamp(e.y, 60, this.world.ph - 20);
     if (Math.hypot(p.x - e.x, p.y - (e.y - 18)) < e.r + p.r) this.damagePlayer(e.dmg * enr);
@@ -964,7 +1008,7 @@ export class Game {
     }
   }
   fireball(x, y, a, sp, dmg, z = 0) { if (this.ebullets.length < 300) this.ebullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, life: 5, r: 4, z }); }
-  meteor(x, y, dmg, t = 1.1, r = 30, c) { this.meteors.push({ x, y, t, r, dmg, c }); }
+  meteor(x, y, dmg, t = 1.1, r = 30, c, bolt) { this.meteors.push({ x, y, t, r, dmg, c, bolt }); }
 
   // ───────── damage ─────────
   hurt(e, dmg, o = {}) {
@@ -1789,6 +1833,7 @@ export class Game {
     for (const m of this.meteors) { const z = zt(m.x, m.y); ctx.fillStyle = m.c || '#ff2a1a'; ctx.beginPath(); ctx.ellipse(m.x, m.y - z, m.r * (1.2 - m.t * 0.2), m.r * 0.7 * (1.2 - m.t * 0.2), 0, 0, TAU); ctx.fill(); }
     const B = this.boss;
     if (B && B.warn === 1) { ctx.fillStyle = '#ff2a1a'; ctx.beginPath(); ctx.moveTo(B.x, B.y - 52); ctx.arc(B.x, B.y - 52, 175, B.ang - 0.36, B.ang + 0.36); ctx.closePath(); ctx.fill(); }
+    if (B && B.warn === 3) { ctx.fillStyle = '#9a8aff'; ctx.beginPath(); ctx.moveTo(B.hx, B.hy2); ctx.arc(B.hx, B.hy2, 190, B.ang - 0.3, B.ang + 0.3); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (this.L.arena) drawArenaGround(this, ctx);

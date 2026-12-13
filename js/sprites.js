@@ -392,10 +392,11 @@ export function applyHeroSprites(ch) {
     else if (f.emoji) { const z = Math.max(b.w, b.h, 14); emoji(type, f.emoji, z, z, f); } else tint(type, type, f.tint, f.a || 0.5);
   }
   const SPR = { scorch: 'dragon', frost: 'dragon_frost', aurum: 'dragon_gold' };
-  for (const [k, f] of Object.entries(ch.bosses || {})) {
-    if (f.art) art(SPR[k], f.art);
-    else if (f.emoji) emoji(SPR[k], f.emoji, f.w || 96, f.h || 96, f);
-    else if (f.tint) tint('dragon', SPR[k], f.tint, f.a || 0.5);
+  for (const [k, f] of Object.entries(ch.bosses || {})) { // gauntlet dragons, or a hero's own Hell Run bosses (boss_<key>)
+    const key = SPR[k] || 'boss_' + k;
+    if (f.art) art(key, f.art);
+    else if (f.emoji) emoji(key, f.emoji, f.w || 96, f.h || 96, f);
+    else if (f.tint) tint(SPR[k] ? 'dragon' : key, key, f.tint, f.a || 0.5);
   }
   if (ch.words.collect.icon !== '🐤') emoji('duck', ch.words.collect.icon, 13, 12);
   emoji('orbit', ch.orbit || '🐤', 13, 12, { ol: !!ch.orbit }); if (!ch.orbit) S.orbit = S.duck;

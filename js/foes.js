@@ -622,6 +622,131 @@ const yetiking = person({
   hair: (g) => { yetiFur(g); R(g, 26, 10, 28, 6, '#7ae0ff'); for (const x of [26, 33, 40, 47]) P(g, [x, 10, x + 3.5, x === 40 ? -2 : 2, x + 7, 10], '#a8f0ff'); R(g, 38, 11, 4, 3, '#ff5ab0'); R(g, 26, 15, 28, 1, '#3aa8d8'); },
 });
 
+// ───────── Barnold: Wonders Run bosses (his own six, the last is the Emperor who came back) ─────────
+const mummyBags = person({ // Pyramids of Giza
+  skin: '#e8dcc0', skinLo: '#c8b898', ear: '#d8ccb0', top: '#d8ccb0', topHi: '#f0e8d0', topLo: '#a89878', pants: '#c8bca0', shoes: '#8a7a5a', hand: '#e8dcc0',
+  back: (g, f) => { P(g, [12, 68, 3, 74 + f * 4, 6, 77 + f * 4, 13, 72], '#e8dcc0'); P(g, [68, 64, 78, 70 - f * 3, 76, 73 - f * 3, 67, 69], '#e8dcc0'); },
+  body: (g) => {
+    for (let y = 54; y < 80; y += 5) R(g, 19, y, 42, 1, '#b0a080');
+    for (let y = 56; y < 80; y += 7) R(g, 24, y, 10, 1, '#f8f0dc');
+    R(g, 47, 59, 7, 15, '#ffffff'); for (let y = 61; y < 72; y += 2) R(g, 48, y, 5, 1, '#9a9a9a'); R(g, 47, 73, 7, 1, '#d8d8d8');
+    E(g, 34, 57, 4, 3, '#ffcf3a'); E(g, 34, 57, 2, 1.5, '#3a8ad8');
+  },
+  face: (g, f) => {
+    R(g, 23, 27, 34, 2, '#c8b898'); R(g, 23, 43, 34, 2, '#c8b898'); R(g, 25, 31, 6, 1, '#f8f0dc'); R(g, 48, 40, 7, 1, '#f8f0dc');
+    R(g, 29, 34, 8, 5, '#1a1a10'); R(g, 43, 34, 8, 5, '#1a1a10'); R(g, 32, 36, 2, 2, '#7aff5a'); R(g, 46, 36, 2, 2, '#7aff5a');
+    R(g, 35, 47, 10, f ? 4 : 2, '#2a1a10'); R(g, 36, 47, 2, 1, '#e8dcc0'); R(g, 42, 47, 2, 1, '#e8dcc0');
+  },
+  hair: (g) => {
+    P(g, [19, 26, 18, 56, 27, 56, 27, 26], '#ffcf3a'); P(g, [61, 26, 62, 56, 53, 56, 53, 26], '#ffcf3a');
+    for (let y = 29; y < 56; y += 4) { R(g, 18, y, 9, 2, '#2a5ab0'); R(g, 53, y, 9, 2, '#2a5ab0'); }
+    E(g, 40, 18, 20, 9, '#ffcf3a'); R(g, 20, 18, 40, 8, '#ffcf3a');
+    for (let x = 21; x < 60; x += 4) R(g, x, 12, 2, 14, '#2a5ab0');
+    R(g, 20, 25, 40, 2, '#c8960a'); R(g, 38, 8, 4, 7, '#2a5ab0'); E(g, 40, 8, 3, 2, '#2a5ab0'); R(g, 39, 7, 1, 1, '#ff3a3a');
+  },
+  ex: (g, f) => { E(g, 67, 84 + f, 7, 7, '#c8a060'); R(g, 64, 76 + f, 6, 2, '#8a6a3a'); R(g, 66, 80 + f, 2, 8, '#2a7a2a'); R(g, 64, 82 + f, 6, 1, '#2a7a2a'); R(g, 64, 85 + f, 6, 1, '#2a7a2a'); },
+});
+const tollTroll = person({ // The Great Wall
+  skin: '#6a8aa0', skinLo: '#4a6a80', ear: '#5a7a90', top: '#e8b02a', topHi: '#ffd86a', topLo: '#a07010', pants: '#3a3a4a', shoes: '#2a2a2a', hand: '#6a8aa0',
+  body: (g) => {
+    R(g, 19, 60, 42, 3, '#e8e8f0'); R(g, 30, 52, 3, 26, '#e8e8f0'); R(g, 47, 52, 3, 26, '#e8e8f0');
+    R(g, 33, 65, 14, 11, '#5a5a66'); R(g, 33, 65, 14, 1, '#8a8a96'); R(g, 36, 67, 8, 1, K); E(g, 40, 72, 2.5, 2.5, '#ffcf3a'); R(g, 39, 71, 1, 2, '#a0700a');
+  },
+  face: (g, f) => {
+    angryFace(g, f); E(g, 40, 40, 6, 4.5, '#4a6a80'); R(g, 37, 41, 2, 1, '#2a3a4a'); R(g, 42, 41, 2, 1, '#2a3a4a');
+    P(g, [32, 49, 34, 40, 36, 49], '#f0e8d0'); P(g, [44, 49, 46, 40, 48, 49], '#f0e8d0'); R(g, 27, 39, 2, 2, '#4a6a80'); R(g, 51, 30, 2, 2, '#4a6a80');
+  },
+  hair: (g) => {
+    R(g, 19, 22, 5, 12, '#5a4a30'); R(g, 56, 22, 5, 12, '#5a4a30');
+    E(g, 40, 17, 17, 7, '#2a3a6a'); R(g, 23, 15, 34, 8, '#2a3a6a'); R(g, 22, 21, 36, 3, '#1a2a4a'); R(g, 40, 22, 22, 3, '#1a2a4a');
+    R(g, 31, 15, 18, 5, '#e8e8f0'); R(g, 32, 16, 2, 3, '#2a3a6a'); R(g, 35, 16, 3, 3, '#2a3a6a'); R(g, 36, 17, 1, 1, '#e8e8f0'); R(g, 39, 16, 1, 3, '#2a3a6a'); R(g, 39, 18, 2, 1, '#2a3a6a'); R(g, 43, 16, 1, 3, '#2a3a6a'); R(g, 43, 18, 2, 1, '#2a3a6a');
+  },
+  ex: (g, f) => { // the toll gate arm, swung up on frame 1
+    g.save(); g.translate(65, 78); g.rotate(f ? -2.0 : -1.25);
+    R(g, -3, -3, 6, 6, '#3a3a44'); for (let i = 0; i < 6; i++) R(g, 2 + i * 6, -2, 6, 4, i % 2 ? '#e8e8f0' : '#d8303a'); E(g, 39, 0, 2.5, 2.5, '#ffcf3a');
+    g.restore(); steam(g, f);
+  },
+});
+const goldtooth = person({ // Colosseum of Coins
+  skin: '#7ac04a', skinLo: '#5aa03a', ear: '#6ab03a', top: '#8a5a2a', topHi: '#b07a3a', topLo: '#5a3818', pants: '#5a3818', shoes: '#3a2410', hand: '#7ac04a',
+  body: (g) => {
+    P(g, [26, 54, 54, 54, 50, 70, 30, 70], '#d8b048'); P(g, [28, 55, 40, 55, 38, 68, 31, 68], '#ffe08a'); R(g, 39, 55, 2, 14, '#a07010');
+    R(g, 20, 75, 40, 3, '#3a2410'); E(g, 40, 76, 3, 2, '#ffcf3a'); for (let x = 22; x < 58; x += 5) R(g, x, 78, 3, 7, '#8a5a2a');
+  },
+  face: (g, f) => {
+    P(g, [27, 30, 37, 33, 37, 35, 27, 32], '#1a3a0a'); P(g, [53, 30, 43, 33, 43, 35, 53, 32], '#1a3a0a');
+    R(g, 30, 35, 6, 3, '#ffe23a'); R(g, 44, 35, 6, 3, '#ffe23a'); R(g, 32, 35, 2, 3, K); R(g, 46, 35, 2, 3, K); E(g, 42, 41, 4, 3, '#5aa03a');
+    R(g, 30, 45, 20, f ? 6 : 4, '#1a3a0a'); for (let x = 31; x < 49; x += 3) R(g, x, 45, 2, f ? 3 : 2, '#ffcf3a'); R(g, 34, 45, 1, 1, '#fff8c0');
+  },
+  hair: (g) => {
+    for (let x = 27; x < 54; x += 3) R(g, x, 1 + Math.abs(x - 40) * 0.25, 3, 11, x % 2 ? '#d8303a' : '#ff5a4a');
+    E(g, 40, 20, 19, 9, '#d8b048'); R(g, 21, 19, 38, 6, '#d8b048'); E(g, 34, 15, 6, 3, '#ffe08a');
+    R(g, 21, 24, 38, 2, '#a07010'); R(g, 20, 24, 6, 18, '#d8b048'); R(g, 54, 24, 6, 18, '#d8b048'); R(g, 21, 26, 2, 14, '#ffe08a');
+    P(g, [21, 18, 13, 8, 19, 26], '#7ac04a'); P(g, [59, 18, 67, 8, 61, 26], '#7ac04a');
+  },
+  ex: (g, f) => {
+    E(g, 13, 72 + f, 11, 13, '#a07010'); E(g, 13, 72 + f, 9, 11, '#d8b048'); E(g, 11, 68 + f, 3, 3, '#ffe08a'); E(g, 13, 72 + f, 3.5, 3.5, '#ffcf3a'); R(g, 12, 70 + f, 2, 4, '#a07010');
+    g.save(); g.translate(65, 78); g.rotate(f ? -2.3 : -1.4); R(g, -2, -2, 7, 4, '#5a3818'); R(g, 5, -3, 2, 6, '#d8b048'); P(g, [7, -2, 26, -2, 30, 0, 26, 2, 7, 2], '#c8ced8'); R(g, 8, -2, 18, 1, '#ffffff'); g.restore();
+  },
+});
+const loanShark = person({ // Gator Gulch
+  skin: '#7a96b0', skinLo: '#e8eef4', ear: '#6a86a0', top: '#2a2a34', topHi: '#44444e', topLo: '#16161e', pants: '#2a2a34', shoes: '#0a0a0a', hand: '#7a96b0',
+  body: (g) => {
+    P(g, [34, 52, 46, 52, 40, 70], '#f0f0f0'); R(g, 39, 53, 2, 3, '#a01a2a'); P(g, [39, 56, 41, 56, 42, 68, 40, 70, 38, 68], '#d8303a');
+    P(g, [32, 52, 36, 52, 40, 70, 30, 62], '#16161e'); P(g, [48, 52, 44, 52, 40, 70, 50, 62], '#16161e'); R(g, 49, 58, 6, 2, '#ffcf3a');
+  },
+  face: (g, f) => {
+    R(g, 29, 33, 5, 5, K); R(g, 46, 33, 5, 5, K); R(g, 30, 34, 1, 1, '#fff'); R(g, 47, 34, 1, 1, '#fff'); P(g, [27, 30, 35, 32, 35, 33, 27, 32], '#4a6680'); P(g, [53, 30, 45, 32, 45, 33, 53, 32], '#4a6680');
+    for (const x of [24, 27, 53, 56]) R(g, x, 38, 1, 6, '#5a7690');
+    R(g, 26, 43, 28, f ? 8 : 5, '#3a0a14'); for (let x = 26; x < 53; x += 3) P(g, [x, 43, x + 3, 43, x + 1.5, 46.5], '#fff'); if (f) for (let x = 27; x < 53; x += 3) P(g, [x, 51, x + 3, 51, x + 1.5, 48], '#fff');
+  },
+  hair: (g) => { E(g, 40, 19, 16, 5, '#6a86a0'); P(g, [30, 20, 40, 7, 52, 0, 49, 9, 50, 20], '#7a96b0'); P(g, [34, 19, 42, 9, 50, 3, 46, 19], '#9ab4cc'); R(g, 25, 20, 30, 1, '#9ab4cc'); },
+  ex: (g, f) => {
+    R(g, 59, 80 - f, 15, 11, '#6a3a1a'); R(g, 59, 80 - f, 15, 2, '#8a5a2a'); R(g, 63, 77 - f, 7, 3, '#3a2410'); R(g, 65, 78 - f, 3, 1, '#6a3a1a'); R(g, 65, 84 - f, 3, 3, '#ffcf3a');
+    R(g, 6, 74 + f, 9, 11, '#f4f0e0'); for (let y = 76; y < 84; y += 2) R(g, 7, y + f, 7, 1, '#8a8a8a'); R(g, 8, 83 + f, 5, 1, '#3a5ad8');
+  },
+});
+function piggyBank(g, f) { // 96x72 Toadstool Bog: a giant angry piggy bank that spits coins
+  const a = f ? 1 : 0;
+  for (const [x, y, d] of [[18, 56, -a], [34, 58, a], [56, 58, -a], [70, 56, a]]) { R(g, x, y, 10, 12 + d, '#e87a9a'); R(g, x, y + 10 + d, 10, 3, '#8a3a4a'); R(g, x + 4, y + 10 + d, 1, 3, '#5a1a2a'); }
+  g.strokeStyle = '#e87a9a'; g.lineWidth = 3; g.beginPath(); g.arc(9, 36, 5, 0.3, 5.2); g.stroke(); g.beginPath(); g.moveTo(13, 38); g.lineTo(16, 40); g.stroke();
+  E(g, 48, 41, 38, 24, '#ff9ab8'); E(g, 50, 56, 30, 8, '#e87a9a'); E(g, 40, 30, 24, 9, '#ffc0d4'); E(g, 34, 27, 8, 3, '#ffe0ea');
+  for (const [x, y] of [[26, 48], [60, 32], [46, 52]]) { E(g, x, y, 3, 2, '#ffcf3a'); R(g, x - 1, y - 1, 1, 1, '#fff3a0'); }
+  R(g, 38, 17, 22, 4, '#c86a8a'); R(g, 39, 18, 20, 2, K); if (f) { E(g, 49, 12, 4, 2.5, '#ffcf3a'); E(g, 44, 7, 3, 2, '#ffd84a'); E(g, 54, 5, 3, 2, '#ffd84a'); } else E(g, 49, 15, 4, 2, '#ffcf3a');
+  P(g, [66, 22, 71, 9, 77, 24], '#ff9ab8'); P(g, [68, 21, 71, 13, 74, 22], '#e87a9a');
+  E(g, 86, 44, 9, 10, '#ff8aaa'); E(g, 88, 43, 5, 6, '#ffb0c8'); R(g, 84, 40, 2, 5, '#a03a5a'); R(g, 89, 40, 2, 5, '#a03a5a');
+  R(g, 72, 33, 5, 5, '#fff'); R(g, 74, 34, 2, 4, K); P(g, [69, 30, 80, 33, 80, 31, 69, 27], '#8a3a4a');
+  R(g, 74, 54, 12, f ? 5 : 3, '#5a0a14'); R(g, 75, 54, 2, 1, '#fff'); R(g, 82, 54, 2, 1, '#fff');
+}
+const emperorFace = (g, f) => {
+  E(g, 33, 37, 6, 4, '#8a7a84'); E(g, 47, 37, 6, 4, '#8a7a84');
+  R(g, 30, 35, 6, 3, '#ffd23a'); R(g, 44, 35, 6, 3, '#ffd23a'); R(g, 32, 35, 2, 3, '#d8301a'); R(g, 46, 35, 2, 3, '#d8301a');
+  P(g, [27, 30, 37, 33, 37, 34, 27, 32], '#7a6a6a'); P(g, [53, 30, 43, 33, 43, 34, 53, 32], '#7a6a6a');
+  R(g, 33, 26, 14, 1, '#a89888'); R(g, 35, 28, 10, 1, '#a89888'); L(g, 27, 41, 31, 47, '#a89888'); L(g, 53, 41, 49, 47, '#a89888'); L(g, 29, 40, 32, 43, '#a89888'); L(g, 51, 40, 48, 43, '#a89888');
+  P(g, [38, 38, 42, 38, 43, 43, 37, 43], '#c8bcb0');
+  if (f) { E(g, 40, 47.5, 7, 3.5, '#2a0a1a'); R(g, 35, 45, 2, 2, '#e8dcae'); R(g, 43, 45, 2, 2, '#e8dcae'); R(g, 39, 49, 2, 1, '#e8dcae'); }
+  else { P(g, [33, 46, 47, 45, 46, 48, 34, 48], '#2a0a1a'); R(g, 36, 46, 2, 1, '#e8dcae'); R(g, 42, 46, 2, 1, '#e8dcae'); }
+};
+const zap = (g, x, y, dx, n, c) => { let px = x, py = y; for (let i = 0; i < n; i++) { const nx = px + dx * (3 + (i % 3)), ny = py + ((i * 7) % 7) - 3; L(g, px, py, nx, ny, c, 1.5); px = nx; py = ny; } };
+const emperor = person({ // The Dark Throne: Emperor Palpatax, back from somewhere
+  skin: '#d8cec2', skinLo: '#b8aa9c', ear: '#1e1a28', top: '#1e1a28', topHi: '#2e2a3a', topLo: '#0e0a14', pants: '#0e0a14', shoes: '#0a0a0a', hand: '#c8beb4',
+  back: (g, f) => { P(g, [16, 48, 64, 48, 75, 99, 5, 99], '#16121e'); P(g, [22, 60, 26, 99, 18, 99], '#221c2c'); P(g, [58, 60, 62, 99, 54, 99], '#221c2c'); R(g, 5, 97 + (f ? 0 : 1), 70, 2, '#0a0812'); },
+  body: (g) => { R(g, 39, 52, 2, 30, '#0a0812'); P(g, [30, 52, 40, 64, 50, 52], '#0a0812'); E(g, 40, 53, 4, 2.5, '#ffcf3a'); R(g, 39, 52, 2, 2, '#a0700a'); },
+  face: emperorFace,
+  hair: (g) => {
+    P(g, [19, 44, 17, 24, 24, 10, 40, 5, 56, 10, 63, 24, 61, 44, 57, 32, 54, 22, 40, 17, 26, 22, 23, 32], '#1e1a28');
+    P(g, [24, 32, 26, 22, 40, 17, 54, 22, 56, 32, 52, 25, 40, 21, 28, 25], '#0a0812');
+    P(g, [17, 24, 19, 44, 25, 56, 14, 56], '#1e1a28'); P(g, [63, 24, 61, 44, 55, 56, 66, 56], '#1e1a28');
+    R(g, 26, 9, 10, 1, '#3a3448'); P(g, [24, 12, 30, 8, 26, 16], '#2e2a3a');
+  },
+  ex: (g, f) => {
+    const c = f ? '#e0d8ff' : '#a898ff', n = f ? 6 : 3;
+    zap(g, 11, 79, -1, n, c); zap(g, 11, 82, -1, n - 1, '#ffffff'); zap(g, 69, 79, 1, n, c); zap(g, 69, 82, 1, n - 1, '#ffffff');
+    E(g, 15, 79, 6, 5.5, f ? '#b8a8ff55' : '#8a7aff33'); E(g, 65, 79, 6, 5.5, f ? '#b8a8ff55' : '#8a7aff33');
+    if (f) for (const [x, y] of [[8, 70], [72, 72], [4, 86], [76, 88]]) { R(g, x, y, 2, 2, '#ffffff'); R(g, x - 1, y + 1, 4, 1, '#b8a8ff'); }
+  },
+});
+
 export const FOES = {
   bogling: [14, 16, bogling], gator: [22, 12, gator], skeeter: [16, 12, skeeter], ogre: [16, 20, ogre], bigogre: [32, 32, bigogre], bogdrake: [22, 17, bogdrake],
   bogmaw: [112, 84, bogmaw], mudjaw: [112, 84, mudjaw], emeraldwyrm: [112, 84, emeraldWyrm],
@@ -629,6 +754,7 @@ export const FOES = {
   laundrymonster: [112, 84, laundryMonster], tallady: [80, 124, tallLady], popstar: [80, 100, popstar],
   goblin: [14, 16, goblin], coins: [16, 12, coins], cashbat: [18, 10, cashbat], banker: [14, 20, banker], biggoblin: [32, 32, biggoblin], cashwing: [22, 17, cashwing], wrench: [20, 16, wrench], cruiser: [22, 16, cruiser],
   goblinking: [80, 100, goblinKing], mechanic: [80, 100, mechanic], chief: [80, 100, chief],
+  mummybags: [80, 100, mummyBags], tolltroll: [80, 100, tollTroll], goldtooth: [80, 100, goldtooth], loanshark: [80, 100, loanShark], piggybank: [96, 72, piggyBank], emperor: [80, 100, emperor],
   zombie: [14, 16, zombie], ghost: [14, 14, ghost], hbat: [16, 10, hbat], zombiegirl: [14, 20, zombiegirl], bigzombie: [32, 32, bigzombie], wisp: [16, 16, wisp], squid: [18, 16, squid], giftbox: [16, 16, giftbox],
   scrooge: [80, 100, scrooge], octoqueen: [112, 84, octoQueen], grinch: [80, 100, grinch],
   bluejay: [14, 16, bluejay], hive: [16, 12, hive], bee: [16, 10, bee], cub: [14, 20, cub], bigbear: [32, 32, bigbear], crow: [22, 17, crow], owl: [20, 16, owl], hornet: [20, 16, hornet],

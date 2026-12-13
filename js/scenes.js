@@ -236,3 +236,60 @@ export class CdCut extends Scene {
     this.end(ctx);
   }
 }
+
+// ── Barnold's last boss: Emperor Palpatax comes back from somewhere (plays before the fight) ──
+const jag = (ctx, x0, y0, x1, y1, c, w) => {
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0);
+  for (let i = 1; i <= 6; i++) { const k = i / 6, j = i < 6 ? rand(-10, 10) : 0; ctx.lineTo(lerp(x0, x1, k) + j, lerp(y0, y1, k) + j); }
+  ctx.stroke();
+};
+export class EmperorCut extends Scene {
+  constructor() { super(8.2); }
+  tick(a, b) {
+    const at = (x) => a < x && b >= x;
+    for (const s of [0.35, 1.0, 6.0]) if (at(s)) { sfx.boom(); this.shake = 10; }
+    if (at(1.5)) sfx.whoosh();
+    if (at(5.2)) sfx.skill();
+    if (at(6.6)) { sfx.roar(); this.shake = 14; }
+    if (Math.random() < 0.35) this.spark(rand(this.W), this.gy + rand(0, 20), pick(['#8a7aff', '#b8a8ff', '#3a3448']), -30);
+  }
+  flash(ctx, t0, len = 0.08) { if (this.t >= t0 && this.t < t0 + len) { ctx.fillStyle = 'rgba(230,224,255,0.85)'; ctx.fillRect(0, 0, this.W, this.H); } }
+  draw(ctx, W, H) {
+    this.begin(ctx, W, H, 'rgba(6,4,10,0.93)', 'rgba(120,100,255,0.35)');
+    const { t, sc, gy } = this, esc = sc - 1.5;
+    // the throne behind him
+    const ex = W * 0.68, tw = 60 * esc, th = 92 * esc;
+    ctx.fillStyle = '#16121e'; ctx.fillRect(ex - tw / 2, gy - th, tw, th); ctx.fillStyle = '#2a2240'; ctx.fillRect(ex - tw / 2 - 6, gy - th - 8, tw + 12, 10);
+    ctx.fillStyle = '#3a2a5a'; ctx.fillRect(ex - tw / 2 + 6, gy - th + 10, tw - 12, th * 0.5);
+    this.floor(ctx, '#120e18', '#3a3448');
+    this.sparks(ctx);
+    this.shaken(ctx);
+    // he rises out of the dark
+    const rise = ease((t - 1.2) / 1.4), fade = clamp((t - 1.2) / 1.2, 0, 1);
+    if (t > 1.2) {
+      ctx.globalAlpha = this.K() * fade; this.shadow(ctx, ex, 26 * esc);
+      spr(ctx, 'boss_muckmaw', ex, gy + (1 - rise) * 30 * esc, t > 5.2 && t < 6.6 ? Math.floor(t * 10) % 2 : 0, true, false, esc);
+      ctx.globalAlpha = this.K();
+    }
+    // Barnold
+    const bx = W * 0.24, back = t > 6.0 ? Math.min(1, (t - 6.0) / 0.3) * -10 * sc : 0;
+    this.shadow(ctx, bx, 9 * sc);
+    this.dacius(ctx, bx + back, gy, sc, {});
+    // lightning from his hands at Barnold, who blocks it with the red sword
+    if (t > 5.2 && t < 6.6) {
+      ctx.globalCompositeOperation = 'lighter';
+      const hy = gy - 22 * esc, tx = bx + 14 * sc + back, ty = gy - 20 * sc;
+      for (let i = 0; i < 3; i++) { jag(ctx, ex - 25 * esc, hy, tx, ty + rand(-8, 8), pick(['#8a7aff', '#b8a8ff']), 3); jag(ctx, ex - 25 * esc, hy, tx, ty + rand(-8, 8), '#ffffff', 1); }
+      ctx.fillStyle = 'rgba(255,60,60,0.5)'; ctx.fillRect(tx - 2, ty - 18 * sc / 2, 4, 18 * sc);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+    this.flash(ctx, 0.35); this.flash(ctx, 1.0); this.flash(ctx, 6.0, 0.12);
+    if (t > 0.35 && t < 1.1) { jag(ctx, rand(W), 0, ex + rand(-60, 60), gy - th, '#e0d8ff', 2); }
+    if (t >= 2.3 && t < 4.4) this.bubble(ctx, ex - 10 * esc, gy - 92 * esc, 'Somehow… I have returned.', 2.3, 13, 0.6, '#3a1a6a');
+    if (t >= 4.4 && t < 5.3) this.bubble(ctx, ex - 10 * esc, gy - 92 * esc, 'Ah ha ha ha HA!', 4.4, 18, 1.5, '#3a1a6a');
+    if (t >= 5.4 && t < 6.9) this.bubble(ctx, bx + 4 * sc, gy - 38 * sc, 'Returned from WHERE? Sword\'s red.', 5.4, 20);
+    this.title(ctx, 6.7, 'EMPEROR PALPATAX', 'The Dark Lord of Taxes is back', '#b8a8ff');
+    this.end(ctx);
+  }
+}
