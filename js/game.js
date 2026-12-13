@@ -27,6 +27,7 @@ import { setupLanes, updateLanes, laneGoal, laneHit, lanesTake, lanesShield, lan
 import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateClash, clashGoal, clashHit, hideHand, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
+import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine } from './shrines.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
@@ -213,7 +214,7 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
-    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); hideHand(); }
+    this.props = []; this.shrine = null; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); hideHand(); }
     if (this.L.arena || this.L.clash || this.L.duel || this.L.lanes) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
     else { this.setupRooms(i); setupPuzzles(this); }
     if (this.L.clash) setupClash(this);
@@ -231,8 +232,9 @@ export class Game {
       }
       return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
     };
-    const tre = rollTreasure(this);
+    const tre = rollTreasure(this), shr = shrineOk(this) && rooms.length >= 4 ? 3 : -1;
     rooms.forEach((r, n) => {
+      if (n === shr) return placeShrine(this, r); // a puzzle shrine (shrines.js)
       const used = new Set(), cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS + 4;
       used.add(Math.floor(cx / TS) + ',' + Math.floor(cy / TS));
       const pots = 5 + ((Math.random() * 4) | 0);
@@ -592,7 +594,7 @@ export class Game {
     this.updateEBullets(dt);
     this.updatePickups(dt);
     this.updateRooms(dt);
-    updatePuzzles(this, dt);
+    updatePuzzles(this, dt); updateShrine(this, dt);
     updateEvents(this, dt);
     this.updateParticles(dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
@@ -2217,7 +2219,7 @@ export class Game {
         ctx.globalAlpha = 0.6 + Math.sin(t * 4) * 0.3; ctx.fillStyle = '#e0e4ec'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '🔑', o.x, y - 18); ctx.globalAlpha = 1;
       } else spr(ctx, o.k, o.x, y + 2, o.used ? 1 : 0);
     }
-    drawPuzzles(this, ctx, vis);
+    drawPuzzles(this, ctx, vis); drawShrine(this, ctx, vis);
     // shadows
     ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath();
     const dl = this.dl; dl.length = 0;
@@ -2320,7 +2322,7 @@ export class Game {
       else if (o.k === 'sedan' && seen(o.x, o.y)) dot(o.x, o.y, '#d0d4dc', 2);
       else if (o.k === 'guitar' || o.k === 'cd' || o.k === 'boxcars' || o.k === 'treasure') dot(o.x, o.y, '#c08aff', 1.5);
     }
-    miniPuzzles(this, dot, seen);
+    miniPuzzles(this, dot, seen); miniShrine(this, dot, seen);
     if (this.ev) { const tg = EVENTS[this.ev.type].target(this, this.ev); if (tg) dot(tg[0], tg[1], '#ff7aff', 2); }
     if (this.golden) dot(this.golden.x, this.golden.y, '#ffd23a', 2);
     if (this.boss) dot(this.boss.x, this.boss.y, '#ff3a1a', 2.5);
