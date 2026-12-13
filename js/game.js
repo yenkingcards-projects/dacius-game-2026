@@ -133,7 +133,7 @@ export class Game {
     this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,
-      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 1.6, burstCd: 1, burstCdT: 0, jumpCd: 30, jumpCdT: 0, canJump: false, area: 1, burn: 0, explode: 0,
+      range: 190, pickup: 30, armor: 0, regen: 0, killHeal: 0, rageGain: 1, xpMul: 1, luck: 0, dashCd: 1.6, burstCd: 4, burstCdT: 0, jumpCd: 30, jumpCdT: 0, canJump: false, area: 1, burn: 0, explode: 0,
       lavaImmune: false, thorns: 0, rageDur: 7, baseDmg: 6, inv: 0, dashT: 0, dashCdT: 0, dvx: 0, dvy: 0, face: 1, aim: 0, fireT: 0, volleys: 0,
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
@@ -1612,25 +1612,27 @@ export class Game {
     this.burst(p.x, p.y, 18, '#c8b088', 120, 0.5);
     this.shake = 9 + drop * 2; this.stop(0.08); sfx.smash(); sfx.boom();
   }
-  burstCdMax() { return Math.min(this.p.burstCd, this.p.dashCd * 0.8); }
+  // E burst: a real hit on a real cooldown (it used to be a 1s tickle). Dash-cooldown cards shave it down to 2.5s.
+  burstCdMax() { return Math.max(2.5, this.p.burstCd * this.p.dashCd / 1.6); }
   burstAttack() { // E: every hero's own flavour (CH.moves.burst): colours plus one small twist
-    const p = this.p, B = (CH.moves && CH.moves.burst) || {}, fx = B.fx, c = B.c || ['#9af0ff', '#ffffff', '#5ac8ff'], r = 52 * p.area, dmg = 10 + this.lvl * 3 + p.baseDmg;
+    const p = this.p, B = (CH.moves && CH.moves.burst) || {}, fx = B.fx, c = B.c || ['#9af0ff', '#ffffff', '#5ac8ff'], r = 66 * p.area, dmg = 14 + this.lvl * 4 + p.baseDmg * 4;
     p.burstCdT = this.burstCdMax();
     let n = 0;
     this.near(p.x, p.y, r + 12, (e) => {
       if (e.boss || Math.hypot(e.x - p.x, e.y - p.y) > r + e.r) return;
-      this.hurt(e, dmg, { kb: fx === 'knock' ? 320 : 160, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); n++;
-      if (fx === 'daze' && !e.golden) e.frz = Math.max(e.frz || 0, this.time + 0.6);
-      if (fx === 'hack' && !e.golden) e.hacked = Math.max(e.hacked || 0, this.time + 2);
+      this.hurt(e, dmg, { kb: fx === 'knock' ? 420 : 200, kbA: Math.atan2(e.y - p.y, e.x - p.x), canCrit: true, noText: Math.random() < 0.5 }); n++;
+      if (!e.elite) e.stag = Math.max(e.stag || 0, this.time + 0.6);
+      if (fx === 'daze' && !e.golden) e.frz = Math.max(e.frz || 0, this.time + 1.2);
+      if (fx === 'hack' && !e.golden) e.hacked = Math.max(e.hacked || 0, this.time + 3);
     });
-    if (fx === 'rage' && n && !this.rageOn) this.rage = Math.min(100, this.rage + Math.min(10, n * 2));
-    if (fx === 'heal' && n) p.hp = Math.min(p.maxHp, p.hp + Math.min(4, n));
+    if (fx === 'rage' && n && !this.rageOn) this.rage = Math.min(100, this.rage + Math.min(20, n * 3));
+    if (fx === 'heal' && n) p.hp = Math.min(p.maxHp, p.hp + Math.min(10, n * 2));
     if (this.boss && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < r + 30) this.hurt(this.boss, dmg, { canCrit: true });
     if (this.golden && Math.hypot(this.golden.x - p.x, this.golden.y - p.y) < r) this.hurt(this.golden, 0, { kb: 160 });
     smash(this, p.x, p.y, r, 'burst');
     this.ring(p.x, p.y, r, c[0]); this.ring(p.x, p.y, r * 0.6, c[1]);
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, c[k % 3], 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
-    this.shake = Math.max(this.shake, 2); sfx.smash();
+    if (n) this.stop(0.04); this.shake = Math.max(this.shake, 4); sfx.smash();
   }
   // Q power by hero: rage | clap | hack | prayer | friends
   powerStart() {
@@ -1699,9 +1701,9 @@ export class Game {
       const ids = new Set(); for (let i = 1; i <= 8; i++) { const x = p.x + ca * i * 16, y = p.y + sa * i * 16; this.meleeHit(x, y, 18 + i * 3, D * 8, 260, { ids, quiet: true }); if (i % 2 === 0) this.ring(x, y, 14 + i * 3, col); }
       if (ids.size) this.skillReward(ids.size, col, 'tree');
       this.burst(p.x + ca * 60, p.y + sa * 60, 20, '#bfe8ff', 160, 0.5); this.shake = 4; sfx.smash();
-    } else if (sk === 'fort') { p.inv = Math.max(p.inv, 1.6); this.heal(p.maxHp * 0.15 * pw); this.aoe(p.x, p.y, 70 * p.area, 10 + this.lvl * 2, 240); this.ring(p.x, p.y, 70 * p.area, col); sfx.smash(); }
+    } else if (sk === 'fort') { p.inv = Math.max(p.inv, 1.6); this.heal(p.maxHp * 0.15 * pw); this.aoe(p.x, p.y, 70 * p.area, D * 6 + this.lvl * 2, 240); this.ring(p.x, p.y, 70 * p.area, col); sfx.smash(); }
     else if (sk === 'heal') { this.heal(p.maxHp * 0.3 * pw); p.inv = Math.max(p.inv, 0.8); this.ring(p.x, p.y, 60, col); for (let i = 0; i < 16; i++) this.spark(p.x + rand(-14, 14), p.y - rand(0, 30), 1, pick([col, '#ffffff']), 20, 0.7, 2, true, -60); sfx.relic(); }
-    else if (sk === 'helpers') { this.clap(110 * p.area, D * 3, 2); this.heal(p.maxHp * 0.1 * pw); this.ring(p.x, p.y, 110 * p.area, col); }
+    else if (sk === 'helpers') { this.clap(110 * p.area, D * 7, 2.2); this.heal(p.maxHp * 0.12 * pw); this.ring(p.x, p.y, 110 * p.area, col); }
   }
   // F: weapon special
   special() {
@@ -1717,7 +1719,7 @@ export class Game {
       const ids = new Set(), L2 = 300; for (let k = 1; k <= 15; k++) this.meleeHit(p.x + ca * k * 20, p.y + sa * k * 20, 16, p.baseDmg * 14, 90, { ids, crit: true });
       this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.3, c: (W.bullet && W.bullet.col) || '#9aff9a' }); p.aim = a; p.muzzle = 0.2; this.shake = 6; sfx.boom();
     } else if (sk === 'grenade') { const ts = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 220); for (let k = 0; k < 3; k++) { const e = ts[(Math.random() * ts.length) | 0]; const tx = e ? e.x : p.x + ca * 90, ty = e ? e.y : p.y + sa * 90; this.nades.push({ sx: p.x, sy: p.y - 14, tx: tx + rand(-10, 10), ty: ty + rand(-10, 10), t: 0, dur: 0.55, dmg: p.baseDmg * 9 }); } sfx.dash(); }
-    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 4, 2.5); if (W.spec.shout) this.text(p.x, p.y - 44, 0, '#fff', true, W.spec.shout); }
+    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 6, 2.5); if (W.spec.shout) this.text(p.x, p.y - 44, 0, '#fff', true, W.spec.shout); }
     else if (sk === 'spin') { const R2 = 56 * p.area; this.meleeHit(p.x, p.y, R2, p.baseDmg * 7, 170, { crit: true }); this.ring(p.x, p.y, R2, this.bladeCol()); p.spin = 0.35; this.shake = 4; sfx.smash(); }
     else if (sk === 'stomp') { // Dacius's Tantrum Stomp: a rage-red shockwave that knocks back, dazes, and tops up rage
       const R2 = 92 * p.area; this.clap(R2, p.baseDmg * 5, 0.9, true); this.ring(p.x, p.y, R2, '#ff5a2a'); this.ring(p.x, p.y, R2 * 0.6, '#ffcf4a');

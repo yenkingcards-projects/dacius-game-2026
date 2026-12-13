@@ -42,7 +42,7 @@ export const TREE_SKILLS = {
   stall: { kind: 'fort', icon: '🛡️', name: 'Dig In', cd: 12, desc: 'Brief invulnerability, a heal and a shove.' },
   scripture: { kind: 'smite', icon: '⚡', name: 'Smite', cd: 12, aim: true, desc: 'Lightning strikes where you aim.' },
   prayer: { kind: 'heal', icon: '🙏', name: 'Grace', cd: 14, desc: 'Heal a chunk and shine for a moment.' },
-  service: { kind: 'helpers', icon: '🤝', name: 'Helping Hands', cd: 9, desc: 'A friendly clap that stuns and patches you up.' },
+  service: { kind: 'helpers', icon: '🤝', name: 'Helping Hands', cd: 10, desc: 'A friendly clap that stuns and patches you up.' },
   amber: { kind: 'flame', icon: '🟠', name: 'Sun Flare', cd: 12, aim: true, desc: 'A cone of amber fire.' },
   amethyst: { kind: 'smite', icon: '🟣', name: 'Violet Bolt', cd: 12, aim: true, desc: 'Arcane lightning where you aim.' },
   emerald: { kind: 'heal', icon: '🟢', name: 'Regrow', cd: 14, desc: 'Leafy healing burst.' },
@@ -51,7 +51,7 @@ export const TREE_SKILLS = {
   steel: { kind: 'fort', icon: '⚙️', name: 'Iron Wall', cd: 12, desc: 'Brief invulnerability, a heal and a shove.' },
   wings: { kind: 'wave', icon: '🦋', name: 'Flap Its Wings', cd: 12, aim: true, desc: 'One giant flap: a wide gust that washes critters away.' },
   cocoon: { kind: 'fort', icon: '🐛', name: 'Cocoon', cd: 12, desc: 'Wrap up in a cocoon: brief invulnerability, a heal, then burst out with a shove.' },
-  kindness: { kind: 'helpers', icon: '💛', name: 'Kill With Kindness', cd: 9, desc: 'A warm hug-wave that stuns critters and patches you up.' },
+  kindness: { kind: 'helpers', icon: '💛', name: 'Kill With Kindness', cd: 10, desc: 'A warm hug-wave that stuns critters and patches you up.' },
 };
 // A tree as the current hero sees it (Twobeard renames the shared trees).
 export const treeInfo = (k) => ({ ...TREES[k], ...((CH.treeSkin || {})[k] || {}) });

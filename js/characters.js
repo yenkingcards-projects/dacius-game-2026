@@ -36,7 +36,7 @@ export const CHARACTERS = {
     modes: { hell: 'Hell Run', golden: 'Golden Chase', dragons: 'Dragon Gauntlet' },
     hub: { style: 'garden' },
     weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
-    moves: { burst: { name: 'Rage Pop', icon: '💥', c: ['#ff8a3a', '#ffffff', '#ff4a1a'], fx: 'rage', desc: 'knock everything back and fill your rage a little per hit' }, slam: { name: 'Belly Flop', icon: '🌋' } },
+    moves: { burst: { name: 'Rage Pop', icon: '💥', c: ['#ff8a3a', '#ffffff', '#ff4a1a'], fx: 'rage', desc: 'knock everything back and fill your rage per hit' }, slam: { name: 'Belly Flop', icon: '🌋' } },
     power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Get FIRED UP: double damage, 1.5× attack speed and a warm glowing aura.' },
     perk: { name: 'Fired Up', icon: '🔥', desc: 'Rage builds 15% faster. While raging, a warm glow toasts everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
     story: {},
@@ -117,7 +117,7 @@ export const CHARACTERS = {
       aurum: { name: 'NATASHA BEDDINGFIELD · THE UNWRITTEN BOSS', short: 'NATASHA', art: 'popstar' } },
     orbit: '🐈', friend: '🐈', chaserArt: 'banecat',
     weapons: ['mp5k', 'cards', 'shotguns', 'warhammer', 'sword'], trees: ['headshot', 'trick', 'stall'],
-    moves: { burst: { name: 'Ping', icon: '💻', c: ['#9aff9a', '#ffffff', '#3ac85a'], fx: 'hack', desc: 'knock back and hack every bot hit for 2s (+50% damage taken)' }, slam: { name: 'Cat Pounce', icon: '🐈' } },
+    moves: { burst: { name: 'Ping', icon: '💻', c: ['#9aff9a', '#ffffff', '#3ac85a'], fx: 'hack', desc: 'knock back and hack every bot hit for 3s (+50% damage taken)' }, slam: { name: 'Cat Pounce', icon: '🐈' } },
     power: { kind: 'hack', name: 'HACK', icon: '💻', desc: 'Hack every bot on screen: frozen for 3.5s, +50% damage taken, +25% crit chance while hacked.' },
     perk: { name: 'Headshots Only', icon: '🎯', desc: '+15% crit chance and crits hit 3×. Body shots deal 15% less.', apply: (G, p) => { p.crit += 0.15; p.critMul += 1; p.dmgMul *= 0.85; } },
     story: {
@@ -184,7 +184,7 @@ export const CHARACTERS = {
         phases: [['PALPATAX IS ANNOYED', 'More lightning!'], ['PALPATAX: SO. MUCH. POWER!', 'Lightning everywhere!']] } },
     orbit: '🏈', friend: '🧸',
     weapons: ['saber', 'blaster', 'rifle', 'eaglebow'], trees: ['scripture', 'prayer', 'service'],
-    moves: { burst: { name: 'Holy Pulse', icon: '✨', c: ['#fff2a0', '#ffffff', '#ffd23a'], fx: 'heal', desc: 'knock back and heal 1 HP per goblin hit (up to 4)' }, slam: { name: 'Eagle Dive', icon: '🦅' } },
+    moves: { burst: { name: 'Holy Pulse', icon: '✨', c: ['#fff2a0', '#ffffff', '#ffd23a'], fx: 'heal', desc: 'knock back and heal 2 HP per goblin hit (up to 10)' }, slam: { name: 'Eagle Dive', icon: '🦅' } },
     power: { kind: 'prayer', name: 'PRAYER', icon: '🙏', desc: 'Kneel and pray: 2.5s untouchable, steady healing, and pulses of holy light. Double damage while it lasts.' },
     perk: { name: 'Substitutionary Atonement', icon: '✝️', desc: 'Get back up once every run. Acts of Service: +1 armour and goblins sometimes drop hearts.', apply: (G, p) => { G.revives++; p.armor += 1; p.heartDrop = 0.03; } },
     story: {
