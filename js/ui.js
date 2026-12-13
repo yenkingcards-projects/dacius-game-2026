@@ -144,34 +144,39 @@ export function applyHeroUI() {
   document.querySelectorAll('#hud .duck-ico')[1].textContent = CH.words.currency.icon;
   document.documentElement.style.setProperty('--hero', CH.color);
 }
-export function say(who, text) {
+const XBTN = '<button class="dx" aria-label="Close">✕</button>';
+// x: show a close button; pressing it (or Esc) resolves 'x' so a dialogue tree can stop at once
+export function say(who, text, x) {
   if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
   return new Promise((res) => {
-    const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
+    const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody">${x ? XBTN : ''}<div class="dname">${NAMES[who] || who}</div>
       <div class="dtext">${text}</div><div class="dnext">▶</div></div></div>`, 'dialog');
     pn.querySelector('.dport').appendChild(portrait(who, 6));
     let armed = false; setTimeout(() => (armed = true), 300);
     const ov = $('#overlay'), mine = panelSeq;
-    const done = () => {
+    const done = (e) => {
       const gone = mine !== panelSeq; // another menu (pause, a card pick) opened over this line: let go quietly
-      if (!armed && !gone) return; removeEventListener('keydown', done); ov.removeEventListener('click', done);
-      if (!gone) { closePanel(); res(); return; }
+      const quit = x && !gone && e && (e.key === 'Escape' || (e.target && e.target.closest && e.target.closest('.dx')));
+      if (!armed && !gone && !quit) return; removeEventListener('keydown', done); ov.removeEventListener('click', done);
+      if (!gone) { closePanel(); res(quit ? 'x' : undefined); return; }
       const wait = setInterval(() => { if (!panelOpen) { clearInterval(wait); res(); } }, 200); // carry on once that menu is shut
     };
     addEventListener('keydown', done); ov.addEventListener('click', done);
   });
 }
-// A dialogue line with answers to pick from (the Queen's questions). opts: [[label, value]]. Esc = the last option.
+// A dialogue line with answers to pick from (the Queen's questions). opts: [[label, value]]. ✕ or Esc resolves 'x'.
 export function ask(who, text, opts) {
   if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
   return new Promise((res) => {
     const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody"><div class="dname">${NAMES[who] || who}</div>
       <div class="dtext">${text}</div><div class="dopts">${opts.map(([l, v], i) => `<button class="dopt" data-v="${v}"><kbd>${i + 1}</kbd>${l}</button>`).join('')}</div></div></div>`, 'dialog');
+    pn.querySelector('.dbody').insertAdjacentHTML('afterbegin', XBTN);
     pn.querySelector('.dport').appendChild(portrait(who, 6));
     let armed = false; setTimeout(() => (armed = true), 250);
-    const done = (v) => { if (!armed) return; removeEventListener('keydown', key); closePanel(); res(v); };
-    const key = (e) => { const n = +e.key; if (n >= 1 && n <= opts.length) done(opts[n - 1][1]); else if (e.key === 'Escape') done(opts[opts.length - 1][1]); };
+    const done = (v, now) => { if (!armed && !now) return; removeEventListener('keydown', key); closePanel(); res(v); };
+    const key = (e) => { const n = +e.key; if (n >= 1 && n <= opts.length) done(opts[n - 1][1]); else if (e.key === 'Escape') done('x', true); };
     addEventListener('keydown', key);
+    pn.querySelector('.dx').addEventListener('click', (e) => { e.stopPropagation(); done('x', true); });
     pn.querySelectorAll('.dopt').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); done(b.dataset.v); }));
   });
 }
@@ -341,7 +346,7 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted, autoPick, onAut
       <div class="pz-side">
         <button class="pz-b go" id="pRes">▶ RESUME</button>
         <button class="pz-row" id="pMute" aria-label="Sound"><span>${muted ? '🔇' : '🔊'}</span>Sound<i class="sw ${muted ? '' : 'on'}"></i></button>
-        <button class="pz-row" id="pAuto"><span>🃏</span>Auto-pick cards<i class="sw ${autoPick ? 'on' : ''}"></i></button>
+        <button class="pz-row" id="pAuto"><span>🃏</span>Auto cards<i class="sw ${autoPick ? 'on' : ''}"></i></button>
         <button class="pz-b quit" id="pQuit">🏠 Quit run</button>
       </div>
       <div class="pz-main">
@@ -378,7 +383,8 @@ export function codeResult(r) {
 
 // ───────── end-of-run results: a ribbon, stars, stat tiles that count up, then rewards pop in one by one ─────────
 // o: { tone: 'win'|'lose'|'quit', title, sub, stars (0-3), hero (canvas), stats: [[icon, value, label]],
-//      main: [[icon, n, cls]] (big counted rewards), xp: { icon, name, from, to, lv, up }, loot: [html chips], unlocks: [text], tip, again }
+//      main: [[icon, n, cls]] (big counted rewards), why (where it came from), xp: { icon, name, gain, from, to, lv, up }, loot: [html chips],
+//      unlocks: [text], next: [goal lines], starHint, again }
 // Resolves 'home' or 'again'.
 const countUp = (el, to, ms = 700) => new Promise((res) => {
   const t0 = performance.now(), pre = el.dataset.pre || '';
@@ -393,15 +399,18 @@ export function results(o) {
       <div class="rs-top"><div class="rs-ribbon"><span>${ribbon}</span></div></div><div class="rs-in"><div class="rs-cols"><div class="rs-l">
       <div class="rs-sub">${o.title}<small>${o.sub}</small></div>
       <div class="rs-stars">${[0, 1, 2].map((i) => `<i class="${i < o.stars ? 'on' : ''}" style="--d:${i}">★</i>`).join('')}</div>
+      ${o.starHint ? `<div class="rs-sh">${o.starHint}</div>` : ''}
       <div class="rs-body">
         <div class="rs-hero"></div>
         <div class="rs-stats">${o.stats.map(([ic, v, l]) => `<div><span>${ic}</span><b data-v="${typeof v === 'number' ? v : ''}">${typeof v === 'number' ? 0 : v}</b><small>${l}</small></div>`).join('')}</div>
       </div></div><div class="rs-r">
+      <div class="rs-lbl">You earned</div>
       <div class="rs-main">${o.main.map(([ic, n, c]) => `<div class="rs-cur ${c || ''}"><span>${ic}</span><b data-v="${n}" data-pre="+">+0</b></div>`).join('')}</div>
-      ${o.xp ? `<div class="rs-xp"><span class="rs-xpi">${o.xp.icon}</span><div class="rs-bar"><i style="width:${o.xp.from * 100}%"></i></div><b>${o.xp.up ? `🎓 Mastery ${o.xp.lv}!` : `Lv ${o.xp.lv}`}</b></div>` : ''}
+      ${o.why ? `<div class="rs-why">${o.why}</div>` : ''}
+      ${o.xp ? `<div class="rs-xp"><span class="rs-xpi">${o.xp.icon}</span><div class="rs-xpw"><small>${o.xp.name || 'Mastery'} <em>+${o.xp.gain || 0} XP</em></small><div class="rs-bar"><i style="width:${o.xp.from * 100}%"></i></div></div><b>${o.xp.up ? `🎓 Level ${o.xp.lv}!` : `Lv ${o.xp.lv}`}</b></div>` : ''}
       <div class="rs-loot">${o.loot.map((h) => `<div class="rs-tile">${h}</div>`).join('')}</div>
       ${o.unlocks.map((u) => `<div class="rs-unlock">🔓 ${u}</div>`).join('')}
-      ${o.tip ? `<p class="rs-tip">🎯 ${o.tip}</p>` : ''}</div></div>
+      ${(o.next || []).length ? `<div class="rs-tip rs-next"><div class="rs-lbl">Next up</div>${o.next.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}</div></div>
       <div class="rs-btns"><button class="rs-b home" id="rsHome">🏠 Home</button>${o.again ? '<button class="rs-b go" id="rsAgain">▶ Play Again</button>' : ''}</div>
     </div></div>`, 'res2');
     if (o.hero) pn.querySelector('.rs-hero').appendChild(o.hero);
@@ -417,7 +426,8 @@ export function results(o) {
       for (const s of pn.querySelectorAll('.rs-stars i.on')) { if (skip) break; s.classList.add('pop'); sfx.tick(); await wait(220); }
       pn.querySelectorAll('.rs-stars i.on').forEach((s) => s.classList.add('pop'));
       await Promise.all([...pn.querySelectorAll('[data-v]')].filter((el) => el.dataset.v !== '').map((el) => countUp(el, +el.dataset.v, skip ? 1 : 700)));
-      if (o.xp) { const bar = pn.querySelector('.rs-bar i'); bar.style.width = (o.xp.up ? 100 : o.xp.to * 100) + '%'; if (o.xp.up) { await wait(skip ? 0 : 500); pn.querySelector('.rs-xp').classList.add('up'); sfx.level(); } }
+      if (!pn.isConnected) return; // closed early (a fast tap on Home)
+      if (o.xp) { const bar = pn.querySelector('.rs-bar i'); if (bar) bar.style.width = (o.xp.up ? 100 : o.xp.to * 100) + '%'; if (o.xp.up) { await wait(skip ? 0 : 500); pn.querySelector('.rs-xp')?.classList.add('up'); sfx.level(); } }
       for (const el of pn.querySelectorAll('.rs-tile, .rs-unlock')) { if (skip) break; await wait(160); el.classList.add('in'); sfx.tick(); }
       show();
       if (!isTouch) (pn.querySelector('#rsAgain') || pn.querySelector('#rsHome')).focus({ preventScroll: true });

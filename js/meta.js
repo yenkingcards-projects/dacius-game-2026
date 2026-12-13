@@ -235,11 +235,17 @@ export function settleRun(r) {
   save.mastery[r.tree] = (save.mastery[r.tree] || 0) + xp;
   out.mastery = { tree: r.tree, xp, before, after: masteryLevel(r.tree) };
   // scales
-  out.scales += Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')) * (1 + 0.3 * (save.prestige || 0)) * scaleMul());
+  // each hero's first run of the day pays half again (a reason to rotate heroes; the results screen says so)
+  const day = new Date().toDateString(), firstToday = save.dayRun !== day; save.dayRun = day;
+  const got = Math.round(r.scales * (1 + 0.25 * (r.heat || 0)) * (1 + 0.2 * up('scales')) * (1 + 0.3 * (save.prestige || 0)) * scaleMul() * (firstToday ? 1.5 : 1));
+  out.scales += got; out.firstToday = firstToday;
+  // each new mastery level pays out and names the perk it just switched on
+  for (let l = before + 1; l <= out.mastery.after; l++) { const pay = 25 * l; out.scales += pay; out.unlocks.push(`🎓 ${TREES[r.tree] ? TREES[r.tree].name : 'Tree'} Mastery ${l}: ${MASTERY[r.tree][l - 1]} · ${CH.words.currency.icon} +${pay}`); }
   for (const d of DECREES) if (!save.decrees[d.id] && d.check(r, save)) { save.decrees[d.id] = true; out.decrees.push(d); out.scales += d.reward; }
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
   settleBounty(r, CH, out); settleTrials(CH, out);
+  out.why = [['picked up', r.scales], ['bonuses', got - r.scales], ['rewards', out.scales - got]].filter(([, n]) => n > 0);
   for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   save.scales += out.scales;
   persist();

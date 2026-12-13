@@ -55,14 +55,15 @@ export async function queenTalk(o) {
   for (let first = true; ; first = false) {
     const opts = [];
     if (!o.run.blessing) opts.push(['👑 May I have your blessing?', 'bless']);
-    opts.push(['⭐ How do I prestige?', 'prestige'], ['🧩 What am I missing?', 'missing'], ['🎯 What challenge should I do next?', 'next']);
+    opts.push(['⭐ How do I prestige?', 'prestige'], ['🔍 What am I missing?', 'missing'], ['🎯 What challenge should I do next?', 'next']);
     if (o.broken.length) opts.push(['🧱 Which portals need rebuilding?', 'portals']);
-    opts.push(['👋 That is all, Your Majesty.', 'bye']);
+    opts.push(['🚪 That is all, Your Majesty.', 'bye']);
     const v = await UI.ask(Q, first ? 'Champion! Ask me anything.' : 'Anything else, champion?', opts);
+    if (v === 'x') return; // the ✕ closes the chat at once
     if (v === 'bye') { await UI.say(Q, o.run.blessing ? 'Go. The garden will be here when you return. So will I.' : 'Go safely, champion.'); return; }
     if (v === 'bless') { await o.blessing(); continue; }
     const lines = v === 'prestige' ? prestigeLines() : v === 'missing' ? missingLines() : v === 'next' ? challengeLines(o)
       : ['These portals are still rubble:', ...o.broken.map(([n, c]) => `${n}: ${c}`), 'Walk up to one to rebuild it.'];
-    for (const l of lines) await UI.say(Q, l);
+    for (const l of lines) if (await UI.say(Q, l, true) === 'x') return;
   }
 }

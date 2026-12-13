@@ -124,7 +124,7 @@ function getVignette() {
   return (vignette = c);
 }
 
-// boss names come from the hero (Kenny fights a laundry monster, not Scorchmaw)
+// boss names come from the hero (Wheresscuba fights a laundry monster, not Scorchmaw)
 const BOSS_CUTS = { emperor: EmperorCut };
 const BOSSES = new Proxy(BASE_BOSSES, { get: (o, k) => (o[k] ? { ...o[k], ...((CH.bosses || {})[k] || {}) } : o[k]) });
 
@@ -542,7 +542,7 @@ export class Game {
   }
   endLevel(r) {
     if (this.endTimer > 0) return;
-    this.endTimer = r === 'clear' ? 2 : 2.4; this.endResult = r;
+    this.endTimer = r === 'clear' ? (this.lanes || this.clash ? 1 : 2) : 2.4; this.endResult = r; // base wins jump straight to the results
     if (r === 'caught') { UI.banner('CAUGHT!', `${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
     else if (r === 'dead') { UI.banner('DEFEATED', '', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
     else {

@@ -413,23 +413,7 @@ export class World {
         }
         ctx.globalAlpha = 1;
       }
-      // doors: a plain wooden frame and a door swung open. Easy to read, no glow or arrows.
-      for (const d of r.doors) {
-        const [ax, ay] = d.tiles[0], [bx, by] = d.tiles[2];
-        const x0 = ax * TS, y0 = ay * TS, x1 = (bx + 1) * TS, y1 = (by + 1) * TS, horiz = d.side === 'N' || d.side === 'S';
-        const wood = '#5a3a1e', woodHi = '#7a5430', woodLo = '#2e1c0e';
-        if (horiz) {
-          ctx.fillStyle = woodLo; ctx.fillRect(x0 - 3, y0 - 9, 4, y1 - y0 + 9); ctx.fillRect(x1 - 1, y0 - 9, 4, y1 - y0 + 9);
-          ctx.fillStyle = wood; ctx.fillRect(x0 - 4, y0 - 11, x1 - x0 + 8, 4); ctx.fillStyle = woodHi; ctx.fillRect(x0 - 4, y0 - 11, x1 - x0 + 8, 1);
-          ctx.fillStyle = wood; ctx.fillRect(x0 + 1, y0 - 7, 7, y1 - y0 + 4); ctx.fillStyle = woodLo; ctx.fillRect(x0 + 4, y0 - 7, 1, y1 - y0 + 4);
-          ctx.fillStyle = '#c9a14a'; ctx.fillRect(x0 + 6, y0 + 2, 1, 2);
-        } else {
-          const xs = d.side === 'W' ? x0 : x1 - 4;
-          ctx.fillStyle = woodLo; ctx.fillRect(xs, y0 - 6, 4, 3); ctx.fillRect(xs, y1 - 3, 4, 3);
-          ctx.fillStyle = wood; ctx.fillRect(xs, y0 - 8, 4, 3); ctx.fillRect(xs, y1 - 5, 4, 3);
-          ctx.fillStyle = wood; ctx.fillRect(d.side === 'W' ? x0 + 4 : x1 - 12, y0 - 4, 8, 3); ctx.fillStyle = woodHi; ctx.fillRect(d.side === 'W' ? x0 + 4 : x1 - 12, y0 - 4, 8, 1);
-        }
-      }
+      for (const d of r.doors) drawDoor(ctx, r, d, px, py, me, now);
     }
     ctx.globalAlpha = 1;
   }
@@ -717,4 +701,73 @@ export class World {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
     for (let k = 0; k < n; k++) { o.x += dx / n; o.y += dy / n; this.collide(o); }
   }
+}
+
+// A building door that reads as one at a glance: a lit doorway in a wooden frame with the door swung open,
+// a stone step and a welcome mat, a hanging sign with the building's name, and a bobbing ENTER arrow
+// while you stand near a room you haven't been in.
+const SIGN = (r) => (r.sign ||= (r.name || 'Room').replace(/^The /, '').split(' ').pop().toUpperCase());
+function drawDoor(ctx, r, d, px, py, me, now) {
+  const [ax, ay] = d.tiles[0], [bx, by] = d.tiles[2], s = d.side;
+  const x0 = ax * TS, y0 = ay * TS, x1 = (bx + 1) * TS, y1 = (by + 1) * TS, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const wood = '#6a4424', woodHi = '#9a6a3a', woodLo = '#2e1c0e', glow = 0.85 + Math.sin(now * 4 + ax) * 0.15;
+  const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  let ex, ey, dir, tx, ty; // where the ENTER arrow bobs, which way it points (into the room), where its label sits
+  if (s === 'S' || s === 'N') {
+    const top = s === 'S' ? y1 - 30 : y0 - 18, bot = s === 'S' ? y1 : y0 + 10, ox = x0 + 7, ow = x1 - x0 - 14;
+    // lit doorway
+    const g = ctx.createLinearGradient(0, top, 0, bot); g.addColorStop(0, '#ffb24a'); g.addColorStop(1, '#ffe8a8');
+    ctx.globalAlpha = glow; F(g, ox, top + 4, ow, bot - top - 4); ctx.globalAlpha = 1;
+    F('#00000040', ox, top + 4, ow, 3); // lintel shadow
+    // frame: posts + lintel
+    F(woodLo, x0 + 2, top, 5, bot - top); F(woodLo, x1 - 7, top, 5, bot - top);
+    F(wood, x0 + 3, top, 3, bot - top); F(wood, x1 - 6, top, 3, bot - top);
+    F(woodLo, x0, top - 3, x1 - x0, 7); F(wood, x0 + 1, top - 2, x1 - x0 - 2, 4); F(woodHi, x0 + 1, top - 2, x1 - x0 - 2, 1);
+    // the door leaf, swung open against the left post, with its brass knob
+    F(woodLo, ox, top + 4, 10, bot - top - 4); F('#7a4e28', ox + 1, top + 5, 8, bot - top - 6);
+    F(woodLo, ox + 4, top + 5, 1, bot - top - 6); F('#ffd24a', ox + 7, top + (bot - top) * 0.58, 2, 2);
+    // step + welcome mat outside
+    const out = s === 'S' ? bot : top - 30;
+    if (s === 'S') { F('#6a6670', x0 + 1, bot, x1 - x0 - 2, 4); F('#a8a4b0', x0 + 1, bot, x1 - x0 - 2, 1); }
+    F('#000a', cx - 15, out + 5, 30, 9); F('#b0342a', cx - 14, out + 5, 28, 8); F('#e8c050', cx - 12, out + 7, 24, 1); F('#e8c050', cx - 12, out + 10, 24, 1);
+    // hanging sign over the door
+    signAt(ctx, r, cx, top - 12, now);
+    ex = cx + 4; ey = (top + bot) / 2 + 2; dir = s === 'S' ? -1 : 1; tx = cx; ty = s === 'S' ? top - 22 : out - 2;
+  } else {
+    const W = s === 'W', wx = W ? x0 : x1 - TS, top = y0 + 4, bot = y1 - 2;
+    const g = ctx.createLinearGradient(W ? wx + TS : wx, 0, W ? wx : wx + TS, 0); g.addColorStop(0, '#ffe8a8'); g.addColorStop(1, '#ffb24a');
+    ctx.globalAlpha = glow; F(g, wx + 3, top, TS - 6, bot - top); ctx.globalAlpha = 1;
+    F(woodLo, wx, top - 4, TS, 6); F(wood, wx + 1, top - 3, TS - 2, 4); F(woodHi, wx + 1, top - 3, TS - 2, 1); // top post
+    F(woodLo, wx, bot - 2, TS, 6); F(wood, wx + 1, bot - 1, TS - 2, 4); // bottom post
+    // the door leaf, swung out from the top post so you see its face: planks, a window, a brass knob
+    const lx = W ? wx - 14 : wx + TS, ly = top - 16;
+    F(woodLo, lx, ly, 14, 26); F('#7a4e28', lx + 1, ly + 1, 12, 24); F(woodLo, lx + 5, ly + 1, 1, 24); F(woodLo, lx + 9, ly + 1, 1, 24);
+    F('#ffd88a', lx + 3, ly + 4, 8, 5); F(woodLo, lx + 7, ly + 4, 1, 5); F('#ffd24a', W ? lx + 2 : lx + 10, ly + 14, 2, 2);
+    // mat outside
+    const mx = W ? wx - 14 : wx + TS + 4; F('#000a', mx, cy - 6, 10, 22); F('#b0342a', mx + 1, cy - 5, 8, 20); F('#e8c050', mx + 3, cy - 3, 1, 16); F('#e8c050', mx + 6, cy - 3, 1, 16);
+    signAt(ctx, r, lx + 7, ly - 10, now);
+    ex = mx + 5; ey = cy + 6; dir = W ? 2 : -2; tx = ex; ty = cy - 10;
+  }
+  // ENTER prompt: only outside, near the door, for rooms not yet explored
+  if (me !== r && Math.hypot(px - cx, py - cy) < 110) {
+    const b = Math.sin(now * 6) * 3, a = r.found ? 0.55 : 1;
+    ctx.globalAlpha = a; ctx.save(); ctx.translate(ex + (Math.abs(dir) === 2 ? b * Math.sign(-dir) : 0), ey + (Math.abs(dir) === 1 ? b * dir : 0));
+    ctx.rotate(dir === 1 ? Math.PI : dir === 2 ? Math.PI / 2 : dir === -2 ? -Math.PI / 2 : 0);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(9, 1); ctx.lineTo(4, 1); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-4, 1); ctx.lineTo(-9, 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(2, 0); ctx.lineTo(2, 6); ctx.lineTo(-2, 6); ctx.lineTo(-2, 0); ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    ctx.strokeText('ENTER', tx, ty); ctx.fillStyle = '#fff'; ctx.fillText('ENTER', tx, ty);
+    ctx.globalAlpha = 1;
+  }
+}
+function signAt(ctx, r, x, y, now) {
+  const t = SIGN(r); ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center';
+  const w = (r.signW ||= Math.ceil(ctx.measureText(t).width) + 8), sw = Math.sin(now * 1.6 + r.x) * 0.04;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
+  ctx.fillStyle = '#2a1a0c'; ctx.fillRect(-w / 2 + 3, -6, 1, 4); ctx.fillRect(w / 2 - 4, -6, 1, 4); // chains
+  ctx.fillStyle = '#000'; ctx.fillRect(-w / 2 - 1, -3, w + 2, 12); ctx.fillStyle = '#e8c890'; ctx.fillRect(-w / 2, -2, w, 10);
+  ctx.fillStyle = '#c8a46a'; ctx.fillRect(-w / 2, 6, w, 2);
+  ctx.fillStyle = '#3a200c'; ctx.fillText(t, 0, 5);
+  ctx.restore();
 }

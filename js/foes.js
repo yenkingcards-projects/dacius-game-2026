@@ -109,7 +109,7 @@ const emeraldWyrm = dragonPal({ wc: '#0e5a4a', wb: '#063028', bc: '#1aa880', bd:
   for (const [x, y] of [[44, 44], [66, 50], [56, 40]]) { P(g, [x, y + 2, x + 2, y, x + 4, y + 2, x + 2, y + 4], '#c0fff0'); }
 });
 
-// ───────── Wheresscuba (Kenny): warzone ─────────
+// ───────── Wheresscuba: warzone ─────────
 function bot(g, f) { // 14x16 little AI bot with a scanning visor
   const a = f ? 1 : 0;
   R(g, 3, 13, 3, 3 - a, '#3a3a44'); R(g, 8, 13, 3, 2 + a, '#3a3a44');

@@ -96,7 +96,7 @@ export const CHARACTERS = {
 
   kenny: {
     blurb: 'Crits hit 3×. Hack freezes every bot.',
-    name: 'Wheresscuba', short: 'Kenny', icon: '🐈', color: '#e8e8ee',
+    name: 'Wheresscuba', short: 'Wheresscuba', icon: '🐈', color: '#e8e8ee',
     tagline: 'Black-and-white cat-crest armour, a mullet, fresh hoop shoes. Headshots only. His three cats are missing.',
     look: { a: '#2a2a30', aHi: '#5a5a66', aLo: '#141418', t: '#e8e8ee', tHi: '#ffffff', tLo: '#8a8a96', skin: '#e8b88a', skinLo: '#c08a5a', hair: '#141414', hairHi: '#3a3a3a', hairStyle: 'mullet', beard: 'none', emblem: 'cat', shirt: '#6a6a76', shirt2: '#e8e8ee', boots: '#d8303a' },
     royals: { queen: { name: 'Queen <span class="scr">R</span>', title: 'Queen R', hair: '#f4d35e', dress: '#c87aa0', glasses: true, book: true },
@@ -122,14 +122,14 @@ export const CHARACTERS = {
     perk: { name: 'Headshots Only', icon: '🎯', desc: '+15% crit chance and crits hit 3×. Body shots deal 15% less.', apply: (G, p) => { p.crit += 0.15; p.critMul += 1; p.dmgMul *= 0.85; } },
     story: {
       intro: [
-        ['queen', 'Kenny. Sit down. Breathe. I have some news, and I want you to process it calmly.'],
+        ['queen', 'Wheresscuba. Sit down. Breathe. I have some news, and I want you to process it calmly.'],
         ['casual', 'Where are my cats.'],
         ['queen', 'Sasha, Ollie and Tux are gone. The trail leads into the Warzone. Bots, drones… and a lot of laundry.'],
         ['princess', 'Bring them HOME! And find cat toys down there, I want to build the coolest cat beach ever.'],
         ['casual', 'Cook something, grab a blessing from R, then the WARZONE DROP portal. Headshots only.'],
       ],
       interlude: {
-        dragons: [[['queen', 'The laundry monster is folded. Next is… her. Stay grounded, Kenny.']], [['princess', 'The tall lady is down! Only Natasha left!'], ['casual', 'Release your inhibitions. Feel the rain on your skin.']]],
+        dragons: [[['queen', 'The laundry monster is folded. Next is… her. Stay grounded, Wheresscuba.']], [['princess', 'The tall lady is down! Only Natasha left!'], ['casual', 'Release your inhibitions. Feel the rain on your skin.']]],
       },
     },
     relics: {

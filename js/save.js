@@ -36,6 +36,7 @@ const DEF = {
   gold: {},             // golden weapons owned { minigun: true } (⭐1+, meta.js buyGold)
   lastWeapon: '',       // weapon picked last time at the portal (the picker starts on it)
   autoPick: false,      // auto-pick the best card at every level-up and chest
+  dayRun: '',           // date of this hero's last run (meta.js settleRun: first run of the day pays ×1.5)
   bighack: false,       // BIGHACK code on (meta.js enterCode); bigBak / hackBak hold what to restore
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.

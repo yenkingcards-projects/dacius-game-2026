@@ -5,7 +5,7 @@ import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
 import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
 import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship, heroOpen } from './characters.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, weaponOpen } from './weapons.js';
 import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
@@ -14,6 +14,7 @@ import { settleRun, legends, completion, enterCode, MASTERY_XP } from './meta.js
 import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
+import { nextTrial } from './trials.js';
 import { INGREDIENTS } from './kitchen.js';
 import { nearestSeal } from './puzzles.js';
 import { TitleFx, styleTitle, cycleTitle } from './titles.js';
@@ -140,15 +141,25 @@ async function showResults(r) {
     r.infinite ? '<span>∞</span><small>Combo found</small>' : '',
   ].filter(Boolean);
   const nx = STORY[CH.id] && STORY[CH.id].chapters[r.level - 1];
-  const tip = r.mode === 'hell' && !win ? (nx && (save.story || {}).ch < r.level ? `Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? `Reach stage ${r.level + 1} for more ${cur.icon}` : 'Beat the final boss to open the Gauntlet')
-    : r.mode === 'endless' ? `Deepest floor: ${save.deepBest || r.level}` : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
+  // NEXT UP: up to three clear goals, most useful first
+  const next = [];
+  if (r.mode === 'hell' && !win) next.push(nx && (save.story || {}).ch < r.level ? `📖 Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? `🗺️ Reach stage ${r.level + 1} for more ${cur.icon}` : '👑 Beat the final boss to open Boss Rush');
+  if (r.mode === 'endless') next.push(`🕳️ Deepest floor: ${save.deepBest || r.level}. Go one deeper`);
+  if (save.ducksHeld) next.push(`🐤 Take your ${save.ducksHeld} duck${save.ducksHeld > 1 ? 's' : ''} to ${UI.PRINCESS} for flowers`);
+  const lockId = CH.weapons.find((id) => WEAPONS[id] && WEAPONS[id].unlock && !weaponOpen(save, id)), lock = lockId && WEAPONS[lockId];
+  if (lock) next.push(`🔒 ${lock.icon} ${lock.name}: ${lock.unlock.desc}`);
+  const tr = nextTrial();
+  if (tr) next.push(`🎯 Hero Trial: ${tr.icon} ${tr.name} (Queen R explains)`);
+  if (m.after < 5) next.push(`${t.icon} ${(MASTERY_XP[m.after + 1] - xpNow).toLocaleString()} XP to ${t.name} Mastery ${m.after + 1}`);
+  const why = st.why.map(([l, n]) => `${n} ${l}`).join(' · ') + (st.firstToday ? ' · ☀️ first run today ×1.5' : '');
+  const starHint = win ? 'Run won!' : golden ? `Lasted ${Math.floor(r.time)}s of 90` : r.levels > 1 ? `Reached stage ${r.level} of ${r.levels}` : 'Win to earn stars';
   const again = await UI.results({
     tone: win ? 'win' : r.result === 'quit' ? 'quit' : 'lose', title, sub: `${MODES[r.mode] ? MODES[r.mode].icon + ' ' : ''}${mname}${r.heat ? ` · Tier ${r.heat}` : ''}`, stars,
     hero: heroPortrait(CH.look, 3),
     stats: [golden ? ['⏱️', Math.floor(r.time), 'seconds'] : r.mode === 'endless' ? ['🕳️', r.level, 'floor'] : ['🗺️', `${r.level}/${r.levels}`, 'stage'], ['☠️', r.kills, 'kills'], ['⭐', r.lvl, 'level']],
     main: [[cur.icon, st.scales, 'gold'], ...(r.ducks ? [['🐤', r.ducks, 'duck']] : [])],
-    xp: { icon: t.icon, from: m.after > m.before ? frac(xpNow - m.xp, m.before) : frac(xpNow - m.xp, m.after), to: frac(xpNow, m.after), lv: m.after, up: m.after > m.before },
-    loot, unlocks: st.unlocks, tip, again: true,
+    xp: { icon: t.icon, name: `${t.name} Mastery`, gain: m.xp, from: m.after > m.before ? frac(xpNow - m.xp, m.before) : frac(xpNow - m.xp, m.after), to: frac(xpNow, m.after), lv: m.after, up: m.after > m.before },
+    loot, unlocks: st.unlocks, next: next.slice(0, 3), why, starHint, again: true,
   });
   const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
   if (lose) await UI.sayAll(lose);

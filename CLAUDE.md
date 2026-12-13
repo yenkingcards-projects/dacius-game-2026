@@ -31,7 +31,7 @@ Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F spec
 
 Other debug tools:
 - `?debug&god` makes you invulnerable.
-- `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny, barnold, thrillhouse, bbear). It skips the lock: Thrillhouse and BBear (`locked` in `characters.js`, `heroOpen()`) open on hero select once any hero has won a Hell Run.
+- `__hero('kenny')` in the console switches hero (dacius, twobeard, kenny = Wheresscuba, barnold, thrillhouse, bbear). It skips the lock: Thrillhouse and BBear (`locked` in `characters.js`, `heroOpen()`) open on hero select once any hero has won a Hell Run.
 - Code `SCALES` (debug only) gives +100 scales.
 - Code `HACKING` sets the current hero's scales, held ducks and every pantry ingredient to 9999.
 - Code `BIGHACK` (any build) gives max prestige (⭐10) and Dragon Hoard (10), maxes the Armoury, mastery and Hell Tiers, unlocks every weapon, golden weapon, skin, relic and the story, and puts the 💻 BIGHACK card (∞ damage) in your hand every run. Handled in `meta.js` `enterCode`.

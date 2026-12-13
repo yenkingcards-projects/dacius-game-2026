@@ -1,5 +1,5 @@
 // 150th-kill cutscene: a foe swaggers up and the hero finishes it with their own signature move. ~4.4 s, skippable.
-// Each hero has a STYLE: punch (Dacius), clap (Twobeard), snipe (Kenny), slash (Barnold), befriend (Thrillhouse, BBear).
+// Each hero has a STYLE: punch (Dacius), clap (Twobeard), snipe (Wheresscuba), slash (Barnold), befriend (Thrillhouse, BBear).
 import { text as itext } from './icons.js';
 import { spr } from './sprites.js';
 import { CH } from './characters.js';
