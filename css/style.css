@@ -446,3 +446,5 @@ button.dec.on:hover, button.dec.on:focus-visible { background: #ffffff0a; outlin
 .sumicon { font-size: 18px; text-align: center; }
 .sumstats { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; font-size: 12px; }
 .sumstat b { color: #8aff9a; }
+/* Code results on the title screen sit in front of the title art. */
+body:has(#title:not(.hidden)) #banner, body:has(#title:not(.hidden)) #toasts { z-index: 30; }
