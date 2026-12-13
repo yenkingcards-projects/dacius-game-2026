@@ -463,3 +463,26 @@ body:has(#title:not(.hidden)) #banner, body:has(#title:not(.hidden)) #toasts { z
 #btnRecall.on { background: #1f5a8a; animation: rcpulse .5s infinite alternate; }
 #btnRecall.hidden { display: none; }
 @keyframes rcpulse { to { box-shadow: 0 0 0 4px #7ad0ff66, 0 4px 0 #000a; } }
+
+/* Base Clash card hand: 4 cards, next card, energy bar (bottom centre) */
+#clashHand { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 4px 6px; align-items: end; pointer-events: auto; z-index: 5; }
+#clashHand.hidden { display: none; }
+#clashHand .ch-row { display: flex; gap: 5px; }
+#clashHand button { position: relative; width: 54px; height: 66px; padding: 0; border: 2px solid #ffe07a; border-radius: 10px; background: linear-gradient(#3a2a5a, #1e1430); color: #fff; box-shadow: 0 4px 0 #000a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; transition: transform .08s, filter .15s; }
+#clashHand button:active { transform: translateY(3px); box-shadow: 0 1px 0 #000a; }
+#clashHand button span { font-size: 24px; line-height: 1; }
+#clashHand button small { font: 800 7px Rubik, sans-serif; margin-top: 4px; text-align: center; line-height: 1.05; padding: 0 2px; }
+#clashHand button em { position: absolute; left: -6px; top: -7px; width: 20px; height: 20px; border-radius: 50%; background: #c03ad8; border: 2px solid #fff; font: 900 11px/16px Rubik, sans-serif; font-style: normal; }
+#clashHand button kbd { position: absolute; right: 3px; bottom: 2px; font: 700 7px Rubik, sans-serif; opacity: .5; }
+body.touch #clashHand button kbd { display: none; }
+#clashHand button.poor { filter: grayscale(.85) brightness(.65); border-color: #6a6a7a; }
+#clashHand .ch-next { width: 34px; height: 46px; border-radius: 8px; background: #000000a0; border: 2px solid #ffffff44; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+#clashHand .ch-next small { font: 800 6px Rubik, sans-serif; opacity: .7; }
+#clashHand .ch-next span { font-size: 18px; }
+#clashHand .ch-en { grid-column: 1 / -1; position: relative; height: 14px; border-radius: 7px; background: #000000b0; border: 2px solid #c03ad8; overflow: hidden; }
+#clashHand .ch-en i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a02ad8, #ff6ad8); transition: width .1s linear; }
+#clashHand .ch-en b { position: relative; display: block; text-align: center; font: 900 9px/10px Rubik, sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }
+#clashHand.dbl .ch-en { border-color: #ffe07a; }
+#clashHand.dbl .ch-en i { background: linear-gradient(90deg, #ffb02a, #ffe07a); }
+@media (max-height: 400px) { #clashHand { transform: translateX(-50%) scale(.85); transform-origin: bottom center; } }
+body:not(.touch) #clashHand { bottom: 92px; }

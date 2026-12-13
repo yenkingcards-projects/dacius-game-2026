@@ -34,6 +34,7 @@ export function setupClash(G) {
   };
   for (const [tx, ty] of [[55, -5], [55, 5], [61, -6], [61, 6]]) S.turrets.push(prop(tx * TS + 8, cy + ty * TS, 'turret', 750, 9));
   S.core = prop(65 * TS, cy, 'core', 6000, 18);
+  dealHand(G);
 }
 
 // per frame (instead of normal spawning)
@@ -63,6 +64,7 @@ export function updateClash(G, dt) {
   S.trickT -= dt;
   if (S.trickT <= 0 && !S.core.dead) { S.trickT = Math.max(2.5, 6 - S.wave * 0.3); S.queue.push({ type: pick(['imp', 'imp', 'bat', 'slime']), side: 0, t: 0 }); }
   updateShadowSpawn(G, dt);
+  updateHand(G, dt); updateTroops(G, dt);
   if (S.waveOn && !S.queue.length && !G.enemies.some((e) => e.raid && !e.elite && !e.dead)) { // a wave beaten: supplies
     S.waveOn = false; G.pickups.push({ k: 'heart', x: p.x + 14, y: p.y, v: 25, mag: true, t: 0 });
     if (S.wave % 2 === 0) G.pickups.push({ k: 'chest', x: p.x - 14, y: p.y, v: 1, mag: true, t: 0 });
@@ -73,6 +75,8 @@ export function updateClash(G, dt) {
     if (e.dead) continue;
     e.cd -= dt;
     const d = Math.hypot(p.x - e.x, p.y - e.y), rng = e.clash === 'core' ? 200 : 230;
+    if (e.cd <= 0 && turretTroop(G, e, rng)) continue;
+    if (e.tr && (e.tr.t -= dt) <= 0) e.tr = null;
     if (e.cd <= 0 && d < rng) {
       e.cd = e.clash === 'core' ? 1.1 : 1.5;
       const a = Math.atan2(p.y - 8 - (e.y - e.hy), p.x - e.x), n = e.clash === 'core' ? 3 : 1;
@@ -152,6 +156,7 @@ export function drawClashGround(G, ctx, t) {
     E(ctx, g.x, g.y - 14, 4, 4, '#3ac0ff');
     if (g.tr) { ctx.strokeStyle = '#9af0ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x + Math.cos(g.a) * 11, g.y - 14 + Math.sin(g.a) * 11); ctx.lineTo(g.tr.x, g.tr.y); ctx.stroke(); }
   }
+  drawTroops(G, ctx, t);
 }
 const bar = (ctx, x, y, w, f, col) => { R(ctx, x - w / 2 - 1, y - 1, w + 2, 4, '#000'); R(ctx, x - w / 2, y, w * clamp(f, 0, 1), 2, col); };
 
@@ -172,6 +177,7 @@ export function drawClashProp(G, ctx, e, t) {
   R(ctx, x - 7, y - 14, 14, 14, fl ? '#fff' : '#5a3a3a'); R(ctx, x - 7, y - 14, 14, 2, '#8a5a4a');
   ctx.strokeStyle = '#2a1414'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 17); ctx.lineTo(x + Math.cos(a) * (12 - k * 4), y - 17 + Math.sin(a) * (12 - k * 4)); ctx.stroke();
   E(ctx, x, y - 17, 5, 5, fl ? '#fff' : '#ff5a3a');
+  if (e.tr) { ctx.strokeStyle = '#ff8a5a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 17); ctx.lineTo(e.tr.x, e.tr.y); ctx.stroke(); }
   bar(ctx, x, y - 30, 22, e.hp / e.maxHp, '#ff8a3a');
 }
 
@@ -258,4 +264,178 @@ export function clashRespawn(G) {
   if (S.shadow && !S.shadow.dead) { S.shadow.x = 58 * TS; S.shadow.y = S.core.y; S.shadow.mv = 'walk'; S.shadow.cool = 3; } // it has to walk back to you
   G.ring(p.x, p.y, 40, '#5aff7a'); sfx.heart();
   UI.banner('💫 BACK AT YOUR BASE', `Your base took a hit while you were down (${S.deaths} down so far)`, 2200, 'win');
+}
+
+// ───────── your card hand: ⚡ energy fills up, spend it on troops, spells and a cannon ─────────
+// 8 cards cycle through a hand of 4 (the one you play goes to the back). Tap a card or press 1-4.
+// Troops drop where you stand and march on their fort; their turrets shoot troops before you.
+// Once every turret is down, energy fills twice as fast.
+const D = (G, f) => dps(G) * f;
+const CARDS = {
+  knights: { icon: '🦆', name: 'Duck Knights', cost: 3, tip: '3 sword ducks', go: (G) => troops(G, 3, { kind: 'knight', hp: 90, spd: 46, dmg: D(G, 0.16), rate: 0.9, taken: 0.25 }) },
+  archers: { icon: '🏹', name: 'Archer Ducks', cost: 3, tip: '2 ranged ducks', go: (G) => troops(G, 2, { kind: 'archer', hp: 55, spd: 42, dmg: D(G, 0.12), rate: 1, range: 115, taken: 0.34 }) },
+  goose: { icon: '🪿', name: 'Iron Goose', cost: 5, tip: 'Tank. Hits buildings only', go: (G) => troops(G, 1, { kind: 'goose', hp: 600, spd: 30, dmg: D(G, 0.6), rate: 1.2, taken: 0.05, bld: true, r: 9 }) },
+  rush: { icon: '🐥', name: 'Duckling Rush', cost: 2, tip: '6 fast ducklings', go: (G) => troops(G, 6, { kind: 'duckling', hp: 20, spd: 82, dmg: D(G, 0.07), rate: 0.6, taken: 0.6, r: 3 }) },
+  cannon: { icon: '💣', name: 'Cannon Duck', cost: 4, tip: 'A cannon here for 20s', go: (G) => troops(G, 1, { kind: 'cannon', hp: 300, spd: 0, dmg: D(G, 0.32), rate: 0.5, range: 155, taken: 0.08, fixed: true, life: 20, r: 8 }) },
+  firework: { icon: '🎆', name: 'Firework', cost: 4, tip: 'Big blast on the biggest crowd', go: firework },
+  bell: { icon: '🔔', name: 'Freeze Bell', cost: 3, tip: 'Freezes foes near you 2.5s', go: bell },
+  repair: { icon: '🔧', name: 'Repair Crew', cost: 2, tip: '+20% base HP, heal 15%', go: repair },
+};
+const EMAX = 10;
+let cur = null; // the game while a Base Clash is on (for the key handler)
+addEventListener('keydown', (e) => { const i = '1234'.indexOf(e.key); if (i >= 0 && cur && cur.clash && !cur.busy && !cur.paused) play(cur, i); });
+
+function dealHand(G) {
+  const S = G.clash, deck = Object.keys(CARDS).sort(() => Math.random() - 0.5);
+  Object.assign(S, { hand: deck.slice(0, 4), next: deck[4], cycle: deck.slice(5), en: 5, double: false, troops: [], fx: [], handKey: '' });
+  cur = G;
+  let el = document.getElementById('clashHand');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'clashHand';
+    el.innerHTML = '<div class="ch-row"></div><div class="ch-next"><small>NEXT</small><span></span></div><div class="ch-en"><i></i><b></b></div>';
+    document.getElementById('hud').appendChild(el);
+    el.querySelector('.ch-row').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (b && cur) { e.preventDefault(); play(cur, +b.dataset.i); } });
+  }
+  el.classList.remove('hidden');
+}
+export function hideHand() { cur = null; const el = document.getElementById('clashHand'); if (el) el.classList.add('hidden'); }
+
+function play(G, i) {
+  const S = G.clash, id = S.hand[i], c = CARDS[id];
+  if (!c || S.core.dead || S.lost || G.p.dead) return false;
+  if (S.en < c.cost) { UI.toast(`⚡ ${c.name} needs ${c.cost} energy`); return false; }
+  S.en -= c.cost; c.go(G); S.cycle.push(id); S.hand[i] = S.next; S.next = S.cycle.shift();
+  G.text(G.p.x, G.p.y - 34, 0, '#ffe07a', true, `${c.icon} ${c.name}`); sfx.card();
+  return true;
+}
+
+function troops(G, n, o) {
+  const p = G.p, S = G.clash;
+  if (S.troops.length > 40) S.troops.splice(0, S.troops.length - 40); // keep the field light: the oldest troops step aside
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU, rr = n > 1 ? 12 + n : 0;
+    S.troops.push({ x: p.x + 18 + Math.cos(a) * rr, y: p.y + Math.sin(a) * rr, r: 5, max: o.hp * (1 + 0.06 * S.wave), cd: 0.3, flash: 0, sw: 0, face: 1, ...o, hp: o.hp * (1 + 0.06 * S.wave) });
+  }
+  G.ring(p.x + 18, p.y, 26, '#ffe07a');
+}
+function firework(G) {
+  const S = G.clash, p = G.p, raid = G.enemies.filter((e) => !e.dead && !e.prop && Math.hypot(e.x - p.x, e.y - p.y) < 260);
+  let best = null, bn = 0;
+  for (const e of raid) { let n = 0; for (const o of raid) if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 2500) n++; if (n > bn) { bn = n; best = e; } }
+  if (!best) for (const e of [...S.turrets, S.core]) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 280) { best = e; break; }
+  const x = best ? best.x : p.x + 70, y = best ? best.y : p.y;
+  S.fx.push({ x, y, t: 0.6, dmg: D(G, 3) });
+}
+function bell(G) {
+  const p = G.p; let n = 0;
+  G.near(p.x, p.y, 160, (o) => { if (!o.prop && !o.boss && !o.dead) { o.stun = Math.max(o.stun || 0, 2.5); n++; } });
+  G.ring(p.x, p.y, 160, '#9ae8ff'); G.ring(p.x, p.y, 100, '#d8f8ff'); sfx.heart();
+  if (n) UI.toast(`🔔 ${n} foe${n > 1 ? 's' : ''} frozen`);
+}
+function repair(G) {
+  const H = G.clash.home; H.hp = Math.min(H.max, H.hp + H.max * 0.2); G.heal(G.p.maxHp * 0.15);
+  G.spark(H.x, H.y - 20, 14, '#5aff7a', 60, 0.7, 2, true, -40); UI.toast('🔧 Base repaired');
+}
+
+// what a troop goes for: a raider near it (not the goose), else a turret, else their core once it is open
+function troopTarget(G, a) {
+  const S = G.clash;
+  if (!a.bld) {
+    let tg = null, bd = (a.range || 60) + 30; bd *= bd;
+    G.near(a.x, a.y, Math.sqrt(bd), (o) => { if (o.prop || o.dead) return; const d2 = (o.x - a.x) ** 2 + (o.y - a.y) ** 2; if (d2 < bd) { bd = d2; tg = o; } });
+    if (tg) return tg;
+  }
+  let tg = null, bd = 1e12;
+  for (const e of S.turrets) if (!e.dead) { const d2 = (e.x - a.x) ** 2 + (e.y - a.y) ** 2; if (d2 < bd) { bd = d2; tg = e; } }
+  return tg || (S.core.dead ? null : S.core);
+}
+function updateTroops(G, dt) {
+  const S = G.clash, W = G.world, gx = 57 * TS, cy = (W.h / 2) * TS + 8;
+  for (let i = S.troops.length - 1; i >= 0; i--) {
+    const a = S.troops[i]; a.cd -= dt; a.flash -= dt; a.sw -= dt;
+    if (a.life !== undefined && (a.life -= dt) <= 0) a.hp = 0;
+    if (a.hp <= 0) { G.spark(a.x, a.y - 4, 8, '#ffd23a', 60, 0.4, 2, true); S.troops.splice(i, 1); continue; }
+    const tg = troopTarget(G, a); if (!tg) continue;
+    const d = Math.hypot(tg.x - a.x, tg.y - a.y), reach = a.range || a.r + (tg.r || 8) + 6;
+    if (d < reach) {
+      a.face = tg.x < a.x ? -1 : 1;
+      if (a.cd <= 0) { a.cd = a.rate; a.sw = 0.15; if (a.range) a.tr = { x: tg.x, y: tg.y - (tg.hy || 8), t: 0.08 }; G.hurt(tg, a.dmg, { noText: true, raw: true }); }
+      if (a.tr && (a.tr.t -= dt) <= 0) a.tr = null;
+      continue;
+    }
+    if (a.tr && (a.tr.t -= dt) <= 0) a.tr = null;
+    if (a.fixed) continue;
+    let tx = tg.x, ty = tg.y; // inside the fort? go through the gate first
+    if (tx > gx && a.x < gx + 8 && Math.abs(a.y - cy) > 2.5 * TS) { tx = gx - 8; ty = cy; }
+    const dx = tx - a.x, dy = ty - a.y, l = Math.hypot(dx, dy) || 1;
+    a.x += (dx / l) * a.spd * dt; a.y += (dy / l) * a.spd * dt; a.face = dx < 0 ? -1 : 1;
+    W.collide(a);
+  }
+  for (let i = S.fx.length - 1; i >= 0; i--) {
+    const f = S.fx[i]; f.t -= dt; if (f.t > 0) continue; S.fx.splice(i, 1);
+    G.near(f.x, f.y, 64, (o) => { if (!o.dead) G.hurt(o, o.prop || o.boss ? f.dmg * 0.4 : f.dmg, { raw: true }); });
+    G.burst(f.x, f.y - 8, 40, '#ff6ad8', 200, 0.8); G.burst(f.x, f.y - 8, 30, '#ffe07a', 160, 0.7); G.ring(f.x, f.y, 64, '#ff9ae8'); sfx.boom(); G.shake = Math.max(G.shake, 5);
+  }
+}
+// raiders pick a fight with a troop in their way, else head for your core (called from game.js)
+export function clashGoal(G, e) {
+  const S = G.clash; let best = null, bd = 56;
+  for (const a of S.troops || []) { const d = Math.hypot(a.x - e.x, a.y - e.y); if (d < bd) { bd = d; best = a; } }
+  return best || S.home;
+}
+export function clashHit(G, e, T) {
+  if (!T.kind) return raidCore(G, e);
+  if (e.hitCd > 0) return;
+  e.hitCd = 0.6; T.hp -= T.max * T.taken * (e.elite ? 2 : 1); T.flash = 0.1;
+}
+// their turrets and core shoot a troop in range before you
+function turretTroop(G, e, rng) {
+  let a = null, bd = rng;
+  for (const o of G.clash.troops) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; a = o; } }
+  if (!a) return false;
+  e.cd = e.clash === 'core' ? 1 : 1.3; e.kick = 0.1; a.hp -= a.max * a.taken * 1.4; a.flash = 0.12; e.tr = { x: a.x, y: a.y - 4, t: 0.1 };
+  return true;
+}
+function updateHand(G, dt) {
+  const S = G.clash, el = document.getElementById('clashHand'); if (!el) return;
+  const up = S.turrets.some((q) => !q.dead);
+  if (!up && !S.double) { S.double = true; UI.toast('⚡ DOUBLE ENERGY: their shield is down!'); }
+  S.en = Math.min(EMAX, S.en + dt / (S.double ? 1.3 : 2.6));
+  el.querySelector('.ch-en i').style.width = (S.en / EMAX) * 100 + '%';
+  const key = S.hand.join() + '|' + S.next, n = Math.floor(S.en);
+  if (key !== S.handKey) { // rebuild the cards only when the hand changes
+    S.handKey = key; S.enShown = -1;
+    el.querySelector('.ch-row').innerHTML = S.hand.map((id, i) => { const c = CARDS[id]; return `<button data-i="${i}" aria-label="${c.name}, ${c.cost} energy"><em>${c.cost}</em><span>${c.icon}</span><small>${c.name}</small><kbd>${i + 1}</kbd></button>`; }).join('');
+    el.querySelector('.ch-next span').textContent = CARDS[S.next].icon;
+  }
+  if (n === S.enShown) return;
+  S.enShown = n;
+  el.querySelectorAll('.ch-row button').forEach((b, i) => b.classList.toggle('poor', n < CARDS[S.hand[i]].cost));
+  el.querySelector('.ch-en b').textContent = `⚡ ${n}`;
+  el.classList.toggle('dbl', S.double);
+}
+function drawTroops(G, ctx, t) {
+  const S = G.clash;
+  for (const f of S.fx) { // a firework on its way down: a shrinking target ring and the rocket
+    const k = f.t / 0.6; ctx.strokeStyle = '#ff6ad8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, 64 * (0.3 + 0.7 * k), 0, TAU); ctx.stroke();
+    R(ctx, f.x - 2, f.y - 8 - k * 120, 4, 10, '#ff3a6a'); E(ctx, f.x, f.y - k * 120 + 4, 3, 5, '#ffe07a');
+  }
+  for (const a of S.troops) {
+    const x = a.x, y = a.y, f = a.face || 1, fl = a.flash > 0, Y = fl ? '#fff' : '#ffd23a';
+    if (a.kind === 'cannon') {
+      E(ctx, x, y, 10, 3, '#00000055'); R(ctx, x - 8, y - 6, 16, 6, '#6a4a2a'); E(ctx, x - 5, y - 1, 3, 3, '#3a2a1a'); E(ctx, x + 5, y - 1, 3, 3, '#3a2a1a');
+      R(ctx, x - 2, y - 12, 13, 6, fl ? '#fff' : '#2a2a34'); E(ctx, x - 5, y - 12, 4, 4, Y); R(ctx, x - 9, y - 26, 12, 3, '#000000aa'); R(ctx, x - 9, y - 26, 12 * Math.max(0, a.life / 20), 3, '#ffcf4a');
+    } else if (a.kind === 'goose') {
+      E(ctx, x, y, 9, 3, '#00000055'); E(ctx, x, y - 7, 9, 7, fl ? '#fff' : '#e8ecf0'); R(ctx, x + f * 4 - 2, y - 20, 4, 10, fl ? '#fff' : '#e8ecf0');
+      E(ctx, x + f * 5, y - 21, 4, 3, fl ? '#fff' : '#e8ecf0'); R(ctx, x + f * 8 - (f < 0 ? 4 : 0), y - 21, 4, 2, '#ff8a1a'); R(ctx, x + f * 5 - 4, y - 26, 8, 3, '#7a8494'); R(ctx, x - 7, y - 10, 14, 3, '#7a8494');
+    } else {
+      const s = a.kind === 'duckling' ? 0.6 : 1;
+      E(ctx, x, y, 5 * s, 2 * s, '#00000055'); E(ctx, x, y - 4 * s, 5 * s, 4 * s, Y); E(ctx, x + f * 3 * s, y - 9 * s, 3 * s, 3 * s, Y);
+      R(ctx, x + f * 5 * s - (f < 0 ? 2 : 0), y - 9 * s, 2, 1, '#ff8a1a'); R(ctx, x + f * 4 * s, y - 10 * s, 1, 1, '#111');
+      if (a.kind === 'knight') { R(ctx, x + f * 3 - 3, y - 13, 6, 2, '#9aa4b0'); ctx.strokeStyle = '#e0e8f0'; ctx.lineWidth = 1.5; ctx.beginPath(); const sa = a.sw > 0 ? 0.2 : -1.1; ctx.moveTo(x + f * 4, y - 4); ctx.lineTo(x + f * (4 + Math.cos(sa) * 7), y - 4 + Math.sin(sa) * 7); ctx.stroke(); }
+      if (a.kind === 'archer') { R(ctx, x + f * 3 - 3, y - 13, 6, 2, '#3a8a3a'); ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + f * 5, y - 5, 5, f > 0 ? -1.2 : 1.9, f > 0 ? 1.2 : 4.4); ctx.stroke(); }
+    }
+    if (a.tr) { ctx.strokeStyle = a.kind === 'cannon' ? '#ffcf4a' : '#c8f08a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(a.tr.x, a.tr.y); ctx.stroke(); }
+    if (a.hp < a.max && a.kind !== 'duckling') { R(ctx, x - 6, y - (a.kind === 'goose' ? 30 : 17), 12, 2, '#000000aa'); R(ctx, x - 6, y - (a.kind === 'goose' ? 30 : 17), 12 * (a.hp / a.max), 2, '#5aff7a'); }
+  }
 }

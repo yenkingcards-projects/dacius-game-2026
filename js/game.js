@@ -23,7 +23,7 @@ import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { setupLanes, updateLanes, laneGoal, laneHit, lanesTake, lanesShield, lanesProp, updateChamp, champDown, lanesRespawn, drawLanesGround, drawLaneProp, drawChamp, drawLanesHud } from './lanes.js';
-import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateClash, raidCore, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
+import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateClash, clashGoal, clashHit, hideHand, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
@@ -210,7 +210,7 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
-    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); }
+    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); hideHand(); }
     if (this.L.arena || this.L.clash || this.L.duel || this.L.lanes) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
     else { this.setupRooms(i); setupPuzzles(this); }
     if (this.L.clash) setupClash(this);
@@ -342,7 +342,7 @@ export class Game {
     if (this.L.deep) return this.deepIntro(i);
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Tap 🏠 RECALL (or B) to go home.' : L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
+    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Tap 🏠 RECALL (or B) to go home.' : L.clash ? 'Spend ⚡ energy on cards (tap, or keys 1-4) to send duck troops. Break their 4 turrets, then smash the core.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
@@ -945,8 +945,8 @@ export class Game {
       let dx = p.x - e.x, dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       let vx, vy;
-      const H = e.raid && d > 90 && (this.lanes ? laneGoal(this, e) : this.clash.home); // raiders march on your core (or down their lane) unless you're close
-      if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (!H.wp && hd < e.r + (H.r || 16)) { vx = vy = 0; this.lanes ? laneHit(this, e, H) : raidCore(this, e); } }
+      const H = e.raid && d > 90 && (this.lanes ? laneGoal(this, e) : clashGoal(this, e)); // raiders march on your core (or down their lane) unless you're close
+      if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (!H.wp && hd < e.r + (H.r || 16)) { vx = vy = 0; this.lanes ? laneHit(this, e, H) : clashHit(this, e, H); } }
       const f = !H && !e.fly && d > 20 && W.steer(e.x, e.y);
       if (!H) { if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; } }
       if (dc && !H && !e.boss) { const ddx = dc.x - e.x, ddy = dc.y - e.y, dd = Math.hypot(ddx, ddy) || 1; if (dd < 260) { vx = ddx / dd; vy = ddy / dd; } } // the decoy wins
