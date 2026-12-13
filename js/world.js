@@ -180,6 +180,10 @@ export class World {
     for (const [x0, y0, x1, y1] of [[8, 24, 30, 30], [W - 30, H - 30, W - 8, H - 24], [24, 8, 30, 24], [W - 24, H - 8, W - 30, H - 24]]) { // jungle cut-throughs
       const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, 1.6);
     }
+    // crossroads that tie the lanes together: a road straight down the middle and a diagonal corner to corner,
+    // both crossing mid, so you can rotate between top, mid and bot without walking home
+    this.links = [[[W / 2, 7], [W / 2, H - 7]], [[7, 7], [W - 7, H - 7]]];
+    for (const [[x0, y0], [x1, y1]] of this.links) { const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, 2.4); }
     open(A[0], A[1], 6.5); open(B[0], B[1], 6.5);
     for (const [x, y] of [[20, 20], [W - 20, H - 20], [30, H - 30 + 6], [W - 30, 30 - 6]]) open(x, y, 3.4); // little jungle clearings
     this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
@@ -192,6 +196,8 @@ export class World {
     c.lineCap = 'round'; c.lineJoin = 'round';
     for (const k in this.lanes) { const L = this.lanes[k]; c.strokeStyle = '#ffffff12'; c.lineWidth = k === 'mid' ? 72 : 60; c.beginPath(); L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
       c.strokeStyle = '#ffffff26'; c.lineWidth = 2; c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]); }
+    c.strokeStyle = '#ffe08a10'; c.lineWidth = 48; // the connecting roads, a little warmer than the lanes
+    for (const [[x0, y0], [x1, y1]] of this.links) { c.beginPath(); c.moveTo(x0 * TS + 8, y0 * TS + 8); c.lineTo(x1 * TS + 8, y1 * TS + 8); c.stroke(); }
     c.restore();
     this.buildMini();
   }

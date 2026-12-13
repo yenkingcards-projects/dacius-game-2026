@@ -17,6 +17,11 @@ import { offer } from './cards.js';
 import { input } from './input.js';
 
 const LANES = ['top', 'mid', 'bot'];
+// Recall: the 🏠 button (or B) channels home; moving or getting hit cancels it.
+let want = false;
+const rcBtn = () => document.getElementById('btnRecall');
+addEventListener('keydown', (e) => { if (e.key === 'b' || e.key === 'B') want = true; });
+if (rcBtn()) rcBtn().addEventListener('click', () => { want = true; });
 const dps = (G) => { const p = G.p; return p.baseDmg * p.dmgMul * p.fireRate * Math.max(1, p.projectiles); };
 const hit = (G, f) => G.p.maxHp * f * (1 + 0.04 * G.lanes.wave);
 const R = (c, x, y, w, h, f) => { c.fillStyle = f; c.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -30,6 +35,7 @@ export function setupLanes(G) {
   const [hx, hy] = W.home;
   const S = (G.lanes = { paths: W.lanes, wave: 0, waveT: 3, queue: [], allies: [], towers: [], foe: [], core: null, champs: [], lord: null, lordId: others[3],
     home: { x: hx, y: hy, hp: 2600, max: 2600, hitT: -9 }, xp: 140, price: 60, bought: 0, inBase: true, shopping: false, still: 0, rc: 0, deaths: 0, cleared: null, status: '' });
+  want = false; if (rcBtn()) rcBtn().classList.remove('hidden');
   for (const id of others.slice(0, 4)) heroSpriteAs(CHARACTERS[id].look, 'rival@' + id);
   const prop = (x, y, kind, hp, r, lane) => {
     const e = G.spawnEnemy('imp', x, y);
@@ -54,8 +60,8 @@ export function updateLanes(G, dt) {
   // squads: theirs down every lane toward you, yours (duck knights) toward them
   S.waveT -= dt;
   if (S.waveT <= 0 && !S.core.dead) {
-    S.wave++; S.waveT = 26;
-    const n = Math.min(10, 4 + Math.floor(S.wave * 0.7)), mine = Math.min(6, 3 + Math.floor(S.wave / 3));
+    S.wave++; S.waveT = 20;
+    const n = Math.min(14, 5 + S.wave), mine = Math.min(7, 3 + Math.floor(S.wave / 3));
     const table = [['imp', 5], ['slime', S.wave > 1 ? 3 : 0], ['bat', 2], ['skel', S.wave > 2 ? 2 : 0], ['brute', S.wave > 4 ? 0.7 : 0]].filter((q) => q[1]);
     let tot = 0; for (const q of table) tot += q[1];
     for (const k of LANES) {
@@ -71,7 +77,8 @@ export function updateLanes(G, dt) {
     if (q.ally) { if (S.allies.length < 36) S.allies.push({ x: P[1][0] + rand(-6, 6), y: P[1][1] + rand(-6, 6), r: 5, hp: 60 + S.wave * 8, max: 60 + S.wave * 8, cd: 0, wp: 1, lane: q.k, flash: 0, sw: 0, ally: true }); continue; }
     if (G.enemies.length >= 200) continue;
     const j = P.length - 2, e = G.spawnEnemy(q.type, P[j][0] + rand(-6, 6), P[j][1] + rand(-6, 6), q.elite, G.rollVariant(q.type));
-    Object.assign(e, { raid: true, lane: q.k, wp: j, xp: e.xp * 1.6 });
+    const tough = 1.6 + 0.1 * S.wave; // lane squads are beefier than dungeon demons, and get beefier every wave
+    Object.assign(e, { raid: true, lane: q.k, wp: j, xp: e.xp * 1.6, hp: e.hp * tough, maxHp: e.maxHp * tough });
   }
   updateAllies(G, dt);
   // their towers and core: your ducks first, then you
@@ -84,10 +91,11 @@ export function updateLanes(G, dt) {
     let a = null, bd = rng;
     for (const o of S.allies) { const d = dist(o, e); if (d < bd) { bd = d; a = o; } }
     if (a) { e.cd = 1.1; a.hp -= a.max * 0.45; a.flash = 0.12; e.tr = { x: a.x, y: a.y - 4, t: 0.1 }; e.kick = 0.1; continue; }
-    if (dist(p, e) < rng) {
-      e.cd = e.ln === 'core' ? 1.2 : 1.5; e.kick = 0.12;
+    if (dist(p, e) < rng) { // no duck knights to hide behind: the tower locks on to you and hits hard
+      e.cd = e.ln === 'core' ? 1.0 : 1.1; e.kick = 0.12;
       const ang = Math.atan2(p.y - 8 - (e.y - e.hy), p.x - e.x), n = e.ln === 'core' ? 3 : 1;
-      for (let k = 0; k < n; k++) G.fireball(e.x, e.y - e.hy, ang + (k - (n - 1) / 2) * 0.22, 125, hit(G, e.ln === 'core' ? 0.06 : 0.08), 0, 2.4);
+      for (let k = 0; k < n; k++) G.fireball(e.x, e.y - e.hy, ang + (k - (n - 1) / 2) * 0.22, 150, hit(G, e.ln === 'core' ? 0.13 : 0.2), 0, 2.4);
+      if (G.time - (S.towerWarn || -9) > 8) { S.towerWarn = G.time; UI.toast('🗼 No duck knights with you: the tower is aiming at YOU'); G.text(e.x, e.y - e.hy - 20, 0, '#ff5a3a', true, '⚠️ TARGETING YOU'); }
     }
   }
   // your towers shoot the nearest foe
@@ -273,11 +281,24 @@ function recall(G, dt, atHome) {
   const still = !input.mx && !input.my && !p.mv && !p.jump;
   S.still = still ? S.still + dt : 0;
   const hurt = p.hp < (S.lastHp ?? p.hp); S.lastHp = p.hp;
+  const b = rcBtn();
+  if (want) { want = false; if (!atHome && !S.force) { S.force = true; S.rc = 0; sfx.card(); } }
+  if (S.force) { // asked for: a quick channel, any time, cancelled by moving or taking a hit
+    if (!still || hurt || atHome) { S.force = false; S.rc = 0; if (b) b.classList.remove('on'); if (!atHome) UI.toast(hurt ? '🏠 Recall interrupted' : '🏠 Recall cancelled'); return; }
+    S.rc += dt; if (b) b.classList.add('on');
+    if (Math.random() < dt * 20) G.spark(p.x + rand(-10, 10), p.y, 1, '#7ad0ff', 10, 0.6, 2, true, -60);
+    if (S.rc >= 1.6) { S.force = false; if (b) b.classList.remove('on'); goHome(G); }
+    return;
+  }
   let foe = false; if (S.still >= 1.2 && !atHome) G.near(p.x, p.y, 150, (o) => { if (!o.prop) { foe = true; return true; } });
   if (atHome || S.still < 1.2 || hurt || foe) { S.rc = 0; if (hurt || foe) S.still = 0; return; }
   S.rc += dt;
   if (Math.random() < dt * 14) G.spark(p.x + rand(-10, 10), p.y, 1, '#7ad0ff', 10, 0.6, 2, true, -60);
-  if (S.rc >= 2.2) { S.rc = 0; S.still = 0; Object.assign(p, { x: S.home.x + 30, y: S.home.y - 20 }); G.cam.x = p.x; G.cam.y = p.y; G.ring(p.x, p.y, 40, '#7ad0ff'); sfx.heart(); UI.toast('🏠 Recalled to base'); }
+  if (S.rc >= 2.2) goHome(G);
+}
+function goHome(G) {
+  const S = G.lanes, p = G.p;
+  S.rc = 0; S.still = 0; Object.assign(p, { x: S.home.x + 30, y: S.home.y - 20 }); G.cam.x = p.x; G.cam.y = p.y; G.ring(p.x, p.y, 40, '#7ad0ff'); sfx.heart(); UI.toast('🏠 Recalled to base');
 }
 export function lanesRespawn(G) {
   const S = G.lanes, p = G.p, H = S.home;
@@ -373,5 +394,5 @@ export function drawLanesHud(G, ctx, W, H) {
   if (S.lord && !S.lord.dead) dot(S.lord.x, S.lord.y, '#ff3aff', 3);
   dot(S.home.x, S.home.y, '#5aff7a', 3); if (!S.core.dead) dot(S.core.x, S.core.y, '#ff3a3a', 3);
   dot(G.p.x, G.p.y, Math.sin(G.time * 8) > -0.3 ? '#fff' : '#6aff5a', 2);
-  if (S.rc > 0) { ctx.textAlign = 'center'; ctx.fillStyle = '#7ad0ff'; ctx.font = 'bold 10px Rubik, sans-serif'; itext(ctx, '🏠 Recalling… move to stay', W / 2, y + 20); }
+  if (S.rc > 0) { ctx.textAlign = 'center'; ctx.fillStyle = '#7ad0ff'; ctx.font = 'bold 10px Rubik, sans-serif'; itext(ctx, S.force ? `🏠 Recalling… ${Math.max(0, 1.6 - S.rc).toFixed(1)}s` : '🏠 Recalling… move to stay', W / 2, y + 20); }
 }

@@ -210,7 +210,7 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
-    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null;
+    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); }
     if (this.L.arena || this.L.clash || this.L.duel || this.L.lanes) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
     else { this.setupRooms(i); setupPuzzles(this); }
     if (this.L.clash) setupClash(this);
@@ -342,7 +342,7 @@ export class Game {
     if (this.L.deep) return this.deepIntro(i);
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Stand still to recall home.' : L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
+    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Tap 🏠 RECALL (or B) to go home.' : L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
