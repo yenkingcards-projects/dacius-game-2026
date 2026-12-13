@@ -85,7 +85,7 @@ export const CARDS = [
   { id: 'unending', tree: 'wrath', tier: 4, rar: 'legendary', max: 1, icon: '🌋', name: 'Unending Rage', desc: 'Kills during rage extend it. Rage refills 50% after it ends. +20% damage.', apply: (G, p) => { p.unending = true; p.dmgMul *= 1.2; } },
   // ── HELLFIRE ──
   { id: 'kindle', tree: 'fire', tier: 1, rar: 'common', max: 5, icon: '🪵', name: 'Kindling', desc: '+12% damage to burning demons', apply: (G, p) => { p.burnBonus = (p.burnBonus || 0) + 0.12; } },
-  { id: 'incend', tree: 'fire', tier: 1, rar: 'common', max: 5, icon: '🔥', name: 'Incendiary Rounds', desc: 'Bullets ignite demons (+6 burn dmg/s)', apply: (G, p) => { p.burn += 6; } },
+  { id: 'incend', tree: 'fire', tier: 1, rar: 'common', max: 5, icon: '🔥', name: 'Incendiary Rounds', desc: 'Hits ignite demons (+6 burn dmg/s)', apply: (G, p) => { p.burn += 6; } },
   { id: 'boots', tree: 'fire', tier: 3, rar: 'epic', max: 1, icon: '🥾', name: 'Lava Boots', desc: 'Purple-tier gear. Lava stops hurting and heals 3 HP/s. +10% speed', apply: (G, p) => { p.lavaImmune = true; p.speed *= 1.1; } },
   { id: 'flamers', tree: 'fire', tier: 2, rar: 'epic', max: 5, icon: '🧯', name: 'Shoulder Flamers', desc: 'Your pauldrons breathe fire. Bigger cone per level.', apply: (G) => { G.w.flamers++; } },
   { id: 'volatile', tree: 'fire', tier: 2, rar: 'rare', max: 3, icon: '💣', name: 'Volatile Demons', desc: '+20% chance slain demons explode', apply: (G, p) => { p.explode += 0.2; } },
@@ -195,6 +195,15 @@ export const CARDS = [
   { id: 'bibleplan', char: 'barnold', rar: 'rare', max: 3, icon: '📅', name: 'Reading Plan', desc: '+20% XP, +10% prayer charge', apply: (G, p) => { p.xpMul *= 1.2; p.rageGain *= 1.1; } },
   { id: 'lesson', char: 'thrillhouse', rar: 'rare', max: 3, icon: '🍎', name: 'Lesson Plan', desc: '+20% XP, +10% damage', apply: (G, p) => { p.xpMul *= 1.2; p.dmgMul *= 1.1; } },
   { id: 'deck', char: 'thrillhouse', rar: 'epic', max: 5, icon: '🃏', name: 'Card Trick', desc: 'Flick a fan of piercing playing cards. More cards per level.', apply: (G) => { G.w.cards++; } },
+  // ── MELEE (only offered while a melee weapon is equipped; gun-only cards hide instead) ──
+  { id: 'mc_tempo', melee: true, rar: 'common', max: 5, icon: '⚡', name: 'Quick Hands', desc: '+15% attack speed, +5% melee damage', apply: (G, p) => { p.fireRate *= 1.15; p.mDmg *= 1.05; } },
+  { id: 'mc_heavy', melee: true, rar: 'common', max: 5, icon: '🏋️', name: 'Heavy Hitter', desc: '+18% melee damage, +4% crit chance', apply: (G, p) => { p.mDmg *= 1.18; p.crit += 0.04; } },
+  { id: 'mc_arc', melee: true, rar: 'rare', max: 3, icon: '🌙', name: 'Wide Arc', desc: 'Swings reach 20% further and sweep wider', apply: (G, p) => { p.mArc *= 1.2; } },
+  { id: 'mc_knock', melee: true, rar: 'rare', max: 3, icon: '💥', name: 'Haymaker', desc: '+50% knockback, +10% melee damage. Finishers send foes flying.', apply: (G, p) => { p.kbMul *= 1.5; p.mDmg *= 1.1; } },
+  { id: 'mc_lunge', melee: true, rar: 'rare', max: 2, icon: '👣', name: 'Step In', desc: 'Every swing steps you further into the fight, and you can start swings from further away', apply: (G, p) => { p.mLunge++; } },
+  { id: 'mc_leech', melee: true, rar: 'rare', max: 3, icon: '🍎', name: 'Second Helping', desc: 'Every melee hit heals 0.4 HP (up to 4 foes a swing)', apply: (G, p) => { p.mLeech += 0.4; } },
+  { id: 'mc_combo', melee: true, rar: 'epic', max: 1, icon: '🎵', name: 'One-Two', desc: 'Your finisher comes every 2nd hit instead of every 3rd', apply: (G, p) => { p.comboN = 2; } },
+  { id: 'mc_wave', melee: true, rar: 'epic', max: 3, icon: '🌊', name: 'Shockwave Finisher', desc: 'Finishers send a shockwave rolling forward. Bigger per level.', apply: (G, p) => { p.mWave++; } },
   // ── GENERIC ──
   // the speed card is each hero's own shoes (SHOES below)
   { id: 'sabatons', rar: 'common', max: 4, get icon() { return shoe().icon; }, get name() { return shoe().name; }, get desc() { return shoe().desc; }, get flavor() { return shoe().flavor; }, apply: (G, p) => { p.speed *= 1.1; shoe().also(p); } },
@@ -332,6 +341,8 @@ export const TREE_BONUS = {
 };
 
 function avail(G, c) {
+  if (c.melee && !isMelee(G)) return false;
+  if (GUN_ONLY.has(c.id) && isMelee(G)) return false;
   if (c.tree && !CH.trees.includes(c.tree)) return false;
   if (c.char && c.char !== CH.id) return false;
   if (c.gift || c.filler || c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
@@ -343,6 +354,9 @@ function avail(G, c) {
 }
 // ∞ combo pieces only show up on the final boss level of a run unless BROTHER mode is on.
 export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss && G.levelIdx === G.levels.length - 1));
+// Cards that only make sense for guns (bounce, range, bullets per shot). Melee weapons get the MELEE cards instead.
+const GUN_ONLY = new Set(['hot_barrels', 'hose', 'ap', 'hs_scope', 'collateral', 'ts_bank', 'ts_double', 'print', 'camper', 'montage']);
+export const isMelee = (G) => !!(G.wpn && G.wpn.kind !== 'gun');
 const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2 };
 function comboPick(G, pool) {
   const cp = pool.filter((c) => c.rar === 'combo' && !c.gift && !G.owned[c.id]);

@@ -138,6 +138,7 @@ export class Game {
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
       specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
+      mArc: 1, mDmg: 1, mLeech: 0, mLunge: 0, mWave: 0, comboN: 3, // melee cards (cards.js MELEE)
     };
     this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
     this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
@@ -1409,35 +1410,50 @@ export class Game {
     const p = this.p, W = this.wpn, fists = W.kind === 'fists', saber = W.kind === 'saber';
     if (p.windT > 0) return;
     p.aim = Math.atan2(tg.y - p.y, tg.x - p.x);
-    const reach = fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * (W.reach || 1) * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1));
-    const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6);
-    if (p.fireT > 0 || d > reach + (fists ? 8 : saber ? 12 : 20)) { p.fireT = Math.max(p.fireT, 0); return; }
+    const reach = (fists ? 22 + 3 * (p.projectiles - 1) : saber ? 36 * (W.reach || 1) * p.area * (1 + 0.08 * (p.projectiles - 1)) : 30 * p.area * (1 + 0.1 * (p.projectiles - 1))) * p.mArc;
+    const d = Math.hypot(tg.x - p.x, tg.y - p.y) - (tg.r || 6), slack = (fists ? 8 : saber ? 12 : 20) + 18 * p.mLunge;
+    if (p.fireT > 0 || d > reach + slack) { p.fireT = Math.max(p.fireT, 0); return; }
     if (this.time - p.lastHit > 0.8) p.combo = 0;
-    const fin = p.combo === 2; p.combo = (p.combo + 1) % 3; p.lastHit = this.time; p.fin = fin;
+    const fin = p.combo === p.comboN - 1; p.combo = (p.combo + 1) % p.comboN; p.lastHit = this.time; p.fin = fin;
     p.fireT += (fin ? 1.4 : 1) / (p.fireRate * (fists ? W.rate : saber ? 0.55 : 0.16) * (this.rageOn ? 1.5 : 1) * hs);
     p.shots++; p.volleys++;
-    const crit = this.bonus('lead', 3) && p.shots % 6 === 0, pm = 1 + 0.25 * (p.projectiles - 1) + 0.15 * p.pierce;
+    const crit = this.bonus('lead', 3) && p.shots % 6 === 0, pm = (1 + 0.25 * (p.projectiles - 1) + 0.15 * p.pierce) * p.mDmg, cw = Math.sqrt(p.mArc);
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
+    // every swing steps you into it (further with Step In cards, and on finishers)
+    if (d > reach * 0.5 && !p.mv) { const st = Math.min(d - reach * 0.5, (6 + 14 * p.mLunge) * (fin ? 1.8 : 1)); this.world.move(p, ca * st, sa * st); }
+    const kb = (v) => v * p.kbMul, stg = fin ? 0.45 : 0.12;
+    let n = 0;
     if (saber) {
       if (W.red && !this.redSaber && this.lvl >= 12) { this.redSaber = true; p.dmgMul *= 1.35; UI.banner('🔴 RED LASER SWORD', '+35% damage', 2400, 'rage'); sfx.infinite(); }
       p.swing = p.swingT0 = fin ? 0.26 : 0.16; p.punchSide = -p.punchSide;
-      const n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach * (fin ? 1.3 : 1), p.baseDmg * 2.3 * pm * (fin ? 2.2 : 1), fin ? 160 : 70, { cone: fin ? 2.3 : 1.3, a: p.aim, crit: crit || fin, quiet: !fin });
-      if (n) { sfx.hit(); if (fin) { this.stop(0.05); this.shake = Math.max(this.shake, 3); } }
+      n = this.meleeHit(p.x + ca * 4, p.y + sa * 4, reach * (fin ? 1.3 : 1), p.baseDmg * 2.3 * pm * (fin ? 2.2 : 1), kb(fin ? 160 : 70), { cone: (fin ? 2.3 : 1.3) * cw, a: p.aim, crit: crit || fin, quiet: !fin, stag: stg });
+      if (n) { sfx.hit(); this.stop(fin ? 0.05 : 0.018); if (fin) this.shake = Math.max(this.shake, 3); }
     } else if (fists) {
       p.punch = p.punchT0 = fin ? 0.14 : 0.07; p.punchSide = -p.punchSide;
-      const r2 = reach + (fin ? 7 : 0), n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, r2, p.baseDmg * W.dmg * pm * (fin ? 2.6 : 1), fin ? 170 : 45, { cone: W.cone + (fin ? 0.4 : 0), a: p.aim, crit, quiet: !fin });
+      const r2 = reach + (fin ? 7 : 0); n = this.meleeHit(p.x + ca * 6, p.y + sa * 6, r2, p.baseDmg * W.dmg * pm * (fin ? 2.6 : 1), kb(fin ? 170 : 45), { cone: (W.cone + (fin ? 0.4 : 0)) * cw, a: p.aim, crit, quiet: !fin, stag: stg });
       this.spark(p.x + ca * (r2 - 4), p.y + sa * (r2 - 4) - 10, n ? (fin ? 8 : 3) : 1, n ? '#ffe7a0' : '#ffffff', fin ? 110 : 50, 0.18, 2, true, 0, ca * 60, sa * 60);
-      if (n) { sfx.hit(); if (fin) { this.stop(0.03); this.shake = Math.max(this.shake, 3); sfx.smash(); } }
+      if (n) { sfx.hit(); this.stop(fin ? 0.03 : 0.015); if (fin) { this.shake = Math.max(this.shake, 3); sfx.smash(); } }
     } else {
       p.windT = 0.14; p.pend = { fin, crit, pm, reach }; // the smash lands when the wind-up ends (hammerSmash)
     }
+    if (n) this.meleeAfter(n, fin, reach, pm);
     if (p.psalm && p.volleys % 20 === 0) for (let k = 0; k < 16; k++) this.bullet(p.x, p.y - 11, (k / 16) * TAU, 1.5, p.zs);
+  }
+  // melee card effects after a swing lands: lifesteal (capped per swing) and the finisher shockwave
+  meleeAfter(n, fin, reach, pm) {
+    const p = this.p;
+    if (p.mLeech) this.heal(Math.min(n, 4) * p.mLeech, true);
+    if (fin && p.mWave) {
+      const ca = Math.cos(p.aim), sa = Math.sin(p.aim), ids = new Set();
+      for (let k = 1; k <= 3; k++) { const x = p.x + ca * (reach + k * 18), y = p.y + sa * (reach + k * 18); this.meleeHit(x, y, 14 + 3 * p.mWave, p.baseDmg * 1.6 * p.mWave * pm, 90, { ids, quiet: true }); this.ring(x, y, 12 + 3 * p.mWave, '#ffe7a0'); }
+    }
   }
   hammerSmash() {
     const p = this.p, s = p.pend; p.pend = null; if (!s) return;
     p.swing = 0.25;
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim), R = s.reach * (s.fin ? 1.45 : 1), cx = p.x + ca * 16, cy = p.y + sa * 16;
-    const n = this.meleeHit(cx, cy, R, p.baseDmg * 6 * s.pm * (s.fin ? 1.8 : 1), s.fin ? 240 : 170, { crit: s.crit });
+    const n = this.meleeHit(cx, cy, R, p.baseDmg * 6 * s.pm * (s.fin ? 1.8 : 1), (s.fin ? 240 : 170) * p.kbMul, { crit: s.crit, stag: s.fin ? 0.5 : 0.2 });
+    if (n) this.meleeAfter(n, s.fin, s.reach, s.pm);
     this.ring(cx, cy, R, '#c08aff'); this.burst(cx, cy, s.fin ? 18 : 10, '#c9a07a', s.fin ? 130 : 90, 0.4);
     if (s.fin) { // ground crack: a short stun around the impact
       this.ring(cx, cy, R * 0.6, '#ffffff');
@@ -1454,6 +1470,7 @@ export class Game {
       if (d > r + e.r) return;
       if (o.cone !== undefined && d > 6 && Math.abs(angDiff(Math.atan2(dy, dx), o.a)) > o.cone) return;
       seen.add(e); n++;
+      if (o.stag && !e.boss && !e.elite) e.stag = Math.max(e.stag || 0, this.time + o.stag); // melee: hit foes flinch
       this.hurt(e, dmg, { canCrit: true, forceCrit: o.crit, kb, kbA: Math.atan2(dy, dx), noText: o.quiet && Math.random() < 0.6 });
       if (this.wpn.zap && !e.boss && Math.random() < 0.4) this.zap(e, dmg * 0.5);
       if (p.burn && !e.dead) { e.burnT = 2; e.burnDps = Math.max(e.burnDps, p.burn); }
