@@ -221,6 +221,13 @@ export function hudShow(on, mode = 'run') {
   document.body.classList.toggle('in-run', on && mode === 'run');
   document.body.classList.toggle('in-hub', mode === 'hub');
 }
+export function dropBuff(title) { for (const el of $('#hBuffs').children) if (el.title === title) { el.remove(); return; } }
+// big words that scroll right to left across the screen once (kept even with reduced motion: it isn't a shake)
+export function scroller(t) {
+  const el = document.createElement('div'); el.className = 'scroller'; el.textContent = t;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
 export function addBuff(name, title) {
   const el = document.createElement('div'); el.className = 'buff'; el.title = title;
   el.appendChild(portrait(name, 2)); $('#hBuffs').appendChild(el);

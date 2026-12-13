@@ -248,6 +248,13 @@ function heart(g) { E(g, 2.5, 2.5, 2.5, 2.5, '#ff3a5a'); E(g, 6.5, 2.5, 2.5, 2.5
 function chest(g) { R(g, 0, 3, 14, 9, '#7a4a20'); R(g, 0, 3, 14, 3, '#9a6a30'); R(g, 0, 6, 14, 1, '#c9a14a'); R(g, 6, 5, 2, 3, '#ffcf3a'); R(g, 0, 3, 1, 9, '#c9a14a'); R(g, 13, 3, 1, 9, '#c9a14a'); }
 
 // Black Telecaster: slab body, single cutaway, white pickguard, maple neck, 6-in-line headstock. 12x30
+// Box Cars: two dice, both showing six. 18x12
+function dice(g) {
+  for (const [x, y] of [[1, 3], [9, 1]]) {
+    R(g, x, y, 8, 8, '#f4f0e8'); R(g, x, y + 7, 8, 1, '#c8c0b0'); R(g, x + 7, y, 1, 8, '#d8d0c0');
+    for (const dy of [1, 3, 5]) { R(g, x + 1, y + dy, 2, 1, '#c0182a'); R(g, x + 5, y + dy, 2, 1, '#c0182a'); }
+  }
+}
 function telecaster(g) {
   P(g, [5, 0, 10, 1, 10, 6, 7, 7, 5, 7], '#e8c47a'); for (const y of [1, 2.6, 4.2]) R(g, 10, y, 2, 1, '#d8d8e0');
   R(g, 5, 7, 2, 10, '#e8c47a'); for (let y = 8.5; y < 17; y += 2) R(g, 5, y, 2, 0.7, '#9a7234');
@@ -414,6 +421,7 @@ export function applyHeroSprites(ch) {
 }
 export function buildSprites() {
   add('guitar', 12, 30, telecaster, 1, true);
+  add('boxcars', 18, 12, dice, 1, true);
   add('pot', 10, 11, pot, 1, true);
   add('cd', 14, 14, cd, 1, true);
   add('altar', 18, 20, altar, 2, true);

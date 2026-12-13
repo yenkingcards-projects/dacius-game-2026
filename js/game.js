@@ -189,6 +189,7 @@ export class Game {
   }
   setupLevel(i) {
     this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
+    if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
@@ -227,6 +228,7 @@ export class Game {
       for (let k = 0; k < pots; k++) { const [x, y] = spot(r, used); this.props.push({ k: 'pot', x, y }); }
       if (i === 0 && n === 0 && !this.guitar && CH.id === 'dacius') { this.props.push({ k: 'guitar', x: cx, y: cy }); r.guitar = true; return; }
       if (i === 1 && n === 0 && this.mode === 'hell' && CH.id === 'dacius') { this.props.push({ k: 'cd', x: cx, y: cy }); return; }
+      if (n === 1 && CH.id === 'thrillhouse' && !this.boxcars && Math.random() < 0.3) { this.props.push({ k: 'boxcars', x: cx, y: cy }); return; } // rare: Box Cars
       for (const ox of [-36, 36]) { // big buildings hold two prizes
         const roll = Math.random(), x = cx + ox;
         if (roll < 0.22) this.pickups.push({ k: 'chest', x, y: cy, v: 1, mag: false, t: 0 });
@@ -268,6 +270,8 @@ export class Game {
       } else if (o.k === 'sedan' && d < 18 && p.lv === 0) {
         this.props.splice(i, 1); this.collectRelic('sedan', o.x, o.y); p.car = 10; sfx.honk();
         UI.banner('SILVER SEDAN', 'Ram everything · 10s', 2400, 'win');
+      } else if (o.k === 'boxcars' && d < 13) {
+        this.props.splice(i, 1); this.rollBoxCars(o);
       } else if (o.k === 'cd' && d < 13) {
         this.props.splice(i, 1); sfx.card();
         this.burst(o.x, o.y - 10, 30, '#7ad8ff', 120, 0.8);
@@ -288,6 +292,15 @@ export class Game {
         for (let k = 0; k < 3; k++) this.note(p.x + rand(-16, 16), p.y - 30 - k * 6);
       }
     }
+  }
+  // Thrillhouse's Box Cars: double sixes. 12x damage for the rest of this level (setupLevel takes it back off).
+  rollBoxCars(o) {
+    this.boxcars = true; this.p.dmgMul *= 12; sfx.infinite();
+    this.burst(o.x, o.y - 10, 50, '#ffffff', 160, 1); this.ring(o.x, o.y, 80, '#ff3a4a'); this.ring(o.x, o.y, 50, '#ffffff');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.shake = Math.max(this.shake, 9); // short: it fades in under half a second
+    UI.addBuff('boxcars', 'Box Cars: 12× damage for this level');
+    UI.scroller('ba-ba-ba BOX CARS!');
+    UI.banner('🎲🎲 BOX CARS', '12× damage for this level', 2800, 'inf');
   }
   giveGuitar(silent) {
     const p = this.p; if (this.guitar) return;
@@ -1979,6 +1992,10 @@ export class Game {
         ctx.beginPath(); ctx.ellipse(o.x, y, 18, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, y - 14, 16, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
         spr(ctx, 'guitar', o.x, y + Math.sin(t * 3) * 1.5 - 2);
         if (Math.random() < 0.04) this.note(o.x + rand(-10, 10), o.y - 30);
+      } else if (o.k === 'boxcars') {
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,70,90,${0.2 + Math.sin(t * 4) * 0.08})`;
+        ctx.beginPath(); ctx.ellipse(o.x, y, 16, 7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, y - 8, 13, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        spr(ctx, 'boxcars', o.x, y + Math.sin(t * 3) * 1.5 - 2);
       } else if (o.k === 'cd') {
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(90,180,255,${0.22 + Math.sin(t * 4) * 0.08})`;
         ctx.beginPath(); ctx.ellipse(o.x, y, 16, 7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, y - 8, 13, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
@@ -2099,7 +2116,7 @@ export class Game {
     for (const o of this.props) {
       if (o.k === 'relic' && seen(o.x, o.y)) dot(o.x, o.y, Math.sin(t * 6) > 0 ? '#fff6c0' : '#ffb02e', 1.5);
       else if (o.k === 'sedan' && seen(o.x, o.y)) dot(o.x, o.y, '#d0d4dc', 2);
-      else if (o.k === 'guitar' || o.k === 'cd') dot(o.x, o.y, '#c08aff', 1.5);
+      else if (o.k === 'guitar' || o.k === 'cd' || o.k === 'boxcars') dot(o.x, o.y, '#c08aff', 1.5);
     }
     miniPuzzles(this, dot, seen);
     if (this.ev) { const tg = EVENTS[this.ev.type].target(this, this.ev); if (tg) dot(tg[0], tg[1], '#ff7aff', 2); }

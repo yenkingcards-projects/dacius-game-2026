@@ -390,7 +390,11 @@ body.touch .abil { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .scroller { animation-duration: 2.8s !important; }
 }
+.scroller { position: fixed; top: 24%; left: 0; z-index: 15; white-space: nowrap; pointer-events: none; font-family: var(--hd); font-size: clamp(34px, 10vh, 84px); color: #fff;
+  text-shadow: 0 5px 0 #c0182a, 0 0 26px #ff3a4a, 0 0 2px #000; animation: scrollx 2.8s linear forwards; }
+@keyframes scrollx { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
 
 /* ── Menus, pass 2: one title bar, rows not boxes, quiet states, one accent. ──
    Gold is only for the title, money and the thing you can press. Everything else is ink and hairlines. */
