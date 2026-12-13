@@ -13,6 +13,8 @@ const DEF = {
   arenaBest: 0,         // most Boss Arena duels won in one run (0–4)
   arenaWins: 0,         // full Boss Arena clears
   bestGolden: 0,        // seconds survived in the Golden Chase
+  deepBest: 0,          // deepest Endless Depths floor reached
+  clashWins: 0,         // Base Clash wins
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
   weapons: {},          // weapons bought early in the Armoury { fists: true }
   pantry: { lettuce: 3, egg: 3, flour: 2, pepper: 2 }, // kitchen ingredients { id: count }

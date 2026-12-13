@@ -6,7 +6,7 @@ import { CUT_AT, Cutscene } from './cutscene.js';
 import { HellCut, BruteCut, CdCut, EmperorCut, thiefOf } from './scenes.js';
 import { spr, drawGun, S, tint, heroArm, heroHand, rotSprite, ARM_UP, ARM_FORE, SHOULDER_X, SHOULDER_Y } from './sprites.js';
 import { byId, offer, royalOffer, modOffer, COMBOS, TREE_BONUS, treeCount, TREES, TREE_SKILLS, SKILL_AT, JUMP_AT, heroTrees, treeInfo } from './cards.js';
-import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
+import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS, tierName } from './levels.js';
 import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
@@ -21,6 +21,7 @@ import { input, consume, clearFlags, mouse } from './input.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
+import { setupClash, updateClash, raidCore, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
@@ -188,7 +189,7 @@ export class Game {
   setupLevel(i) {
     this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
-    this.world = this.L.arena ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
+    this.world = this.L.arena || this.L.clash ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
@@ -200,9 +201,10 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
-    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null;
-    if (this.L.arena) this.puz = null; // a bare duel ring: no rooms, relics or puzzles
+    this.props = []; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null;
+    if (this.L.arena || this.L.clash) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
     else { this.setupRooms(i); setupPuzzles(this); }
+    if (this.L.clash) setupClash(this);
     this.world.reveal(p.x, p.y); this._rtx = -1;
     playMusic('run'); UI.bossBar(false);
   }
@@ -315,9 +317,10 @@ export class Game {
   note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; T.z = this.p.zs; }
   async levelIntro(i) {
     this.busy = true;
+    if (this.L.deep) return this.deepIntro(i);
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
+    const sub = L.clash ? 'Break their 4 turrets, then smash their core. Stand by your own base to repair it.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.'
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
@@ -326,7 +329,7 @@ export class Game {
       await new Promise((r) => setTimeout(r, 1400));
       await UI.sayAll(chap.open); save.seenCh[i] = true; persist();
     }
-    UI.banner(L.golden ? 'GOLDEN CHASE' : L.arena ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
+    UI.banner(L.golden ? 'GOLDEN CHASE' : L.clash ? '🏰 BASE CLASH' : L.arena ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press Q.`);
@@ -339,8 +342,26 @@ export class Game {
     if (m) { await this.take(m); if (save.autoPick) UI.toast(`🃏 ${m.icon} ${m.name}`); }
     this.busy = false;
   }
+  // Endless Depths: short and snappy between floors. New tier = a big title and a mod pick; boss floors pay a Royal Boon.
+  async deepIntro(i) {
+    const { tier, f } = this.L.deep, L = this.L, nb = 4 - f;
+    save.deepBest = Math.max(save.deepBest || 0, i + 1); persist();
+    if (f === 0) {
+      sfx.infinite(); UI.banner(`TIER ${tier + 1}: ${tierName(tier).toUpperCase()}`, tier ? 'Tougher foes from here down. Pick your poison.' : 'Five floors a tier. A boss guards every fifth.', 2600, 'inf');
+      await new Promise((r) => setTimeout(r, 1600));
+      const mods = modOffer(this, 2), m = save.autoPick ? pick(mods) : await UI.chooseCard({ title: `Tier ${tier + 1} · Pick Your Poison`, cards: mods });
+      if (m) { await this.take(m); if (save.autoPick) UI.toast(`🃏 ${m.icon} ${m.name}`); }
+    }
+    UI.banner(`⬇️ FLOOR ${i + 1}`, L.boss ? `${BOSSES[L.boss].short} waits on this floor` : `Slay ${L.quota} · ${nb === 1 ? 'boss next floor' : `boss in ${nb} floors`}`, 2200, L.boss ? 'dragon' : '');
+    this.busy = false;
+  }
   async interlude(i) {
     this.busy = true;
+    if (this.L.deep) { // no talking down here: a breather, and a boon after each boss
+      if (this.L.boss) { const c = await UI.chooseCard({ title: '👑 Royal Boon', cards: royalOffer(this, 3) }); await this.take(c); this.heal(this.p.maxHp * 0.3, true); }
+      else { this.heal(this.p.maxHp * 0.12, true); UI.toast('⬇️ Down the stairs…'); }
+      this.busy = false; return;
+    }
     const nxA = this.mode === 'arena' && ARENA[this.levels[i + 1].arena];
     const lines = nxA ? [['queen', `Well fought, champion! Next into the ring: ${nxA.short}.`], ['princess', `Psst! ${nxA.tip}`]] : this.mode === 'dragons'
       ? (i === 0 ? [['queen', 'One dragon down! Frostfang stirs in the Citadel crypts. Colder fire, meaner temper.']] : [['princess', 'AURUM! The golden one! It has SO many ducks in its hoard!'], ['queen', 'The last and the greatest. End this, champion.']])
@@ -678,6 +699,7 @@ export class Game {
   updateSpawns(dt) {
     const L = this.L, t = this.t;
     if (L.arena) { if (!this.boss && !this.bossDone && t >= 1.2) spawnArenaBoss(this); return; } // 1v1: nothing else spawns
+    if (L.clash) return updateClash(this, dt); // waves come from the rival base
     let rate = L.rate(t) * this.mod.spawnMul * (1 + 0.5 * this.ramp());
     if (this.boss) rate *= 0.45;
     this.spawnAcc += rate * dt;
@@ -821,7 +843,7 @@ export class Game {
   }
   spawnBoss() {
     const p = this.p;
-    const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.3 * this.heat);
+    const cfg = BOSSES[this.L.boss], hp = cfg.hp * (1 + 0.3 * this.heat) * (this.L.bossMul || 1);
     if (cfg.cut && BOSS_CUTS[cfg.cut] && this.bossCut !== 2) { // a talking intro plays first, then the boss appears
       if (!this.bossCut) { this.bossCut = 1; this.queueCut(() => new BOSS_CUTS[cfg.cut](), () => { this.bossCut = 2; this.spawnBoss(); }); }
       return;
@@ -830,7 +852,7 @@ export class Game {
     Object.assign(e, { type: 'dragon', spr: cfg.spr, cfg, boss: true, r: 24, hp, maxHp: hp, dmg: cfg.dmg * this.heatDmg * 1.25, fly: cfg.fly ?? 24, hy: (cfg.mouth ?? 52) + 2, state: 'enter', st: 0, cool: 2, orb: 0, phase: 1, elite: false, scale: 1, shoot: 0, xp: 0, ang: 0, scaleDrop: 0 });
     this.boss = e;
     UI.bossBar(true, cfg.name);
-    UI.banner(cfg.arrive || (this.mode === 'dragons' ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…'), cfg.name, 3200, 'dragon');
+    UI.banner(cfg.arrive || (this.mode === 'dragons' || this.mode === 'endless' && !cfg.mud ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…'), cfg.name, 3200, 'dragon');
     playMusic('boss'); sfx.roar(); this.shake = 10;
   }
 
@@ -849,8 +871,10 @@ export class Game {
       let dx = p.x - e.x, dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       let vx, vy;
-      const f = !e.fly && d > 20 && W.steer(e.x, e.y);
-      if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; }
+      const H = e.raid && d > 90 && this.clash.home; // Base Clash raiders march on your core unless you're close
+      if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (hd < e.r + 16) { vx = vy = 0; raidCore(this, e); } }
+      const f = !H && !e.fly && d > 20 && W.steer(e.x, e.y);
+      if (!H) { if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; } }
       let s = e.spd * sl;
       // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
       if (e.lunge) {
@@ -1071,6 +1095,7 @@ export class Game {
     }
     if (this.infinite) d = Infinity;
     if (e.arena) { d = arenaTake(this, e, d); if (!d) return; }
+    if (e.clash) { d = clashTake(this, e, d); if (!d) return; }
     if (e.win) d *= e.win.mul; // stunned by its stage trick
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
@@ -1098,7 +1123,8 @@ export class Game {
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill();
-    if (e.prop) return e.root ? stageProp(this, e) : arenaProp(this, e);
+    if (e.prop) return e.clash ? clashProp(this, e) : e.root ? stageProp(this, e) : arenaProp(this, e);
+    if (e.boss && this.L.clash) { this.dragons++; return clashBossDown(this, e); }
     if (e.boss) {
       if (this.L.arena) this.pendingLv += 2; else endStage(this, e);
       this.boss = null; this.bossDone = true; this.dragons++; this.scales += e.cfg.scales;
@@ -1187,7 +1213,7 @@ export class Game {
     const ma = this.mAim;
     const pyl = this.arenaS && this.arenaS.pylons.some((q) => !q.dead); // shielded boss: aim at its pylons instead
     for (const e of this.enemies) {
-      if (e.dead || (pyl && e.arena)) continue;
+      if (e.dead || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead))) continue;
       const dx = e.x - p.x, dy = e.y - e.hy - p.y + 11; let d2 = dx * dx + dy * dy;
       if (ma !== null) { const off = Math.abs(angDiff(Math.atan2(dy, dx), ma)); if (off > 0.75 && d2 > 1600) continue; d2 *= 1 + off * 2.5; } // stay near the cursor's direction
       if (d2 < bd) { bd = d2; best = e; }
@@ -1891,6 +1917,7 @@ export class Game {
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (this.L.arena) drawArenaGround(this, ctx); else drawStageGround(this, ctx, t);
+    if (this.L.clash) drawClashGround(this, ctx, t);
     // event markers on the ground
     const ev = this.ev;
     if (ev && ev.type === 'hill') {
@@ -2040,11 +2067,12 @@ export class Game {
     for (const gt of this.props) if (gt.k === 'guitar' || gt.k === 'cd') arrow(gt.x, gt.y, gt.k === 'cd' ? '#5ab8ff' : '#c08aff', gt.k === 'cd' ? '💿' : '♪');
     if (ev) { const tg = EVENTS[ev.type].target(this, ev); if (tg) arrow(tg[0], tg[1], '#ff7aff', EVENTS[ev.type].icon); }
     if (this.golden) arrow(this.golden.x, this.golden.y, '#ffd23a', '👹');
+    const C = this.clash; if (C) { if (this.time - C.home.hitT < 1) arrow(C.home.x, C.home.y, '#5aff7a', '🏠'); else if (!C.core.dead) arrow(C.core.x, C.core.y, '#ff5a3a', '🏰'); drawClashHud(this, ctx, W, H); }
     this.drawMinimap(ctx, W, H);
     if (this.cut) this.cut.draw(ctx, W, H);
   }
   drawMinimap(ctx, W, H) {
-    if (this.hideMap || this.cut || this.L.arena) return;
+    if (this.hideMap || this.cut || this.L.arena || this.L.clash) return;
     const Wd = this.world, m = Wd.mini, s = isTouch ? 0.45 : 0.65, mw = Math.round(m.width * s), mh = Math.round(m.height * s), x0 = W - mw - 8, y0 = isTouch ? 44 : 34;
     ctx.globalAlpha = 0.88; ctx.fillStyle = '#000'; ctx.fillRect(x0 - 2, y0 - 2, mw + 4, mh + 4);
     ctx.imageSmoothingEnabled = false; ctx.drawImage(m, x0, y0, mw, mh); ctx.globalAlpha = 1;
@@ -2253,7 +2281,7 @@ export class Game {
     const bob = e.fly ? Math.sin(t * 5 + e.id) * 2 : 0;
     const fr = Math.floor(t * (e.fly ? 10 : 6) + e.id) % 2;
     if (e.arena) return drawArenaBoss(this, ctx, e, t);
-    if (e.prop) return e.root ? drawRoot(this, ctx, e, t) : drawPylon(this, ctx, e, t);
+    if (e.prop) return e.clash ? drawClashProp(this, ctx, e, t) : e.root ? drawRoot(this, ctx, e, t) : drawPylon(this, ctx, e, t);
     if (e.boss) {
       if (e.enraged || e.phase >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.18)'; ctx.beginPath(); ctx.arc(e.x, e.y - 50, 60, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
       if (drawBeast(this, ctx, e, t, e.win ? 0 : bob)) return drawStun(this, ctx, e, t);

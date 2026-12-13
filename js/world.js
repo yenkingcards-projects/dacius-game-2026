@@ -40,6 +40,7 @@ const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Ma
 export class World {
   constructor(themeIdx, seed, arena) {
     const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
+    if (arena === 'clash') { this.buildClash(seed); return; }
     if (arena) { this.buildArena(seed); return; }
     const W = (this.w = 150), H = (this.h = 100); // big maps: more to explore
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
@@ -128,6 +129,31 @@ export class World {
     const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // a painted duel ring in the middle
     c.strokeStyle = this.th.ring || '#ffffff22'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx * TS, cy * TS, 7 * TS, 5 * TS, 0, 0, TAU); c.stroke();
     c.beginPath(); c.ellipse(cx * TS, cy * TS, 1.5 * TS, 1.1 * TS, 0, 0, TAU); c.stroke(); c.restore();
+    this.buildMini();
+  }
+  // Base Clash: a long field. Your base on the left, the rival fort on the right, an open lane down the middle
+  // (raiders walk it) and brick cover either side of it. The fort's walls leave one gate facing the lane.
+  buildClash(seed) {
+    const W = (this.w = 72), H = (this.h = 34); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
+    const g = (this.g = new Uint8Array(W * H).fill(2)); this.hgt = new Uint8Array(W * H);
+    this.rw = new Uint8Array(W * H); this.st = new Uint8Array(W * H); this.sk = new Uint8Array(W * H); this.cham = new Uint8Array(W * H);
+    this.rooms = []; this.secrets = []; this.stairs = []; this.lava = []; this.bub = []; this.pillars = [];
+    const cy = H / 2, wall = (x, y) => { if (x > 0 && y > 0 && x < W - 1 && y < H - 1) { g[y * W + x] = 2; this.rw[y * W + x] = 1; } };
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) g[y * W + x] = 3;
+    for (const [x, y] of [[18, -8], [18, 6], [28, -11], [28, 9], [36, -6], [36, 4], [44, -11], [44, 9], [50, -7], [50, 5]]) // cover off the lane
+      for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) wall(x + k, cy + y + j);
+    for (let y = cy - 10; y <= cy + 10; y++) if (Math.abs(y - cy) > 3) wall(57, y); // the fort: one gate in the west wall
+    for (let x = 57; x <= 68; x++) { wall(x, cy - 10); wall(x, cy + 10); }
+    for (let y = cy - 3; y <= cy + 3; y += 6) for (let x = 3; x <= 4; x++) wall(x, y); // home: two little posts
+    this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
+    this.walkable = 0; for (let i = 0; i < W * H; i++) if (g[i] !== 2) this.walkable++;
+    this.spawnX = 10 * TS; this.spawnY = cy * TS + 8;
+    this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
+    this.ftx = -1; this.fty = -1;
+    this.render(mulberry32(seed + 99));
+    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the lane
+    c.fillStyle = '#ffffff10'; c.fillRect(6 * TS, (cy - 3) * TS, 51 * TS, 7 * TS);
+    c.strokeStyle = '#ffffff22'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(6 * TS, cy * TS + 8); c.lineTo(57 * TS, cy * TS + 8); c.stroke(); c.restore();
     this.buildMini();
   }
   // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:

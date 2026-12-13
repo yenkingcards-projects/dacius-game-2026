@@ -63,6 +63,19 @@ const GOLDEN = [
   { dur: 1e9, name: 'Golden Chase', theme: 0, hpm: 1, golden: true, events: true, spawns: (t) => [['imp', 6], ['bat', t > 25 ? 3 : 0], ['slime', t > 50 ? 3 : 0], ['skel', t > 90 ? 3 : 0], ['whelp', t > 150 ? 1.2 : 0], ['brute', t > 120 ? 0.25 : 0]], rate: (t) => 1.6 + Math.min(t, 400) * 0.02 },
 ];
 
+// Endless Depths: tiers of five floors. Floors 1–4 of a tier are kill quotas, floor 5 is a boss.
+// Every tier is tougher and adds new foes; bosses come weakest first, then loop round stronger (bossMul).
+const DEPTH_BOSSES = ['mossback', 'gnarlroot', 'hiss', 'chomp', 'scorch', 'croak', 'frost', 'muckmaw', 'aurum'];
+export const TIERS = ['The Shallows', 'The Catacombs', 'The Embers', 'The Deep Bog', 'The Abyss', 'The Void', 'The Beyond'];
+export const tierName = (k) => TIERS[Math.min(k, TIERS.length - 1)] + (k >= TIERS.length - 1 ? ` ${k - TIERS.length + 2}` : '');
+const ENDLESS = Array.from({ length: 60 }, (_, i) => {
+  const tier = (i / 5) | 0, f = i % 5;
+  const L = { name: `Floor ${i + 1}`, theme: tier % 6, hpm: 1.3 * 1.42 ** tier * (1 + f * 0.07), events: true, deep: { tier, f },
+    spawns: (t) => [['imp', 6], ['bat', 3], ['slime', tier || t > 30 ? 3 : 0], ['skel', tier ? 3 : 1], ['brute', tier >= 2 ? 0.3 + tier * 0.08 : 0], ['whelp', tier >= 3 ? 1 : 0], ['whelp_frost', tier >= 5 ? 1 : 0], ['whelp_gold', tier >= 7 ? 1 : 0]],
+    rate: (t) => 2 + tier * 0.45 + Math.min(t, 200) * 0.03, brutes: tier >= 1 ? [40] : [] };
+  return f === 4 ? { ...L, dur: 300, boss: DEPTH_BOSSES[tier % 9], bossAt: 6, bossMul: 1 + 0.6 * ((tier / 9) | 0), scales: 2 } : { ...L, dur: 150, quota: 40 + tier * 12 + f * 6 };
+});
+
 // Boss Arena: four 1v1 duels (bosses, moves and mechanics live in arena.js). arena = key of ARENA, look = arena colours.
 const DUELS = [
   { dur: 1e9, name: 'The Tin Can Tourney', theme: 1, arena: 'knight', spawns: () => [], rate: () => 0, look: { floor: ['#4a4a5a', '#54546a', '#3a3a48'], brick: ['#8a8aa0', '#5a5a70', '#2a2a38'], rock: ['#5a5a70', '#34344a', '#1a1a26'], bg: '#0c0c14', ring: '#c8d0e066' } },
@@ -76,4 +89,8 @@ export const MODES = {
   golden: { name: 'Golden Chase', icon: '👹', levels: GOLDEN },
   dragons: { name: 'Dragon Gauntlet', icon: '🐉', levels: DRAGONS, headStart: 7 },
   arena: { name: 'Boss Arena', icon: '⚔️', levels: DUELS, headStart: 8 },
+  endless: { name: 'Endless Depths', icon: '♾️', levels: ENDLESS },
+  clash: { name: 'Base Clash', icon: '🏰', levels: [{ name: 'Base Clash', clash: true, theme: 0, dur: 1e9, hpm: 1.2,
+    look: { floor: ['#3a5a3a', '#426442', '#2e4a2e'], brick: ['#8a7a6a', '#5a4a3a', '#2a2018'], rock: ['#5a6a5a', '#3a4a3a', '#1a261a'], bg: '#0a140a' },
+    spawns: () => [['imp', 1]], rate: () => 0 }] },
 };

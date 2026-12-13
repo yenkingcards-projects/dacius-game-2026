@@ -127,7 +127,7 @@ async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
   const golden = r.mode === 'golden', win = r.result === 'win';
-  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : r.mode === 'arena' ? '⚔️' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : 'Swamp Saved', 'win']
+  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : r.mode === 'arena' ? '⚔️' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : r.mode === 'endless' ? 'Bottom of the Depths!' : r.mode === 'clash' ? 'Rival Base Destroyed!' : 'Swamp Saved', 'win']
     : r.result === 'quit' ? ['🏡', 'Retreated', ''] : ['💀', 'Defeated', 'dead'];
   const m = st.mastery, t = treeInfo(m.tree);
   const loot = [
@@ -143,9 +143,9 @@ async function showResults(r) {
   ].join('');
   const nx = STORY[CH.id] && STORY[CH.id].chapters[r.level - 1];
   const tip = r.mode === 'hell' && !win ? (nx && (save.story || {}).ch < r.level ? `📖 Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? 'Deeper swamps pay more 🐲' : 'Beat the final boss to open the Gauntlet 🐉')
-    : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
+    : r.mode === 'endless' ? `Deepest floor: ${save.deepBest || r.level}` : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
   await UI.message(`<div class="rhero">${icon}</div><h2 class="ptitle">${title}</h2>
-    <div class="stats"><div><b>${golden ? Math.floor(r.time) + 's' : `${r.level}/${r.levels}`}</b><span>${golden ? 'time' : 'stage'}</span></div><div><b>${r.kills}</b><span>kills</span></div><div><b>${r.lvl}</b><span>level</span></div></div>
+    <div class="stats"><div><b>${golden ? Math.floor(r.time) + 's' : r.mode === 'endless' ? r.level : `${r.level}/${r.levels}`}</b><span>${golden ? 'time' : r.mode === 'endless' ? 'floor' : 'stage'}</span></div><div><b>${r.kills}</b><span>kills</span></div><div><b>${r.lvl}</b><span>level</span></div></div>
     <div class="rlabel">Rewards</div><div class="chips">${loot}</div>
     ${st.unlocks.map((u) => `<div class="unlock">🔓 ${u}</div>`).join('')}
     ${tip ? `<p class="tip">${tip}</p>` : ''}`, [['Continue', 'ok']], `res ${cls}`);

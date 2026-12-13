@@ -212,6 +212,7 @@ export function settleRun(r) {
   }
   if (r.mode === 'golden' && r.time > save.bestGolden) { save.bestGolden = Math.floor(r.time); out.unlocks.push('👹 New Golden Chase record!'); }
   if (r.mode === 'dragons' && r.result === 'win') save.gauntletWins++;
+  if (r.mode === 'clash' && r.result === 'win') { save.clashWins = (save.clashWins || 0) + 1; out.unlocks.push(`🏰 Rival base destroyed! (${save.clashWins} win${save.clashWins > 1 ? 's' : ''})`); }
   if (r.mode === 'arena') {
     const beat = r.level - 1 + (r.result === 'win' ? 1 : 0);
     if (beat > save.arenaBest) { save.arenaBest = beat; out.unlocks.push(`⚔️ New arena best: ${beat}/4 duels`); }

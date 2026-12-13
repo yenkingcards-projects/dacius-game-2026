@@ -22,6 +22,8 @@ import { FLOWERS } from './flowers.js';
 export { FLOWERS };
 // Portal plaza: one arch per game mode. Add a mode portal here + a case in interact().
 export const PORTALS = [
+  { id: 'clash', x: 90, label: 'BASE CLASH', sw: ['#0a2a14', '#3aff7a', '#e0ffe8', '#ff3a3a', '#3ac0ff', '#1a6a2a'], stone: '#3a4a3a' },
+  { id: 'endless', x: 200, label: 'ENDLESS DEPTHS', rev: true, sw: ['#0a0418', '#7a3aff', '#d0b0ff', '#3a1a8a', '#ff5ad0', '#2a0a5a'], stone: '#3a3448' },
   { id: 'arena', x: 310, label: 'BOSS ARENA', rev: true, sw: ['#061a3a', '#3ac0ff', '#e0f4ff', '#7a5aff', '#3affd0', '#1a4aa0'], stone: '#3a4a5a' },
   { id: 'dragons', x: 420, label: 'DRAGON GAUNTLET', sw: ['#5a0a3a', '#ff3aa0', '#ffcf4a', '#c040ff', '#ff6a1a', '#7a0a5a'], stone: '#4a3a5a' },
   { id: 'golden', x: 530, label: 'GOLDEN CHASE', sw: ['#5a3a04', '#ffcf4a', '#fff2a0', '#ffb02e', '#ffe14a', '#a06a08'], stone: '#6a5a3a' },
@@ -49,7 +51,7 @@ const BLOCK = [
   ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
-const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [310, 300, 640, 300, 16], [310, 300, 310, 384, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [90, 300, 640, 300, 16], [90, 300, 90, 384, 16], [200, 300, 200, 384, 16], [310, 300, 310, 384, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
 const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
 
@@ -161,6 +163,8 @@ export class Hub {
       { id: 'hell', x: 640, y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
       { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
       { id: 'arena', x: 310, y: 384, r: 24, label: () => `⚔️ BOSS ARENA · four 1v1 duels · learn their tells${save.arenaBest ? ` · beaten ${save.arenaBest}/4` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
+      { id: 'endless', x: 200, y: 384, r: 24, label: () => `♾️ ENDLESS DEPTHS · floor after floor, every boss, no bottom${save.deepBest ? ` · deepest: floor ${save.deepBest}` : ''}` },
+      { id: 'clash', x: 90, y: 384, r: 24, label: () => `🏰 BASE CLASH · smash their base, guard yours${save.clashWins ? ` · 🏆 ${save.clashWins}` : ''}` },
       { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
@@ -226,8 +230,8 @@ export class Hub {
     R(g, 570, 84, 80, 10, '#a06a40'); R(g, 570, 84, 80, 3, '#c08a5a');
     // duck basket
     E(g, 646, 140, 8, 5, '#a0703a'); E(g, 646, 137, 7, 3, '#ffcc2a'); E(g, 650, 133, 3, 3, '#ffcc2a');
-    // portal plaza: flagstones + three big arches
-    R(g, 262, 306, 426, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 262, y, 426, 1, '#6a6050'); for (let x = 262 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
+    // portal plaza: flagstones + one big arch per mode
+    R(g, 52, 306, 636, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 52, y, 636, 1, '#6a6050'); for (let x = 52 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
     for (const q of PORTALS) {
       const x = q.x, dk = '#2a1a1a';
       R(g, x - 34, 316, 16, 56, q.stone); R(g, x + 18, 316, 16, 56, q.stone); R(g, x - 34, 300, 68, 18, q.stone);
@@ -333,7 +337,7 @@ export class Hub {
         sfx.honk(); await UI.say('casual', pick(['The Silver Sedan. Four doors, zero dents, infinite demon kills.', 'Found her parked in Hell. Finders keepers.', 'She gets 30 miles to the gallon and 9 demons to the bumper.']));
       } else if (id === 'hero') {
         this.busy = false; this.o.onSwitch(); return;
-      } else if (id === 'hell' || id === 'golden' || id === 'dragons' || id === 'arena') {
+      } else if (id === 'hell' || id === 'golden' || id === 'dragons' || id === 'arena' || id === 'endless' || id === 'clash') {
         let heat = 0;
         if (id === 'dragons' && !this.dragonsOpen()) {
           const v = await UI.message(`${UI.head('Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
@@ -348,7 +352,7 @@ export class Hub {
           heat = +v;
         }
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const modeSub = id === 'endless' ? '♾️ How deep can you go? A boss every fifth floor.' : id === 'clash' ? '🏰 Break their turrets, smash their core, keep yours standing.' : id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
