@@ -16,6 +16,7 @@ import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
 import { INGREDIENTS } from './kitchen.js';
 import { nearestSeal } from './puzzles.js';
+import { TitleFx, styleTitle, cycleTitle } from './titles.js';
 
 buildSprites();
 // Swap the whole game over to a hero: their save profile, sprites, words, relics and HUD.
@@ -39,25 +40,21 @@ if (isTouch) document.body.classList.add('touch');
 initTouch();
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
+if (DEBUG) window.__title = () => showTitle();
 if (DEBUG) window.__hero = (id) => { setHero(id); run = { blessing: null, meal: null, mealRar: null }; toHub(); }; // jump to a hero's hub
 let scene = null;
 let run = { blessing: null, meal: null, mealRar: null };
 
-class TitleScene {
-  constructor() { this.e = []; for (let i = 0; i < 70; i++) this.e.push(this.ember(true)); this.t = 0; }
-  ember(any) { return { x: rand(W), y: any ? rand(H) : H + 4, v: rand(10, 40), s: rand(1, 3), w: rand(TAU) }; }
-  update(dt) { this.t += dt; for (const e of this.e) { e.y -= e.v * dt; e.x += Math.sin(this.t * 2 + e.w) * 8 * dt; if (e.y < -4) Object.assign(e, this.ember(false)); } }
-  draw(c) {
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a0604'); g.addColorStop(1, '#5a1404');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    for (const e of this.e) { c.fillStyle = e.s > 2 ? '#ffcf4a' : '#ff6a1a'; c.fillRect(e.x, e.y, e.s, e.s); }
-  }
+class TitleScene { // the backdrop changes with prestige (titles.js)
+  constructor() { this.fx = new TitleFx(W, H); }
+  update(dt) { this.fx.update(dt, W, H); }
+  draw(c) { this.fx.draw(c); }
 }
 
 function showTitle() {
   scene = new TitleScene();
   UI.hudShow(false, 'title');
-  document.getElementById('title').classList.remove('hidden');
+  document.getElementById('title').classList.remove('hidden'); styleTitle(document.getElementById('title'));
   document.getElementById('tStats').innerHTML = save.runs ? `<div class="chips">${UI.chip(`🐤 ${save.ducksDelivered + save.ducksHeld}`)}${UI.chip(`🐉 ${save.dragonKills}`)}${UI.chip(`🐲 ${save.scales}`, 'gold')}${UI.chip(`🎸 ${relicsFound()}/${RELICS.length}`)}${UI.chip(`✅ ${completion().pct}%`, 'mint')}${save.prestige ? UI.chip(`⭐ ${save.prestige}`, 'gold') : ''}</div>` : '';
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 }
@@ -185,6 +182,7 @@ document.getElementById('tCode').addEventListener('click', async () => {
   if (r && r !== 'brother' && r !== 'off') showTitle();
   document.getElementById('tBrother').classList.toggle('hidden', !save.brother);
 });
+document.getElementById('tTheme').addEventListener('click', () => { initAudio(); const T = cycleTitle(); styleTitle(document.getElementById('title')); sfx.card(); UI.toast(`🎨 ${T.name}`); });
 const muteBtn = document.getElementById('tMute');
 muteBtn.textContent = save.muted ? '🔇' : '🔊';
 muteBtn.addEventListener('click', () => { initAudio(); setMuted(!save.muted); persist(); muteBtn.textContent = save.muted ? '🔇' : '🔊'; });

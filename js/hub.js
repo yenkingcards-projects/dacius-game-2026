@@ -17,6 +17,7 @@ import { sfx } from './audio.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
 import { queenTalk } from './queen.js';
+import { titleAt } from './titles.js';
 
 const PW = 736, PH = 448;
 import { FLOWERS } from './flowers.js';
@@ -57,6 +58,26 @@ const BLOCK = [
 const FOUNT = { x: 368, y: 222, r: 30 };
 const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [PORTALS[0].x, 300, PORTALS[PORTALS.length - 1].x, 300, 16], ...PORTALS.map((q) => [q.x, 300, q.x, 384, 16]), [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
+// the Golden Duck Fountain: wider basin each prestige, a second bowl at 3, a third at 6, duck statues
+// round the rim at 5, a gold path at 8, and all of it solid gold (gold water too) at prestige 10
+const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mixC = (a, b, k) => '#' + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * k).toString(16).padStart(2, '0')).join('');
+function drawFountain(g, pr) {
+  pr = Math.min(10, pr); const k = pr / 10, sc = 1 + pr * 0.04, gold = pr >= 10, X = FOUNT.x, Y = FOUNT.y;
+  FOUNT.r = 30 + pr * 1.2;
+  const st = mixC('#8a8a90', '#d8a020', k), hi = mixC('#a8a8b0', '#ffe07a', k), dk = mixC('#6a6a70', '#9a6a10', k);
+  const w1 = gold ? '#ffcf3a' : '#4aa0e0', w2 = gold ? '#fff0a0' : '#6ac0f8';
+  if (pr >= 8) { E(g, X, Y + 8, 48 * sc, 28 * sc, gold ? '#c89018' : '#b8a060'); E(g, X, Y + 8, 44 * sc, 25 * sc, gold ? '#e8b830' : '#a89060'); } // a paved ring
+  E(g, X, Y + 8, 33 * sc, 19 * sc, dk); E(g, X, Y + 6, 32 * sc, 18 * sc, st); E(g, X, Y + 5, 31 * sc, 16 * sc, hi); E(g, X, Y + 4, 28 * sc, 15 * sc, w1); E(g, X, Y + 2, 24 * sc, 12 * sc, w2);
+  if (pr >= 5) for (const [dx, dy] of [[-1, 0], [1, 0], [-0.55, 0.8], [0.55, 0.8]]) { const x = X + dx * 30 * sc, y = Y + 6 + dy * 16 * sc; E(g, x, y - 2, 4, 3, gold ? '#ffcf3a' : '#ffcc2a'); E(g, x + 2, y - 6, 3, 3, gold ? '#ffcf3a' : '#ffcc2a'); R(g, x + 4, y - 7, 2, 1, '#ff7a1a'); }
+  let top = Y - 12;
+  R(g, X - 4, top, 8, 14, st); R(g, X - 4, top, 2, 14, hi);
+  if (pr >= 3) { E(g, X, top, 16, 7, dk); E(g, X, top - 1, 15, 6, st); E(g, X, top - 2, 12, 4, w1); top -= 12; R(g, X - 3, top, 6, 12, st); R(g, X - 3, top, 2, 12, hi); }
+  if (pr >= 6) { E(g, X, top, 11, 5, dk); E(g, X, top - 1, 10, 4, st); E(g, X, top - 2, 8, 3, w1); top -= 10; R(g, X - 2, top, 4, 10, st); }
+  const ds = 1 + k * 0.5; // the duck on top grows too
+  E(g, X, top - 2, 8 * ds, 6 * ds, '#ffcc2a'); E(g, X + 6 * ds, top - 9 * ds, 5 * ds, 5 * ds, '#ffcc2a'); R(g, X + 10 * ds, top - 10 * ds, 5 * ds, 3 * ds, '#ff7a1a'); R(g, X + 7 * ds, top - 11 * ds, 1, 1, '#111');
+  if (gold) { R(g, X - 4, top - 6 * ds - 8, 8, 3, '#ffe07a'); for (const dx of [-4, 0, 4]) R(g, X + dx - 1, top - 6 * ds - 11, 2, 3, '#ffe07a'); } // a tiny crown
+}
 const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
 
 // A crumbled portal: two broken pillar stumps, the lintel fallen across the front, loose stones and moss.
@@ -306,8 +327,7 @@ export class Hub {
     // armour stand + minigun leaning
     const w0 = WEAPONS[CH.weapons[0]]; if (w0.draw === 'gun') drawGun(g, 268, 96, -1.2, false, w0.gun);
     // fountain
-    E(g, FOUNT.x, FOUNT.y + 6, 32, 18, '#8a8a90'); E(g, FOUNT.x, FOUNT.y + 4, 28, 15, '#4aa0e0'); E(g, FOUNT.x, FOUNT.y + 2, 24, 12, '#6ac0f8');
-    R(g, FOUNT.x - 4, FOUNT.y - 12, 8, 14, '#9a9aa0'); E(g, FOUNT.x, FOUNT.y - 14, 8, 6, '#ffcc2a'); E(g, FOUNT.x + 6, FOUNT.y - 21, 5, 5, '#ffcc2a'); R(g, FOUNT.x + 10, FOUNT.y - 22, 5, 3, '#ff7a1a'); R(g, FOUNT.x + 7, FOUNT.y - 23, 1, 1, '#111');
+    drawFountain(g, save.prestige || 0); // grows with every prestige, solid gold at 10
     // rose trellis + bench
     R(g, 562, 70, 4, 26, '#f0f0f0'); R(g, 654, 70, 4, 26, '#f0f0f0'); R(g, 562, 66, 96, 6, '#f0f0f0');
     for (let k = 0; k < 40; k++) E(g, 562 + rng() * 96, 64 + rng() * 10, 2, 2, rng() < 0.4 ? '#e0203a' : '#3a8a2a');
@@ -423,7 +443,7 @@ export class Hub {
       } else if (id === 'trade') {
         if (await tradingPost()) applyHeroSprites(CH);
       } else if (id === 'fountain') {
-        if (await records() === 'prestige') { this.bake(); UI.banner(`⭐ PRESTIGE ${save.prestige}`, 'Foes are faster and tougher now. Good luck!', 3200, 'win'); }
+        if (await records() === 'prestige') { this.bake(); UI.banner(`⭐ PRESTIGE ${save.prestige}`, 'Foes are faster and tougher now. Good luck!', 3200, 'win'); const T = titleAt(save.prestige); setTimeout(() => { UI.toast(save.prestige >= 10 ? '🦆 The fountain is solid gold!' : '🦆 The fountain grew!'); if (T) UI.toast(`🎨 New title screen: ${T.name}`); }, 3300); }
       } else if (id === 'sedan') {
         sfx.honk(); await UI.say('casual', pick(carBrag(CH.id)));
       } else if (id === 'hero') {
@@ -456,8 +476,10 @@ export class Hub {
     ctx.save(); ctx.translate(-cx, -cy);
     const t = this.time;
     // fountain sparkle
-    for (let i = 0; i < 6; i++) { const a = t * 1.5 + i; ctx.fillStyle = '#fff'; ctx.fillRect(FOUNT.x + Math.cos(a) * 18, FOUNT.y + 2 + Math.sin(a * 1.3) * 7, 1, 1); }
-    ctx.fillStyle = '#bfe8ff'; for (let i = 0; i < 3; i++) { const k = (t * 1.2 + i / 3) % 1; ctx.fillRect(FOUNT.x + 12 + k * 6, FOUNT.y - 20 + k * k * 24, 1, 2); }
+    { const pr = Math.min(10, save.prestige || 0), sc = 1 + pr * 0.04, gold = pr >= 10, top = FOUNT.y - 20 - (pr >= 3 ? 12 : 0) - (pr >= 6 ? 10 : 0);
+      for (let i = 0; i < 6 + pr; i++) { const a = t * 1.5 + i; ctx.fillStyle = gold && i % 2 ? '#fff0a0' : '#fff'; ctx.fillRect(FOUNT.x + Math.cos(a) * 18 * sc, FOUNT.y + 2 + Math.sin(a * 1.3) * 7 * sc, 1, 1); }
+      ctx.fillStyle = gold ? '#ffe07a' : '#bfe8ff'; for (const sd of pr >= 3 ? [1, -1] : [1]) for (let i = 0; i < 3; i++) { const k = (t * 1.2 + i / 3) % 1; ctx.fillRect(FOUNT.x + sd * (10 + k * 7 * sc), top + 2 + k * k * (24 + (FOUNT.y - 20 - top)), 1, 2); }
+      if (gold) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,210,80,${0.1 + Math.sin(t * 2) * 0.04})`; ctx.beginPath(); ctx.ellipse(FOUNT.x, FOUNT.y, 58, 34, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } }
     // grill flame
     for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffcf4a' : '#ff6a1a'; ctx.fillRect(84 + i * 6, 44 - Math.abs(Math.sin(t * 9 + i)) * 3, 2, 2); }
     // string lights
