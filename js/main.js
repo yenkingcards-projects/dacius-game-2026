@@ -1,3 +1,4 @@
+import { watchIcons } from './icons.js';
 import { isTouch, rand, pick, TAU } from './util.js';
 import { save, persist, tryCode, meta, loadProfile, peekProfile } from './save.js';
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
@@ -22,6 +23,7 @@ function setHero(id) {
   loadProfile(id); selectCH(id); buildWords(); applyHeroSprites(CH); setRelicSkin(CH); UI.applyHeroUI(); setMuted(save.muted);
 }
 setHero(meta.hero);
+watchIcons();
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 let W = 640, H = 360;

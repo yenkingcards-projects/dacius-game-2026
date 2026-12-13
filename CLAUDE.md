@@ -51,7 +51,13 @@ There are no tests. Verify in the browser and check the console for errors.
 | `js/levels.js` | **Data:** enemy types `ET`, enemy `VARIANTS` (big/swift/armoured/huge, own tint + health-bar colour), `BOSSES` (dragons + the six swamp bosses), game `MODES` (Hell Run = 6 levels, each with a swamp boss) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
-| `js/arena.js` | **Data + logic:** Boss Arena (portal far left, swirls the other way). `ARENA` bosses (knight, grill, amp, wraith): 1v1 in a walled oval with 4 brick pillars (`World` `buildArena`). Armour soaks damage outside **windows** (pillar crash → DIZZY, backstab, overheat after the beam, dash-through COUNTER). At 66%/33% the boss shields until its mechanic is solved (pylons, pedal solo, counter) → BREAK ×3 for 6s. Telegraphed hazards in `G.hz` (circle, line, ring with gap, cone, stripe, beam stopped by pillars) |
+| `js/arena.js` | **Data + logic:** Boss Arena (portal far left, swirls the other way). `ARENA` bosses (knight, grill, amp, wraith): 1v1 in a walled oval with 4 brick pillars (`World` `buildArena`). Armour soaks damage outside **windows** (pillar crash → DIZZY, backstab, overheat after the beam, dash-through COUNTER). At 66%/33% the boss shields until its mechanic is solved (pylons, pedal solo, counter) → BREAK ×3 for 6s. Telegraphed hazards in `G.hz` (circle, line, ring with gap, cone, stripe, beam stopped by pillars). **Stages** (`updateStage`/`drawStage`, phase 2+): ponies, grease, spotlight, coffee flood. Each hurts you *and* opens a window if you turn it on the boss |
+| `js/icons.js` | **Data:** our own pixel icons. `ICONS` maps an emoji to a tiny drawing program on a 16×16 grid; nothing on screen uses system emoji. Data files keep emoji as the icon's *key*. `watchIcons()` swaps them in the DOM; canvas code must call `text()` from here (imported as `itext`), not `ctx.fillText`. Sheet: `docs/icons.html` |
+| `js/foil.js` | Card art: `FOILS[rarity]` frames and foil patterns, drawn as layered low-res canvases that lean to the pointer (`liveCards`) |
+| `js/rig.js` | Boss rigging: `Puppet` (springs, planted feet, 2-bone limbs, rope chains, outline + light pass) and `warpSprite`, which makes any flat boss sprite breathe, lean and squash |
+| `js/bossart.js` | The four arena bosses as rigged puppets; each phase breaks something off. Pose sheet: `docs/bosses.html` |
+| `js/beasts.js` | The campaign bosses as rigged puppets (`BEASTS`): one `dragon` with palettes and extras (`DRAKES`: Dacius's three and Twobeard's three) and the six swamp bosses. Each phase breaks something off; each sets `e.muz`, where its shots come from. Pose sheet: `docs/beasts.html?k=boss_hiss` |
+| `js/bossstage.js` | Stage tricks for the campaign bosses (`TRICKS`, keyed by `BOSSES` slot, so every hero's gauntlet bosses share them). From phase 2, every 9–12s: solve it and the boss is stunned (`e.win`, ×2 damage, no contact damage); fail and it costs you |
 | `js/puzzles.js` | **Data + logic:** Zelda-style puzzles. Seals (`crack`, `boulder`, rune `bars` + `crystal`s) and boom `barrel`s; `BREAKS` says which skill tag breaks what; skills call `smash(G, x, y, r, tag)` |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
@@ -74,6 +80,8 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 ## Recipes
 
+**Add an icon.** Any new emoji in a data file needs an entry in `ICONS` in `icons.js` (or an `=other a>b` recolour). With `?debug`, `__icons()` in the console lists missing ones. Check it on `docs/icons.html`.
+
 **Add a card.** Push to `CARDS` in `cards.js`:
 ```js
 { id: 'my_card', tree: 'lead', tier: 2, rar: 'rare', max: 3, icon: '🎸', name: 'Name', desc: 'What it does', apply: (G, p) => { p.dmgMul *= 1.1; } }
@@ -94,7 +102,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 2. Add a portal to `PORTALS` in `hub.js`.
 3. Handle its unlock in `meta.js` `settleRun`.
 
-**Add a boss.** Add it to `BOSSES` and give it a sprite (hand-drawn in `foes.js`, registered as `boss_<name>` in `buildSprites`, or a `tint()` recolour). Moves are `breath`, `volley`, `swoop`, `summon`, `meteor`, `spit` and `roots`. Ground bosses set `fly: 0` and `mouth`.
+**Add a boss.** Add it to `BOSSES` and give it a sprite (hand-drawn in `foes.js`, registered as `boss_<name>` in `buildSprites`, or a `tint()` recolour). For a rigged one add a puppet to `BEASTS` in `beasts.js` (check it on `docs/beasts.html`); without one, `warpSprite` animates the flat sprite. Give it a stage trick in `TRICKS` (`bossstage.js`): it must telegraph, be solvable at walking speed (74) and not solve itself if you stand still. Moves are `breath`, `volley`, `swoop`, `summon`, `meteor`, `spit` and `roots`. Ground bosses set `fly: 0` and `mouth`.
 
 **Add a weapon.** Add it to `WEAPONS` in `weapons.js`, then handle its auto attack in `meleeAttack` (or the minigun branch), its `special()` and its `ultimate()` in `game.js`, and a draw case in `drawPlayer`.
 
@@ -108,7 +116,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a tree skill.** Add an entry to `TREE_SKILLS` in `cards.js` (keyed by tree). The run's leading tree gives its skill once it has `SKILL_AT` picks; new `kind`s go in `treeSkill()` in `game.js`.
 
-**Add an arena boss.** Add it to `ARENA` in `arena.js` (moves, `mech`, `tip`), a `case` per move in `updateArena`, a draw function in `drawArenaBoss`, and a duel to `DUELS` in `levels.js`. Every move needs a readable telegraph (a hazard or `e.tele`) and the boss needs a way to earn a damage window.
+**Add an arena boss.** Add it to `ARENA` in `arena.js` (moves, `mech`, `tip`), a `case` per move in `updateArena`, a rigged draw function in `bossart.js` (add its poses to `docs/bosses.html`), a `stage` in `updateStage`/`drawStage`, and a duel to `DUELS` in `levels.js`. Every move needs a readable telegraph (a hazard or `e.tele`) and the boss needs a way to earn a damage window.
 
 **Add a puzzle piece.** In `puzzles.js`: a `BREAKS` entry (which skill tags open it), placement in `setupPuzzles`, a `drawPuzzles` case and a `HINTS` line. Skills report hits through `smash()`: `burst` (E), `slam` (C), `skill` (F/V, skill shots, and bullets fired in the 0.8s after), `ult` (R), `boom` (barrels), `hit` (everything else).
 
@@ -133,6 +141,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - **Hub home:** each hub's main building (`LANDMARK` in `hub.js`) has its door at `DOOR`; walking in is how you get back to hero select. Dacius's is a hobbit hole.
 - **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend; BBear hugs). A new hero needs a style.
 - **Puzzles:** each seal needs a *specific* skill, so the hero has to think: cracks want a blast (Burst, Jump Slam, Ultimate or a barrel), boulders only Jump Slam or Ultimate, rune bars open when every crystal is lit by aimed skills within 12s. Barrels never hurt the hero. Prizes spawn only when a seal opens (pickup magnets could pull them through walls).
+- **No system emoji on screen.** Everything is our own pixel art, at whole pixels, lit from the top left.
 - Keep the game kid-friendly and silly. Princess A and Queen L are family.
 
 ## Code conventions

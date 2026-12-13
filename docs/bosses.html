@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Boss sheet</title>
+<!-- Every arena boss in each phase and pose, animated. Open http://localhost:8642/docs/bosses.html after changing bossart.js. -->
+<style>body{background:#3a2a30;margin:0}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="c" width="960" height="640" style="width:1440px"></canvas>
+<script type="module">
+import * as ART from '../js/bossart.js';
+import { Puppet } from '../js/rig.js';
+const ctx = document.getElementById('c').getContext('2d'); ctx.imageSmoothingEnabled = false;
+const POSES = {
+  knight: [['idle', 1], ['charge', 1, { tele: {}, st: 0.5 }], ['charge', 2, { lt: 1, st: 1 }], ['slam', 2, { z: 30, st: 0.7 }], ['slam', 3, { done: true, st: 1.2 }], ['dizzy', 3]],
+  grill: [['idle', 1], ['flip', 1, { st: 0.6 }], ['flame', 2, { st: 1.2 }], ['idle', 2, { face: -1.2 }], ['spatula', 3, { st: 0.3 }], ['dizzy', 3]],
+  amp: [['idle', 1], ['waves', 1], ['beam', 2, { st: 0.5 }], ['beam', 2, { done: true, st: 2 }], ['idle', 3], ['dizzy', 3]],
+  wraith: [['idle', 1], ['rush', 1, { tele: {} }], ['rush', 2, { lt: 1 }], ['beans', 2], ['idle', 3], ['dizzy', 3]],
+};
+const list = []; Object.entries(POSES).forEach(([k, ps], r) => ps.forEach(([state, phase, o], c) => list.push({ k, p: new Puppet(200, 150), X: 80 + c * 160, Y: 140 + r * 160, e: { akey: k, state, phase, guard: 'armor', face: 0.35, st: 1, x: 0, y: 0, z: 0, lt: 0, tele: null, ...o } })));
+const tick = (now) => { const t = now / 1000; ctx.fillStyle = '#5a4a50'; ctx.fillRect(0, 0, 960, 640);
+  for (const q of list) { const g = q.p.begin(q.e, t), s = ART[q.k](q.p, g, t, q.e, Math.cos(q.e.face) < 0 ? -1 : 1); q.p.finish(ctx, q.X, q.Y, s); }
+  requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+</script>

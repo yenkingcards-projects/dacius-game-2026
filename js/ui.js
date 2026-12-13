@@ -6,6 +6,7 @@ import { isTouch, fmtTime } from './util.js';
 import { EVENTS } from './events.js';
 import { relicById } from './relics.js';
 import { sfx } from './audio.js';
+import { liveCards } from './foil.js';
 
 const $ = (s) => document.querySelector(s);
 let panelOpen = false;
@@ -53,20 +54,20 @@ export const chip = (body, cls = '') => `<span class="chip ${cls}">${body}</span
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
 const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
+// the colour of the sky behind a card's picture when no skill tree sets it
+const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', meal: '#7ab040' };
 export function cardHTML(c, i, lv = 0) {
-  const tree = c.tree ? treeInfo(c.tree) : null;
-  const tag = c.rar === 'tree' || c.rar === 'weapon' ? `<span class="tag" style="--tc:${c.color}">${c.rar === 'tree' ? 'SKILL TREE' : 'WEAPON'}</span>`
-    : tree ? `<span class="tag" style="--tc:${tree.color}">${tree.icon} ${tree.name} · T${c.tier}</span>` : '';
-  return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${c.color ? `--tc:${c.color}` : ''}">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}
-    <div class="ctop">${tag}</div>
-    <div class="cicon">${c.icon}</div>
+  const tree = c.tree ? treeInfo(c.tree) : null, pick = c.rar === 'tree' || c.rar === 'weapon';
+  const kind = pick ? (c.rar === 'tree' ? 'Skill tree' : 'Weapon') : tree ? `${tree.name} · tier ${c.tier}` : RL[c.rar] || '';
+  return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${cardCol(c) ? `--tc:${cardCol(c)}` : ''}"><canvas class="cfoil" aria-hidden="true"></canvas>
+    <div class="cart">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv} → ${lv + 1}` : 'New'}</div>` : ''}</div>
     <div class="cname">${c.name}</div>
-    ${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv} → ${lv + 1}` : 'NEW'}</div>` : ''}
     <div class="cdesc">${c.desc}</div>
     ${c.flavor ? `<div class="cflav">${c.flavor}</div>` : ''}
-    <div class="crar">${c.rar === 'tree' || c.rar === 'weapon' ? '' : RL[c.rar] || ''}</div>
+    <div class="crar"><span>${kind}</span>${pick || !tree ? '' : `<b>${RL[c.rar] || ''}</b>`}</div>
   </button>`;
 }
+const cardCol = (c) => c.color || (c.tree ? treeInfo(c.tree).color : '');
 // reroll (optional): { left: () => n, roll: () => ({ cards, levels }) }
 export function chooseCard({ title, sub = '', cards, levels = [], reroll = null }) {
   return new Promise((res) => {
@@ -76,6 +77,7 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null 
         <div class="cards">${cards.map((c, i) => cardHTML(c, i, levels[i] || 0)).join('')}</div>
         ${reroll && reroll.left() > 0 ? `<div class="btns"><button class="btn alt" id="reroll">🎲 Reroll ×${reroll.left()}</button></div>` : ''}`, 'choose');
       pn.querySelectorAll('.card').forEach((b) => b.addEventListener('click', () => done(+b.dataset.i)));
+      liveCards(pn, cards.map((c) => ({ id: c.id, name: c.name, rar: c.rar, icon: tr(c.icon), col: cardCol(c) || RC[c.rar] })));
       const rb = pn.querySelector('#reroll'); if (rb) rb.addEventListener('click', doReroll);
     };
     const doReroll = () => { if (!armed || !reroll || reroll.left() <= 0) return; const r = reroll.roll(); cards = r.cards; levels = r.levels; sfx.card(); render(); };

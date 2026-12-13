@@ -1,5 +1,6 @@
 // 150th-kill cutscene: a foe swaggers up and the hero finishes it with their own signature move. ~4.4 s, skippable.
 // Each hero has a STYLE: punch (Dacius), clap (Twobeard), snipe (Kenny), slash (Barnold), befriend (Thrillhouse, BBear).
+import { text as itext } from './icons.js';
 import { spr } from './sprites.js';
 import { CH } from './characters.js';
 import { sfx } from './audio.js';
@@ -105,9 +106,9 @@ export class Cutscene {
       } else {
       ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, gy, 7 * isc, 2 * isc, 0, 0, TAU); ctx.fill();
       spr(ctx, 'imp', x, gy + bob, fr, mv !== 'friend' || t < POP, flash, isc);
-      if (mv === 'friend' && t >= POP) { ctx.font = `${8 * sc}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('💖', x, gy - 18 * isc + bob); }
+      if (mv === 'friend' && t >= POP) { ctx.font = `${8 * sc}px sans-serif`; ctx.textAlign = 'center'; itext(ctx, '💖', x, gy - 18 * isc + bob); }
       }
-      if (t > 1.5 && t < HIT) { ctx.font = `bold ${10 * sc}px Bungee, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe23a'; ctx.fillText('?!', x + 6 * isc, gy - 16 * isc); }
+      if (t > 1.5 && t < HIT) { ctx.font = `bold ${10 * sc}px Bungee, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe23a'; itext(ctx, '?!', x + 6 * isc, gy - 16 * isc); }
     }
     // dacius
     let dx = dx0;
@@ -127,7 +128,7 @@ export class Cutscene {
     for (const q of this.parts) {
       if (q.life <= 0 || q.chunk) continue;
       ctx.globalAlpha = K * clamp(q.life / 0.6, 0, 1); ctx.fillStyle = q.color;
-      if (q.heart) { ctx.font = `${q.size * 3}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('💗', q.x, q.y); } else ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
+      if (q.heart) { ctx.font = `${q.size * 3}px sans-serif`; ctx.textAlign = 'center'; itext(ctx, '💗', q.x, q.y); } else ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const q of this.parts) {
@@ -149,7 +150,7 @@ export class Cutscene {
       ctx.save(); ctx.translate(mv === 'snipe' ? ex : hitX + 34 * sc, gy - 34 * sc); ctx.rotate(-0.18); ctx.scale(s, s);
       star(ctx, 0, 0, 14, 26 * sc / 4 * 2.2 * (big < 1 ? 1.3 : 1), 15 * sc / 4 * 2.2, '#fff2a0', '#140404');
       ctx.font = `${Math.round(16 * sc * big)}px Bungee, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 6; ctx.strokeStyle = '#140404'; ctx.strokeText(st.pow, 0, 2); ctx.fillStyle = st.powCol; ctx.fillText(st.pow, 0, 2);
+      ctx.lineWidth = 6; ctx.strokeStyle = '#140404'; ctx.strokeText(st.pow, 0, 2); ctx.fillStyle = st.powCol; itext(ctx, st.pow, 0, 2);
       ctx.restore(); ctx.textBaseline = 'alphabetic';
     }
     // impact flash
@@ -160,15 +161,15 @@ export class Cutscene {
       ctx.save(); ctx.translate(W / 2 + (1 - k) * -W * 0.5, H * 0.3); ctx.textAlign = 'center';
       ctx.font = `${Math.round(H / 11)}px Bungee, Impact, sans-serif`; ctx.lineWidth = 6; ctx.strokeStyle = '#140404';
       const ttl = `${CUT_AT} ${(CH.words.foe.many || 'demons').toUpperCase()} ${mv === 'friend' ? 'BEFRIENDED' : 'SLAIN'}`;
-      ctx.strokeText(ttl, 0, 0); ctx.fillStyle = '#ffcf4a'; ctx.fillText(ttl, 0, 0);
-      ctx.font = `bold ${Math.round(H / 26)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeText(st.sub, 0, H / 17); ctx.fillStyle = '#fff'; ctx.fillText(st.sub, 0, H / 17);
+      ctx.strokeText(ttl, 0, 0); ctx.fillStyle = '#ffcf4a'; itext(ctx, ttl, 0, 0);
+      ctx.font = `bold ${Math.round(H / 26)}px Rubik, sans-serif`; ctx.lineWidth = 4; ctx.strokeText(st.sub, 0, H / 17); ctx.fillStyle = '#fff'; itext(ctx, st.sub, 0, H / 17);
       ctx.restore();
     }
     // letterbox
     ctx.globalAlpha = 1;
     const bh = Math.round(H * 0.12 * K);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (bh > 10 && t > 0.8 && t < DUR - 0.6) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
+    if (bh > 10 && t > 0.8 && t < DUR - 0.6) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; itext(ctx, 'SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
   }
 }
 // The hero's finishing move, drawn in hero-local space (origin at the feet). k = 0→1 wind-up into the hit.

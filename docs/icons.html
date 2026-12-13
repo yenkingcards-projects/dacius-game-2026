@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Icon sheet</title>
+<!-- Every icon in js/icons.js at game size and card-art size. Open http://localhost:8642/docs/icons.html after changing one. -->
+<style>body{background:#2a130d;color:#e2c2ae;font:11px system-ui;margin:8px;display:flex;flex-wrap:wrap;gap:4px}div{width:74px;text-align:center}canvas{image-rendering:pixelated}</style>
+<script type="module">
+import { ICONS, icon } from '../js/icons.js';
+const from = +new URLSearchParams(location.search).get('from') || 0;
+Object.keys(ICONS).filter((k) => ICONS[k][0] !== '=').slice(from).forEach((k) => {
+  const d = document.createElement('div'), a = icon(k, 16), b = icon(k, 32);
+  a.style.width = '18px'; b.style.width = '50px'; d.append(b, a); d.title = k; document.body.append(d);
+});
+</script>

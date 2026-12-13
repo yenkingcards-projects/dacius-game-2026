@@ -14,6 +14,9 @@ html, body { margin: 0; height: 100%; background: #120604; overflow: hidden; ove
 button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .face { background: #400 url(../assets/dacius.jpg) 53% 12% / 330% auto no-repeat; }
 
+/* Our pixel icons (icons.js swaps every emoji key for one of these). */
+px-i { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.3em; background: center / contain no-repeat; image-rendering: pixelated; pointer-events: none; flex: none; }
+
 /* ── HUD ── */
 #hud { position: absolute; inset: 0; pointer-events: none; }
 .hud-tl { position: absolute; left: max(10px, env(safe-area-inset-left)); top: 8px; display: flex; gap: 8px; align-items: center; }
@@ -129,27 +132,25 @@ body:not(.touch) #btnRage { --x: 53; --y: 55; --s: 62; }
 .chip.hot { border-color: var(--gold); background: #5a3a0a; color: #fff; box-shadow: 0 0 12px #ffcf4a66; animation: pop .35s var(--ease); }
 kbd { position: absolute; top: 6px; left: 6px; z-index: 2; font: 900 11px/18px Rubik, sans-serif; min-width: 18px; padding: 0 4px; border-radius: 5px; background: #000a; color: #fff9; border: 1px solid #fff3; }
 .cards { display: flex; gap: clamp(8px, 1.5vw, 14px); justify-content: center; }
-.card { position: relative; width: min(23vw, 196px); min-height: min(58vh, 270px); padding: 10px 10px 26px; border-radius: 16px; border: 3px solid #000; color: #fff;
-  background: linear-gradient(160deg, #4a2a22, #22100c); display: flex; flex-direction: column; align-items: center; gap: 4px;
-  box-shadow: 0 0 0 2px var(--rc, #8a6a5a) inset, 0 6px 0 #000a; animation: dealin .35s var(--d) backwards; transition: transform .12s; }
-.card:hover, .card:focus-visible { transform: translateY(-6px); outline: none; }
-.card:active { transform: scale(.97); }
-.cicon { font-size: clamp(28px, 8vh, 48px); line-height: 1.15; filter: drop-shadow(0 3px 0 #0008); }
-.cname { font-family: var(--hd); font-size: clamp(12px, 2.8vh, 16px); line-height: 1.1; }
-.cdesc { font-size: clamp(11px, 2.4vh, 14px); color: #ffe9d6; line-height: 1.25; font-weight: 500; }
+/* A card is a pixel canvas (foil.js) with live text on top. --rx/--ry lean it, --tc is its tree colour. */
+.card { position: relative; width: min(23vw, 204px); min-height: min(62vh, 300px); padding: 14px 16px 12px; border: 0; background: none; color: #fff; text-align: center;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 5px;
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); filter: drop-shadow(0 7px 0 #0009); animation: dealin .35s var(--d) backwards; }
+.card:hover, .card:focus-visible { transform: perspective(700px) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05); z-index: 2; }
+.card:active { transform: perspective(700px) scale(.97); }
+.cfoil { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.card > div { position: relative; }
+.cart { height: clamp(74px, 25vh, 124px); margin-bottom: 4px; }
+.cart kbd { top: 4px; left: 4px; }
+.cname { font-family: var(--hd); font-size: clamp(12px, 2.8vh, 16px); line-height: 1.1; text-wrap: balance; }
+.cdesc { font-size: clamp(11px, 2.4vh, 14px); color: #ffeedd; line-height: 1.3; font-weight: 500; text-wrap: pretty; }
 .cflav { font-size: clamp(10px, 2vh, 12px); color: #d8b8a0; font-style: italic; }
-.tag { font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 6px; background: #0008; color: var(--tc, #ddd); white-space: nowrap; }
-.clv { font-size: 11px; font-weight: 900; color: #8aff6a; }
-.crar { position: absolute; bottom: 7px; left: 0; right: 0; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--rc); }
-.r-common { --rc: #b9a89a; }
-.r-rare { --rc: #4aa8ff; background: linear-gradient(160deg, #1e3a5a, #0e1a2a); }
-.r-epic { --rc: #c06aff; background: linear-gradient(160deg, #3e1e5a, #1a0e2a); }
-.r-legendary { --rc: #ffcf4a; background: linear-gradient(160deg, #6a4a0a, #2a1a04); box-shadow: 0 0 0 2px #ffcf4a inset, 0 0 18px #ffcf4a88, 0 6px 0 #000a; }
-.r-royal { --rc: #ff9ad0; background: linear-gradient(160deg, #5a1e4a, #2a0e22); }
-.r-mod { --rc: #ff5a3a; background: linear-gradient(160deg, #4a0a0a, #1a0404); }
-.r-meal { --rc: #8aff6a; background: linear-gradient(160deg, #1e4a22, #0e220e); }
-.r-tree { --rc: var(--tc); background: linear-gradient(160deg, #3a1a10, #120604); box-shadow: 0 0 0 3px var(--tc) inset, 0 6px 0 #000a; }
-.r-combo { --rc: #fff; background: linear-gradient(160deg, #3a0a4a, #0a0a2a); animation: dealin .35s var(--d) backwards, combo 1.6s linear infinite; }
+.clv { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; background: #120604d9; font-size: 11px; font-weight: 900; color: var(--good); }
+.crar { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 11px; font-weight: 700; color: var(--tc, var(--rc)); }
+.crar > span:only-child { margin: 0 auto; }
+.crar b { color: var(--rc); font-weight: 700; }
+.r-common { --rc: #c8b8a8; } .r-rare { --rc: #7cc4f4; } .r-epic { --rc: #d09aff; } .r-legendary { --rc: #ffd860; } .r-royal { --rc: #ffb0d8; }
+.r-mod { --rc: #ff8a5a; } .r-meal { --rc: #c4e06a; } .r-tree, .r-weapon { --rc: var(--tc); } .r-combo { --rc: #e8e0ff; }
 .dlg { display: flex; align-items: flex-end; gap: 14px; max-width: 760px; margin: 0 auto; text-align: left; }
 .dport canvas { display: block; height: min(46vh, 190px); width: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 0 #0008); }
 .dbody { flex: 1; background: linear-gradient(#3a1a12, #1a0a06); border: 3px solid var(--gold); border-radius: 16px; padding: 12px 16px; box-shadow: 0 6px 0 #000a; }
@@ -236,7 +237,7 @@ button.dec { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 @media (max-height: 420px) {
   .portrait { width: 44px; height: 44px; } .bar { width: 120px; } .bar.xp { width: 104px; } .name { font-size: 12px; }
-  .rage-title { font-size: 13px; } .card { min-height: 0; padding-top: 6px; } #title .tart { max-height: 90vh; }
+  .rage-title { font-size: 13px; } .card { min-height: 0; } #title .tart { max-height: 90vh; }
 }
 
 @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.5); } }
@@ -246,12 +247,6 @@ button.dec { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes toast { 0% { opacity: 0; transform: translateX(20px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes rot { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-@keyframes combo {
-  0% { box-shadow: 0 0 0 3px #ff3a8a inset, 0 0 20px #ff3a8a, 0 6px 0 #000a; }
-  33% { box-shadow: 0 0 0 3px #ffcf4a inset, 0 0 20px #ffcf4a, 0 6px 0 #000a; }
-  66% { box-shadow: 0 0 0 3px #3affc8 inset, 0 0 20px #3affc8, 0 6px 0 #000a; }
-  100% { box-shadow: 0 0 0 3px #ff3a8a inset, 0 0 20px #ff3a8a, 0 6px 0 #000a; }
-}
 
 /* cursive royal initials: Queen L, Princess A */
 .scr { font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive; font-weight: 400; font-size: 1.7em; line-height: 0; letter-spacing: 0; text-transform: none; color: #ffe08a; text-shadow: 0 0 6px #ff9a2a88; padding: 0 .08em; vertical-align: -0.08em; }
@@ -351,10 +346,6 @@ body.touch .abil { display: none; }
 .hdetail b { color: var(--hc, var(--gold)); }
 .hdetail { display: grid; } .hdetail span { grid-area: 1 / 1; visibility: hidden; } .hdetail span.on { visibility: visible; }
 .hero.lockd .hport { filter: grayscale(1) brightness(0.45); } .hero.lockd .hname { color: #888; } .hero.lockd .hstat { color: #aaa; }
-
-/* card picker */
-.card .ctop:empty { display: none; }
-.card { justify-content: flex-start; }
 
 /* Hero select never scrolls the page: one row of heroes that slides sideways if it must, one short line, PLAY always visible. */
 .heroes-panel .heroes { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 8px 4px 6px; scrollbar-width: thin; }

@@ -10,6 +10,7 @@
 //
 // Skills report what they hit with smash(G, x, y, r, tag); tag is burst | slam | skill | ult | boom | hit.
 // Add a kind: a BREAKS entry, a placement in setupPuzzles, a draw case and a HINTS line.
+import { text as itext, strokeText } from './icons.js';
 import { TAU, rand, isTouch } from './util.js';
 import { TS, LH } from './world.js';
 import { R } from './sprites.js';
@@ -190,7 +191,7 @@ export function drawPuzzles(G, ctx, vis) {
       if (o.k === 'bars') {
         const top = Math.min(...o.tiles.map((q) => q[1])), x = o.x, y = top - o.h * LH - 28, txt = o.timer > 0 ? `⏳ ${Math.ceil(o.timer)}s` : '🔒';
         ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
-        ctx.globalAlpha = o.timer > 0 ? 1 : 0.7 + Math.sin(t * 3) * 0.2; ctx.strokeText(txt, x, y); ctx.fillStyle = o.timer > 0 && o.timer < 4 ? '#ff8a6a' : '#9af0ff'; ctx.fillText(txt, x, y); ctx.globalAlpha = 1;
+        ctx.globalAlpha = o.timer > 0 ? 1 : 0.7 + Math.sin(t * 3) * 0.2; strokeText(ctx, txt, x, y); ctx.fillStyle = o.timer > 0 && o.timer < 4 ? '#ff8a6a' : '#9af0ff'; itext(ctx, txt, x, y); ctx.globalAlpha = 1;
       }
     } else if (o.k === 'boulder') {
       const z = o.h * LH, x = o.x, y = o.y - z - 4;

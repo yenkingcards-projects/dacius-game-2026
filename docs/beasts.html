@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Beast sheet</title>
+<!-- Every campaign boss in each phase and pose, animated. Open http://localhost:8642/docs/beasts.html?k=boss_hiss (or no k for all) after changing beasts.js. -->
+<style>body{background:#3a2a30;margin:0}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { BEASTS } from '../js/beasts.js';
+import { Puppet } from '../js/rig.js';
+const q = new URLSearchParams(location.search), keys = q.get('k') ? q.get('k').split(',') : Object.keys(BEASTS), CW = 180, CH = 165;
+const POSES = [['idle', 1], ['swoop', 1, { st: 0.5 }], ['swoop', 2, { st: 1.2 }], ['breath', 2, { st: 2, ang: 0.4 }], ['spit', 3], ['summon', 3], ['dizzy', 3]];
+const SPECIAL = { boss_gnarlroot: ['roots', 2, { st: 0.6 }], boss_hiss: ['gaze', 2], boss_croak: ['lash', 2, { st2: 0.8 }], boss_muckmaw: ['bite', 2, { bite: [null, [70, -8, 0], [-40, -8, 1]] }] };
+const c = document.getElementById('c'); c.width = CW * 8; c.height = CH * keys.length; c.style.width = c.width * +(q.get('z') || 1) + 'px';
+const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const list = keys.flatMap((k, r) => [...POSES, SPECIAL[k] || ['idle', 3]].map(([state, phase, o], i) => ({ k, p: new Puppet(240, 180), X: CW / 2 + i * CW, Y: CH - 18 + r * CH, e: { state, phase, st: 1, ang: 0.3, x: 0, y: 0, knot: true, spicy: true, tongue: 1, ...o } })));
+const tick = (now) => { const t = now / 1000; ctx.fillStyle = '#5a4a50'; ctx.fillRect(0, 0, c.width, c.height);
+  for (const b of list) { const g = b.p.begin(b.e, t), s = BEASTS[b.k].draw(b.p, g, t, b.e, 1); b.p.finish(ctx, b.X, b.Y, s); } };
+window.step = (n = 40, t0 = performance.now()) => { for (let i = 0; i < n; i++) tick(t0 + i * 25); }; step(60);
+const loop = () => { tick(performance.now()); requestAnimationFrame(loop); }; if (!q.has('still')) loop();
+</script>

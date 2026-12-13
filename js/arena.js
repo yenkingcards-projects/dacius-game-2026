@@ -11,28 +11,37 @@
 // Hazards (G.hz) fill up while they warn, then hurt (once, or ticking with tick: true) while active:
 //   circle {x,y,r}, line {x,y,a,len,w}, ring {x,y,R,w,gap,ga} (expanding shockwave: dash or jump it, or use the gap),
 //   cone {x,y,a,sp,len}, stripe {x0,y0,x1,y1}, beam {a, len} (from the boss, stopped by pillars).
+import { text as itext } from './icons.js';
+// STAGE: from phase 2 the arena joins in (updateStage/drawStage). Each one can hurt you AND be turned on the boss:
+//   knight  tin ponies joust down a lane: get HIM in the lane for FRIENDLY FIRE
+//   grill   missed burgers leave grease that his fire lights: catch him standing in it for a GREASE FIRE
+//   amp     a roaming spotlight: stay in it until the CROWD GOES WILD
+//   wraith  the floor floods with coffee: reach a saucer and stay dry to DRAIN him
 import { TAU, rand, pick, clamp, lerp, angDiff } from './util.js';
 import { TS } from './world.js';
 import { R, E, P } from './sprites.js';
 import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { input } from './input.js';
+import { Puppet } from './rig.js';
+import * as ART from './bossart.js';
+import { drawIcon } from './icons.js';
 
 export const ARENA = {
-  knight: { name: 'SIR CLANKS-A-LOT · THE TIN-CAN KNIGHT', short: 'SIR CLANKS-A-LOT', hp: 9000, r: 13, hy: 18, dmg: 16, spd: 58, armor: 0.2, scales: 8,
-    mech: 'pylons', pylon: 'banner', col: '#c8d0e0',
+  knight: { name: 'SIR CLANKS-A-LOT · THE TIN-CAN KNIGHT', short: 'SIR CLANKS-A-LOT', hp: 9000, r: 13, hy: 28, dmg: 16, spd: 58, armor: 0.2, scales: 8,
+    mech: 'pylons', pylon: 'banner', col: '#c8d0e0', stage: 'pony', stageTip: 'Ponies! Lure him into their lane',
     tip: 'His armour soaks hits. Stand by a pillar, then dodge his CHARGE so he bonks into it!',
     moves: { 1: ['charge', 'slam', 'charge', 'spin'], 2: ['charge', 'slam'], 3: ['charge', 'spin', 'slam'] }, shield: ['slam', 'spin'] },
-  grill: { name: 'GRILLGORE · THE BARBECUE GOLEM', short: 'GRILLGORE', hp: 13000, r: 15, hy: 20, dmg: 18, spd: 34, armor: 0.12, back: 1.7, scales: 12,
-    mech: 'pylons', pylon: 'tank', col: '#ff8a2a',
+  grill: { name: 'GRILLGORE · THE BARBECUE GOLEM', short: 'GRILLGORE', hp: 13000, r: 15, hy: 30, dmg: 18, spd: 34, armor: 0.12, back: 1.7, scales: 12,
+    mech: 'pylons', pylon: 'tank', col: '#ff8a2a', stage: 'grease', stageTip: 'Grease! Make him stand in it when he breathes fire',
     tip: 'His front is cast iron. Circle round and hit his glowing BACK. Watch the spatula!',
     moves: { 1: ['flip', 'flame', 'grill'], 2: ['grill', 'flip', 'flame'], 3: ['flame', 'grill'] }, shield: ['flip', 'grill'] },
-  amp: { name: 'AMPZILLA · THE FEEDBACK BEAST', short: 'AMPZILLA', hp: 18000, r: 15, hy: 22, dmg: 19, spd: 26, armor: 0.2, scales: 16,
-    mech: 'pedals', col: '#c08aff',
+  amp: { name: 'AMPZILLA · THE FEEDBACK BEAST', short: 'AMPZILLA', hp: 18000, r: 15, hy: 34, dmg: 19, spd: 26, armor: 0.2, scales: 16,
+    mech: 'pedals', col: '#c08aff', stage: 'spot', stageTip: 'Spotlight! Stand in it to win the crowd',
     tip: 'Find the GAP in the sound waves. Hide behind a pillar from the feedback beam, then hit it while it OVERHEATS!',
     moves: { 1: ['waves', 'notes', 'beam'], 2: ['waves', 'beam'], 3: ['notes', 'beam', 'waves'] }, shield: ['notes'] },
-  wraith: { name: 'THE ESPRESSO WRAITH · DECAF DEMON', short: 'ESPRESSO WRAITH', hp: 24000, r: 12, hy: 26, dmg: 21, spd: 95, armor: 0.2, scales: 24,
-    mech: 'counter', col: '#ffcf8a',
+  wraith: { name: 'THE ESPRESSO WRAITH · DECAF DEMON', short: 'ESPRESSO WRAITH', hp: 24000, r: 12, hy: 34, dmg: 21, spd: 95, armor: 0.2, scales: 24,
+    mech: 'counter', col: '#ffcf8a', stage: 'flood', stageTip: 'Coffee flood! Get on a saucer',
     tip: 'Dash THROUGH its rush at the last moment to COUNTER. Too slow? It crashes after a few rushes anyway.',
     moves: { 1: ['rush', 'beans', 'steam'], 2: ['rush', 'beans'], 3: ['rush', 'steam', 'beans'] }, shield: ['rush'] },
 };
@@ -64,7 +73,8 @@ export function spawnArenaBoss(G) {
   Object.assign(e, { type: 'arena', akey: k, arena: true, boss: true, cfg: c, r: c.r, hy: c.hy, hp, maxHp: hp, dmg: c.dmg * G.heatDmg * 1.25,
     fly: k === 'wraith' ? 12 : 0, elite: false, scale: 1, shoot: 0, xp: 0, lunge: 0, poise: 0, state: 'enter', st: 0, pst: 0, cool: 1.4,
     phase: 1, guard: 'armor', winT: 0, face: Math.PI / 2, n: 0, z: 0, tele: null, behindT: 0, spatCd: 0, ghosts: [] });
-  G.boss = e; G.hz = []; G.arenaS = { pylons: [], pedals: null, immT: 0 };
+  G.boss = e; G.hz = []; G.arenaS = { pylons: [], pedals: null, immT: 0, stT: 4, ponies: [], grease: [], spot: null, flood: null, told: false };
+  e.pup = new Puppet(200, 150); e.debris = [];
   label(G, e);
   UI.banner(`⚔️ ${c.short}`, c.tip, 3800, 'dragon');
   playMusic('boss'); sfx.roar(); G.shake = 8;
@@ -95,7 +105,7 @@ function openWindow(G, e, t, mul, txt, col = '#ffe07a') {
 }
 function startShield(G, e) {
   const c = e.cfg, S = G.arenaS, W = G.world, cx = W.pw / 2, cy = W.ph / 2;
-  e.phase++; e.guard = 'shield'; e.winT = 0; setState(e, 'idle', 1.6); e.lt = 0; e.rushes = 0;
+  e.phase++; shed(G, e); S.ponies = []; S.flood = null; S.spot = null; S.stT = 3; e.guard = 'shield'; e.winT = 0; setState(e, 'idle', 1.6); e.lt = 0; e.rushes = 0;
   G.hz.length = 0; G.ebullets.length = 0; sfx.roar(); G.shake = 10; G.slowT = 0.4;
   UI.banner('🛡️ SHIELDS UP', MECH_TIP[c.mech](c), 3200, 'dragon');
   if (c.mech === 'pylons') {
@@ -121,6 +131,12 @@ function breakShield(G, e) {
   UI.banner('💥 SHIELD BROKEN!', 'Unload everything: ×3 damage!', 2200, 'win');
   G.burst(e.x, e.y - e.hy, 40, '#7ac8ff', 180, 0.9); G.ring(e.x, e.y, 70, '#7ac8ff'); sfx.boom(); G.shake = 12; G.slowT = 0.5;
   G.ult = Math.min(100, G.ult + 35); label(G, e);
+}
+
+// a phase change knocks pieces off him
+function shed(G, e) {
+  const col = { knight: ['#c9d0e0', '#8690a8', '#d0443a'], grill: ['#37323f', '#4e4858', '#b8b2c2'], amp: ['#4a3c34', '#c9a14a', '#2a2632'], wraith: ['#f6f0e6', '#dcd2c6', '#6f3d20'] }[e.akey];
+  for (let i = 0; i < 14; i++) { const a = rand(TAU), v = rand(40, 130); e.debris.push({ x: e.x, y: e.y, z: rand(20, 60), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(60, 190), r: rand(TAU), w: rand(3, 8), h: rand(2, 5), c: pick(col), t: 9 }); }
 }
 
 // a pylon died (from Game.kill)
@@ -150,6 +166,7 @@ export function updateArena(G, e, dt) {
     if (e.winT <= 0) { e.guard = e.guard === 'shield' ? 'shield' : 'armor'; setState(e, 'idle', 0.9); label(G, e); }
   }
   e.spatCd -= dt; e.lt = 0;
+  if (e.state !== 'slam' && e.z > 0) e.z = Math.max(0, e.z - 380 * dt); // a shield or window mid-leap drops him back down
   for (const g of e.ghosts) g.t -= dt;
   if (e.ghosts.length && e.ghosts[0].t <= 0) e.ghosts.shift();
   if (e.state !== 'charge' && e.state !== 'rush' && e.state !== 'slam' && d < e.r + p.r && !p.mv) { // body block (no damage when idle)
@@ -352,13 +369,15 @@ export function updateArenaFx(G, dt) {
     if (on && !h.fired) {
       h.fired = true;
       if (h.k === 'circle') { G.burst(h.x, h.y, h.steam ? 14 : 10, h.col || (h.look === 'burger' ? '#c87a3a' : '#ff8a2a'), 100, 0.5); if (!h.tick) sfx.boom(); }
-      if (h.k === 'stripe') { sfx.boom(); G.shake = Math.max(G.shake, 3); }
+      if (h.k === 'stripe' && h.dmg) { sfx.boom(); G.shake = Math.max(G.shake, 3); }
+      if (h.look === 'burger' && e && e.phase >= 2 && S.grease.length < 8) S.grease.push({ x: h.x, y: h.y, t: 18, burn: 0 });
     }
-    if (on && (!h.hit || h.tick) && hzHit(h, p)) { G.damagePlayer(h.dmg); h.hit = true; }
-    if (on && h.k === 'stripe' && Math.random() < 0.8) G.spark(rand(h.x0, h.x1), rand(h.y0, h.y1), 1, pick(['#ff8a2a', '#ffcf4a']), 30, 0.4, 3, true, -40);
+    if (on && h.dmg && (!h.hit || h.tick) && hzHit(h, p)) { G.damagePlayer(h.dmg); h.hit = true; }
+    if (on && h.k === 'stripe' && h.dmg && Math.random() < 0.8) G.spark(rand(h.x0, h.x1), rand(h.y0, h.y1), 1, pick(['#ff8a2a', '#ffcf4a']), 30, 0.4, 3, true, -40);
     if (on && h.fire && Math.random() < 0.9) for (let k = 0; k < 2; k++) { const a = h.a + rand(-h.sp, h.sp), s = rand(120, 200); G.spark(h.x, h.y - 14, 1, pick(['#ffcf4a', '#ff7a1a', '#ff3a1a']), 0, rand(0.5, 0.7), rand(3, 5), true, 0, Math.cos(a) * s, Math.sin(a) * s); }
     if (h.t >= h.warn + h.act) G.hz.splice(i, 1);
   }
+  if (e && e.arena && !e.dead) updateStage(G, e, dt);
   // the pedal solo: watch the sequence, then stomp it back
   const pd = S.pedals;
   if (pd && e && e.guard === 'shield') {
@@ -379,6 +398,96 @@ export function updateArenaFx(G, dt) {
       pd.on = on;
     }
   }
+}
+// ── the arena joins in (phase 2+) ──
+function updateStage(G, e, dt) {
+  const S = G.arenaS, p = G.p, W = G.world, c = e.cfg, calm = e.guard === 'armor' && e.state !== 'enter' && e.state !== 'dizzy';
+  for (const q of e.debris) { q.t -= dt; if (q.z > 0 || q.vz > 0) { q.vz -= 420 * dt; q.z += q.vz * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 9; if (q.z <= 0) { q.z = 0; q.vz = q.vz < -60 ? -q.vz * 0.35 : 0; q.vx *= 0.5; q.vy *= 0.5; } } }
+  if (e.debris.length && e.debris[0].t <= 0) e.debris.shift();
+  if (e.phase < 2) return;
+  if (calm) S.stT -= dt;
+  const due = calm && S.stT <= 0, tell = () => { if (!S.told) { S.told = true; UI.toast(c.stageTip); } };
+  if (c.stage === 'pony') {
+    if (due) {
+      S.stT = e.phase > 2 ? 5.5 : 7.5; tell();
+      for (let k = 0; k < e.phase - 1; k++) {
+        const y = clamp(p.y + (k ? (p.y > W.ph / 2 ? -1 : 1) * 56 : 0), 5 * TS, W.ph - 5 * TS), dir = Math.random() < 0.5 ? 1 : -1; // lane 1 is yours, lane 2 the way you would dodge
+        let x0 = W.pw / 2, x1 = W.pw / 2; while (x0 > 0 && W.idx(x0 - 8, y) >= 0 && (floorAt(G, x0 - 8, y) || x0 > W.pw * 0.25)) x0 -= 8; while (x1 < W.pw && W.idx(x1 + 8, y) >= 0 && (floorAt(G, x1 + 8, y) || x1 < W.pw * 0.75)) x1 += 8;
+        hz(G, { k: 'stripe', x0, x1, y0: y - 9, y1: y + 9, warn: 1.25 + k * 0.35, act: 0.02, dmg: 0, col: '#ffd24c' });
+        S.ponies.push({ x: dir > 0 ? x0 : x1, y, dir, end: dir > 0 ? x1 : x0, wait: 1.25 + k * 0.35, z: 0 });
+      }
+      sfx.roar();
+    }
+    for (const q of S.ponies) {
+      if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) { G.burst(q.x, q.y - 8, 16, '#c8b090', 110, 0.5); sfx.dash(); } continue; }
+      q.x += q.dir * 400 * dt; q.z += ((floorAt(G, q.x + q.dir * 22, q.y) ? 0 : 26) - q.z) * Math.min(1, dt * 14); // hops the pillars
+      if (Math.random() < 0.7) G.spark(q.x - q.dir * 14, q.y, 1, '#c8b090', 30, 0.4, 3, false);
+      if (!q.hit && !p.jump && Math.abs(p.x - q.x - q.dir * 14) < 20 && Math.abs(p.y - q.y) < 12) { q.hit = true; G.damagePlayer(e.dmg); }
+      if (!q.bonk && e.guard === 'armor' && e.z < 12 && Math.abs(e.x - q.x - q.dir * 14) < 24 && Math.abs(e.y - q.y) < 18) { q.bonk = true; G.stop(0.09); G.shake = 10; sfx.boom(); G.burst(e.x, e.y - 24, 26, '#e0e4ec', 150, 0.7); openWindow(G, e, 4, 2, 'FRIENDLY FIRE!', '#ffd24c'); }
+    }
+    S.ponies = S.ponies.filter((q) => (q.end - q.x) * q.dir > 0);
+  } else if (c.stage === 'grease') {
+    const fire = G.hz.filter((h) => h.t >= h.warn && h.t < h.warn + h.act && (h.fire || (h.k === 'stripe' && h.dmg)));
+    for (const q of S.grease) {
+      q.t -= dt; const under = Math.hypot(e.x - q.x, e.y - q.y) < 26; tell();
+      if (q.burn <= 0 && fire.some((h) => (h.fire && under) || hzHit(h, q))) { q.burn = 3.2; G.burst(q.x, q.y, 16, '#ff8a2a', 90, 0.6); sfx.boom(); }
+      if (q.burn > 0) {
+        q.burn -= dt; if (q.burn <= 0) q.t = 0;
+        if (Math.random() < 0.6) G.spark(q.x + rand(-14, 14), q.y + rand(-6, 6), 1, pick(['#ffcf4a', '#ff7a1a']), 14, 0.5, 4, true, -60);
+        if (!p.jump && Math.hypot(p.x - q.x, (p.y - q.y) * 1.5) < 19) G.damagePlayer(e.dmg * 0.45);
+        if (under && e.guard === 'armor') { G.stop(0.08); G.shake = 9; openWindow(G, e, 4, 2, 'GREASE FIRE!', '#ff9a3a'); }
+      }
+    }
+    S.grease = S.grease.filter((q) => q.t > 0);
+  } else if (c.stage === 'spot') {
+    if (due && !S.spot) { const [x, y] = spot(G, p.x, p.y, 90, 170); S.spot = { x, y, tx: x, ty: y, k: 0, a: 0 }; tell(); }
+    const q = S.spot; if (!q) return;
+    q.a = Math.min(1, q.a + dt * 3);
+    if (Math.hypot(q.tx - q.x, q.ty - q.y) < 6) [q.tx, q.ty] = spot(G, q.x, q.y, 60, 150);
+    const a = Math.atan2(q.ty - q.y, q.tx - q.x), v = 26 + e.phase * 8; q.x += Math.cos(a) * v * dt; q.y += Math.sin(a) * v * dt;
+    const inn = Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 34; q.k = clamp(q.k + (inn ? dt / 4.2 : -dt / 12), 0, 1);
+    if (inn && Math.random() < 0.12) G.note(q.x + rand(-20, 20), q.y - 14);
+    if (q.k >= 1 && e.guard === 'armor') { S.spot = null; S.stT = 9; G.ult = Math.min(100, G.ult + 20); openWindow(G, e, 4.2, 2.2, 'CROWD GOES WILD!', '#ffd24c'); G.burst(p.x, p.y - 20, 40, '#ffd24c', 170, 0.9); }
+  } else if (c.stage === 'flood') {
+    if (due && e.state === 'idle' && !S.flood) {
+      S.stT = e.phase > 2 ? 10 : 13; tell(); sfx.rage();
+      S.flood = { t: 0, warn: 2.3, act: 1.8, wet: false, safe: [0, 1, 2].map((k) => spot(G, p.x, p.y, 40 + k * 35, 90 + k * 45)) };
+    }
+    const q = S.flood; if (!q) return;
+    q.t += dt; const dry = p.jump || q.safe.some(([x, y]) => Math.hypot(p.x - x, (p.y - y) * 1.4) < 27);
+    if (q.t > q.warn && !dry) { if (!q.wet) { q.wet = true; G.text(p.x, p.y - 30, 0, '#ffb07a', true, 'HOT HOT HOT!'); } G.damagePlayer(e.dmg * 0.4); }
+    if (q.t > q.warn + q.act) { S.flood = null; if (!q.wet && e.guard === 'armor') openWindow(G, e, 3.2, 1.8, 'DRAINED!', '#ffcf8a'); }
+  }
+}
+const CELL = 8; // stage effects are drawn in chunky 2px steps so they sit with the pixel art
+function drawStage(G, ctx, t) {
+  const S = G.arenaS, e = G.boss, W = G.world; if (!e || !e.debris) return;
+  const q = S.flood;
+  if (q) {
+    const k = clamp(q.t / q.warn, 0, 1), on = q.t > q.warn, out = on ? clamp((q.warn + q.act - q.t) / 0.4, 0, 1) : 1;
+    ctx.globalAlpha = (on ? 0.92 : 0.2 + 0.25 * k) * out;
+    const x0 = Math.max(0, Math.floor((G.p.x - 440) / CELL) * CELL), x1 = Math.min(W.pw, G.p.x + 440), y0 = Math.max(0, Math.floor((G.p.y - 260) / CELL) * CELL), y1 = Math.min(W.ph, G.p.y + 260);
+    for (let y = y0; y < y1; y += CELL) for (let x = x0; x < x1; x += CELL) { // it seeps in from the walls, then covers everything
+      if (!floorAt(G, x + 4, y + 4)) continue;
+      const edge = Math.hypot((x - W.pw / 2) / (W.pw / 2), (y - W.ph / 2) / (W.ph / 2)), wv = Math.sin(x * 0.04 + y * 0.025 + t * 3) + Math.sin(y * 0.09 - x * 0.017 - t * 2.4);
+      if (!on && edge < 1.02 - k * 1.1 + wv * 0.03) continue;
+      ctx.fillStyle = wv > 1.2 ? '#c8905a' : wv > 0.3 ? '#7a4424' : '#5a2f18'; ctx.fillRect(x, y, CELL, CELL);
+    }
+    ctx.globalAlpha = 1;
+    for (const [x, y] of q.safe) { E(ctx, x, y + 3, 30, 19, '#1d1420'); E(ctx, x, y + 1, 29, 18, '#cfc4b8'); E(ctx, x, y, 28, 17, '#f6f0e6'); E(ctx, x, y, 22, 12.5, '#4390f2'); E(ctx, x, y, 20, 11, '#fffaf2'); E(ctx, x, y + 1, 11, 6, '#dcd2c6'); if (!on && Math.sin(t * 10) > 0) { ctx.strokeStyle = '#7affa0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 32, 20, 0, 0, TAU); ctx.stroke(); } }
+  }
+  for (const o of S.grease) {
+    const a = Math.min(1, o.t), w = 18 + Math.sin(o.x) * 3; ctx.globalAlpha = a * 0.85; E(ctx, o.x, o.y, w, 11, o.burn > 0 ? '#a83a10' : '#3a2a14'); E(ctx, o.x + 9, o.y + 5, 8, 5, o.burn > 0 ? '#a83a10' : '#3a2a14'); E(ctx, o.x - 2, o.y - 1, w - 5, 7, o.burn > 0 ? '#ff8a2a' : '#6a4e20'); E(ctx, o.x - 6, o.y - 4, 5, 1.6, o.burn > 0 ? '#ffeeb0' : '#e0c070'); ctx.globalAlpha = 1;
+    if (o.burn > 0) for (let i = 0; i < 4; i++) drawIcon(ctx, '🔥', o.x - 12 + i * 8, o.y + 2 + (i % 2) * 4, 11 + ((t * 8 + i) % 2 | 0) * 3);
+  }
+  const s = S.spot;
+  if (s) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = s.a;
+    P(ctx, [s.x - 8, s.y - 220, s.x + 8, s.y - 220, s.x + 34, s.y, s.x - 34, s.y], 'rgba(255,225,140,.09)'); E(ctx, s.x, s.y, 34, 24, 'rgba(255,225,140,.22)'); E(ctx, s.x, s.y, 26, 18, 'rgba(255,240,190,.16)');
+    ctx.globalCompositeOperation = 'source-over'; ctx.lineWidth = 3; ctx.strokeStyle = '#1d1420'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 26, 0, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#ffd24c'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 26, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.01, s.k)); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for (const d of e.debris) { if (d.t < 2 && Math.sin(d.t * 20) < 0) continue; ctx.save(); ctx.translate(Math.round(d.x), Math.round(d.y - d.z)); ctx.rotate(d.z > 0 ? d.r : 0); R(ctx, -d.w / 2 - 1, -d.h / 2 - 1, d.w + 2, d.h + 2, '#1d1420'); R(ctx, -d.w / 2, -d.h / 2, d.w, d.h, d.c); ctx.restore(); }
+  for (const o of S.ponies) if (o.wait <= 0) ART.pony(ctx, o.x, o.y - o.z, o.dir, t);
 }
 function hzHit(h, p) {
   if (p.jump) return false; // airborne over it
@@ -409,6 +518,7 @@ function shape(ctx, h, k) { // path for a hazard; k scales circles/cones while t
 export function drawArenaGround(G, ctx) {
   const t = G.time, e = G.boss, S = G.arenaS;
   if (!G.hz) return;
+  drawStage(G, ctx, t);
   // the golem's soft spot: a gold half-moon behind it
   if (e && e.akey === 'grill' && e.guard === 'armor' && e.state !== 'dizzy') {
     ctx.globalAlpha = 0.18 + Math.sin(t * 5) * 0.06; ctx.fillStyle = '#ffd84a';
@@ -421,7 +531,7 @@ export function drawArenaGround(G, ctx) {
     R(ctx, q.x - 9, y - 7, 18, 13, '#111'); R(ctx, q.x - 8, y - 8, 16, 12, lit ? '#fff' : q.col); R(ctx, q.x - 8, y - 8, 16, 2, '#ffffff66');
     R(ctx, q.x - 5, y - 3, 10, 5, '#222'); R(ctx, q.x - 4, y - 2, 8, 3, '#555'); E(ctx, q.x, y - 6, 1.5, 1.5, lit ? '#fff' : '#300');
     R(ctx, q.x - 7, y - 10, 2, 2, '#ddd'); R(ctx, q.x + 5, y - 10, 2, 2, '#ddd');
-    if (S.pedals.mode === 'input') { ctx.fillStyle = '#fff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), q.x, y + 14); }
+    if (S.pedals.mode === 'input') { ctx.fillStyle = '#fff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, String(i + 1), q.x, y + 14); }
   }
   // hazards: fill up while warning, flash when they go off
   const all = e && e.tele ? [...G.hz, e.tele] : G.hz;
@@ -467,90 +577,33 @@ function drawBurger(ctx, x, y, a) {
 }
 
 export function drawArenaBoss(G, ctx, e, t) {
-  const k = e.akey, x = e.x, y = e.y - e.z - (e.fly ? e.fly + Math.sin(t * 4) * 2 : 0), fl = e.flash > 0.05, flip = Math.cos(e.face) < 0;
-  const wob = e.state === 'dizzy' ? Math.sin(t * 8) * 2 : 0;
-  // halo for windows
-  if (e.guard === 'open' || e.guard === 'break') { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = e.guard === 'break' ? `rgba(120,200,255,${0.25 + Math.sin(t * 10) * 0.1})` : `rgba(255,220,90,${0.2 + Math.sin(t * 10) * 0.08})`; ctx.beginPath(); ctx.arc(x, y - e.hy, 30, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
-  if (e.enraged) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.15)'; ctx.beginPath(); ctx.arc(x, y - e.hy, 34, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
-  for (const g of e.ghosts) { ctx.globalAlpha = Math.max(0, g.t * 2); drawWraith(ctx, g.x, g.y - e.fly, t, flip, false, true); }
+  const k = e.akey, x = e.x, y = e.y - e.z - (e.fly ? e.fly + Math.sin(t * 4) * 2 : 0), top = ART.TOP[k], mid = y - top / 2, f = Math.cos(e.face) < 0 ? -1 : 1;
+  const open = e.guard === 'open' || e.guard === 'break', hot = e.guard === 'break' ? '#7ac8ff' : '#ffe07a';
+  const glow = (c, r) => { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, mid, r, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; };
+  if (open) glow(e.guard === 'break' ? `rgba(120,200,255,${0.16 + Math.sin(t * 10) * 0.06})` : `rgba(255,220,90,${0.14 + Math.sin(t * 10) * 0.05})`, top * 0.62);
+  if (e.enraged) glow('rgba(255,60,20,0.14)', top * 0.66);
+  for (const g of e.ghosts) { const c = e.pup.out; ctx.globalAlpha = Math.max(0, g.t * 1.6); ctx.drawImage(c, Math.round(g.x - e.pup.ox), Math.round(g.y - e.fly - e.pup.oy)); }
   ctx.globalAlpha = 1;
-  ctx.save(); ctx.translate(x + wob, y);
-  if (k === 'knight') drawKnight(ctx, t, e, flip, fl);
-  else if (k === 'grill') drawGrill(ctx, t, e, fl);
-  else if (k === 'amp') drawAmp(ctx, t, e, fl);
-  else drawWraith(ctx, 0, 0, t, flip, fl);
-  ctx.restore();
-  if (e.state === 'dizzy' && e.guard !== 'shield') for (let i = 0; i < 3; i++) { const a = t * 5 + (i * TAU) / 3; ctx.fillStyle = e.guard === 'break' ? '#7ac8ff' : '#ffe07a'; ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', x + Math.cos(a) * 14, y - e.hy * 2 - 6 + Math.sin(a) * 4); }
-  if (e.guard === 'shield') { // hex-ish bubble
-    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(120,200,255,${0.6 + Math.sin(t * 6) * 0.2})`; ctx.fillStyle = 'rgba(80,160,255,0.12)'; ctx.lineWidth = 2;
-    ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = (i * TAU) / 6 + t * 0.6; ctx.lineTo(x + Math.cos(a) * 30, y - e.hy + Math.sin(a) * 30); } ctx.fill(); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+  const g = e.pup.begin(e, t);
+  if (e.flash > 0.05 && !e.hitP) { e.pup.kick('lean', 1.2); e.pup.kick('tilt', 0.8); e.pup.kick('head', 2.5); e.pup.kick('hat', 2.5); e.pup.kick('slosh', 26); } e.hitP = e.flash > 0.05; // parts rattle on every hit
+  const sq = ART[k](e.pup, g, t, e, f) || {};
+  const rim = e.guard === 'shield' ? ['#7ac8ff', 0.9] : open ? [hot, 0.55 + Math.sin(t * 12) * 0.35] : e.tele || (e.state === 'spin' && e.st < 0.75) ? ['#ff5a3a', 0.5 + Math.sin(t * 24) * 0.4] : null;
+  e.pup.finish(ctx, x, y, { flash: e.flash > 0.05, rim, ...sq });
+  if (e.state === 'dizzy' && e.guard !== 'shield') for (let i = 0; i < 3; i++) { const a = t * 5 + (i * TAU) / 3; drawIcon(ctx, '⭐', x + Math.cos(a) * 20, y - top + 8 + Math.sin(a) * 5, 10); }
+  if (e.guard === 'shield') { // hex bubble
+    const r = top * 0.62; ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(120,200,255,${0.6 + Math.sin(t * 6) * 0.2})`; ctx.fillStyle = 'rgba(80,160,255,0.1)'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = (i * TAU) / 6 + t * 0.6; ctx.lineTo(x + Math.cos(a) * r, mid + Math.sin(a) * r); } ctx.fill(); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
   }
-  if (e.guard === 'open' || e.guard === 'break') { ctx.fillStyle = e.guard === 'break' ? '#7ac8ff' : '#ffe07a'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`×${e.guard === 'break' ? 3 : e.winMul}  ${Math.ceil(e.winT)}s`, x, y - e.hy * 2 - 16); }
-  if (k === 'amp' && e.guard === 'open' && Math.random() < 0.4) G.spark(x + rand(-14, 14), y - 40, 1, '#ddd', 20, 0.8, 3, false, -30);
-}
-function drawKnight(ctx, t, e, flip, fl) {
-  const s = flip ? -1 : 1, step = e.state === 'idle' ? Math.sin(t * 8) * 2 : 0, lean = e.lt ? 4 : 0, W = (c) => (fl ? '#fff' : c);
-  ctx.scale(s, 1);
-  R(ctx, -7, -8 + step, 5, 8 - step, W('#7a8090')); R(ctx, 2, -8 - step, 5, 8 + step, W('#7a8090')); R(ctx, -8, -2, 7, 2, W('#3a3a44')); R(ctx, 1, -2, 7, 2, W('#3a3a44'));
-  ctx.save(); ctx.translate(lean, 0); ctx.rotate(lean * 0.03);
-  R(ctx, -9, -26, 18, 19, W('#aab2c4')); R(ctx, -9, -26, 18, 3, W('#d8deea')); R(ctx, -9, -17, 18, 2, W('#7a8090')); R(ctx, 6, -26, 3, 19, W('#8a92a4')); // tin-can body
-  R(ctx, -7, -40, 14, 14, W('#c0c8d8')); R(ctx, -7, -40, 14, 2, W('#e8eef8')); R(ctx, -2, -35, 10, 3, '#111'); // helmet + visor
-  R(ctx, 0, -34, 2, 1, e.state === 'dizzy' ? '#ffe07a' : '#ff3a2a'); R(ctx, 4, -34, 2, 1, e.state === 'dizzy' ? '#ffe07a' : '#ff3a2a');
-  P(ctx, [-4, -40, -9, -50, 2, -44, 6, -52, 4, -40], W('#e0303a')); // plume
-  R(ctx, -14, -28, 7, 14, W('#3a5ab0')); R(ctx, -13, -27, 5, 12, W('#4a7ae0')); R(ctx, -11, -24, 1, 6, '#ffd84a'); R(ctx, -13, -21, 5, 1, '#ffd84a'); // shield
-  const sw = e.state === 'spin' && e.st > 0.75 ? t * 20 : e.lt ? -0.2 : 0.6 + Math.sin(t * 3) * 0.1;
-  ctx.save(); ctx.translate(9, -20); ctx.rotate(sw); R(ctx, 0, -1, 4, 3, W('#6a4a20')); R(ctx, 4, -3, 2, 7, W('#c9a14a')); R(ctx, 6, -1, 20, 3, W('#e8eef8')); R(ctx, 6, -1, 20, 1, '#fff'); ctx.restore();
-  ctx.restore();
-}
-function drawGrill(ctx, t, e, fl) {
-  const W = (c) => (fl ? '#fff' : c), fx = Math.cos(e.face), fy = Math.sin(e.face), front = fy > -0.35, hot = e.state === 'flame' && e.st > 0.8;
-  R(ctx, -11, -6, 2, 6, W('#2a2a2a')); R(ctx, 9, -6, 2, 6, W('#2a2a2a')); R(ctx, -1, -5, 2, 5, W('#2a2a2a'));
-  E(ctx, 0, -18, 17, 13, W('#222428')); E(ctx, 0, -21, 15, 10, W('#34363c')); E(ctx, -5, -26, 5, 3, '#ffffff22'); // kettle body
-  E(ctx, 0, -31, 14, 4, W('#1a1a1c')); R(ctx, -1, -37, 2, 5, W('#888')); E(ctx, 0, -38, 3, 2, W('#aaa'));
-  // chef hat
-  R(ctx, -7, -46, 14, 8, W('#f4f4f4')); E(ctx, -5, -48, 5, 4, W('#fff')); E(ctx, 4, -49, 6, 5, W('#fff')); R(ctx, -7, -40, 14, 2, W('#d8d8d8'));
-  const ox = fx * 6;
-  if (front) { // glowing mouth grate + eyes
-    R(ctx, ox - 8, -18, 16, 8, hot ? '#ffcf4a' : '#ff6a1a'); for (let i = 0; i < 4; i++) R(ctx, ox - 8 + i * 4, -18, 1, 8, '#2a1208');
-    R(ctx, ox - 7, -27, 4, 3, '#ffcf4a'); R(ctx, ox + 3, -27, 4, 3, '#ffcf4a'); R(ctx, ox - 6, -26, 2, 2, '#111'); R(ctx, ox + 4, -26, 2, 2, '#111');
-    R(ctx, ox - 8, -29, 5, 1, '#111'); R(ctx, ox + 3, -29, 5, 1, '#111');
-  }
-  if (!front || Math.abs(fx) > 0.5) { const bx = -fx * 9; E(ctx, bx, -20, 5, 6, `rgba(255,${150 + Math.sin(t * 8) * 60 | 0},40,0.95)`); for (let i = -1; i <= 1; i++) R(ctx, bx - 4, -21 + i * 3, 8, 1, '#5a2a08'); } // the weak spot
-  // arms: spatula + tongs
-  ctx.save(); ctx.translate(14, -20); ctx.rotate(e.state === 'spatula' ? -1.5 + e.st * 6 : Math.sin(t * 3) * 0.3); R(ctx, 0, 0, 10, 2, W('#888')); R(ctx, 9, -3, 6, 8, W('#c8c8d0')); ctx.restore();
-  ctx.save(); ctx.translate(-14, -20); ctx.rotate(Math.PI + Math.sin(t * 3 + 1) * 0.3); R(ctx, 0, -1, 11, 1, W('#888')); R(ctx, 0, 1, 11, 1, W('#888')); ctx.restore();
-  if (Math.random() < 0.15) { /* smoke */ ctx.fillStyle = '#ffffff33'; ctx.beginPath(); ctx.arc(rand(-4, 4), -54 - rand(8), 3, 0, TAU); ctx.fill(); }
-}
-function drawAmp(ctx, t, e, fl) {
-  const W = (c) => (fl ? '#fff' : c), hot = e.guard === 'open', bump = e.state === 'notes' || e.state === 'waves' ? Math.abs(Math.sin(t * 16)) * 2 : 0;
-  R(ctx, -14, -4, 4, 4, W('#222')); R(ctx, 10, -4, 4, 4, W('#222')); // legs
-  R(ctx, -17, -44 - bump, 34, 40 + bump, W(hot ? '#5a1a14' : '#1c1c20')); R(ctx, -17, -44 - bump, 34, 2, '#ffffff33');
-  R(ctx, -15, -36 - bump, 30, 30, W('#2e2a26')); for (let yy = -36; yy < -6; yy += 3) R(ctx, -15, yy - bump, 30, 1, '#00000055');
-  R(ctx, -17, -44 - bump, 34, 8, W('#c9a14a')); for (let i = 0; i < 5; i++) E(ctx, -12 + i * 6, -40 - bump, 1.6, 1.6, '#222'); // control panel
-  const pulse = 1 + (e.state === 'waves' || e.state === 'notes' ? Math.sin(t * 20) * 0.15 : 0);
-  for (const cx of [-7, 7]) { E(ctx, cx, -20 - bump, 6 * pulse, 6 * pulse, W('#111')); E(ctx, cx, -20 - bump, 4 * pulse, 4 * pulse, W('#3a3a3a')); E(ctx, cx, -20 - bump, 1.8, 1.8, e.state === 'beam' || hot ? '#ff5a3a' : '#c08aff'); } // speaker eyes
-  R(ctx, -12, -29 - bump, 8, 2, '#111'); R(ctx, 4, -29 - bump, 8, 2, '#111'); // angry brows
-  R(ctx, -5, -10 - bump, 10, 3, '#c9a14a'); ctx.fillStyle = '#111'; ctx.font = 'bold 3px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AMP', 0, -7.6 - bump);
-  R(ctx, 17, -30, 6, 2, W('#333')); R(ctx, 22, -30, 2, 26, W('#333')); // cable tail
-}
-function drawWraith(ctx, x, y, t, flip, fl, ghost) {
-  const W = (c) => (ghost ? '#6a3a8a' : fl ? '#fff' : c), a0 = ctx.globalAlpha;
-  ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
-  for (let i = 0; i < 4; i++) E(ctx, Math.sin(t * 6 + i) * 3, -2 - i * 4, 6 - i, 3, W('#3a2a4a')); // steam tail
-  R(ctx, -9, -30, 18, 16, W('#f0ece4')); E(ctx, 0, -14, 9, 3, W('#d8d2c8')); R(ctx, -9, -30, 18, 2, W('#ffffff'));
-  E(ctx, 0, -30, 9, 3, W('#5a3218')); E(ctx, 2, -31, 4, 1, W('#8a5a30')); // coffee
-  ctx.strokeStyle = W('#f0ece4'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(11, -22, 5, -1.3, 1.3); ctx.stroke(); // handle
-  R(ctx, -6, -25, 4, 3, '#2a0a2a'); R(ctx, 2, -25, 4, 3, '#2a0a2a'); R(ctx, -5, -24, 1, 1, '#ff5aff'); R(ctx, 3, -24, 1, 1, '#ff5aff'); R(ctx, -3, -19, 6, 1, '#2a0a2a');
-  if (!ghost) for (let i = 0; i < 3; i++) { ctx.globalAlpha = a0 * 0.6 * (0.5 + 0.5 * Math.sin(t * 4 + i)); E(ctx, -4 + i * 4, -36 - ((t * 10 + i * 5) % 10), 1.5, 2.5, '#ffffff'); }
-  ctx.globalAlpha = a0;
-  ctx.restore();
+  if (open) { ctx.fillStyle = hot; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, `×${e.guard === 'break' ? 3 : e.winMul}  ${Math.ceil(e.winT)}s`, x, y - top - 6); }
+  if (k === 'amp' && e.guard === 'open' && Math.random() < 0.4) G.spark(x + rand(-14, 14), y - top + 6, 1, '#ddd', 20, 0.8, 3, false, -30);
+  if (k === 'grill' && Math.random() < 0.12) G.spark(x + rand(-8, 8), y - top + 8, 1, '#8a8494', 10, 0.9, 3, false, -26);
 }
 export function drawPylon(G, ctx, e, t) {
   const x = e.x, y = e.y, fl = e.flash > 0;
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${0.2 + Math.sin(t * 5 + e.id) * 0.08})`; ctx.beginPath(); ctx.ellipse(x, y, 14, 6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
   if (e.pylon === 'tank') {
     R(ctx, x - 6, y - 20, 12, 20, fl ? '#fff' : '#d83a2a'); E(ctx, x, y - 20, 6, 3, fl ? '#fff' : '#e85a4a'); R(ctx, x - 6, y - 12, 12, 2, '#fff'); R(ctx, x - 2, y - 26, 4, 4, '#888'); R(ctx, x - 6, y - 20, 2, 20, '#ffffff33');
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('GAS', x, y - 5);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; itext(ctx, 'GAS', x, y - 5);
   } else {
     R(ctx, x - 1, y - 30, 2, 30, '#5a3a20'); R(ctx, x + 1, y - 29, 12, 9, fl ? '#fff' : '#3a5ab0'); R(ctx, x + 4, y - 27, 6, 5, '#ffd84a'); R(ctx, x + 6, y - 26, 2, 3, '#3a5ab0');
     E(ctx, x, y - 32, 3, 3, `hsl(${200 + Math.sin(t * 6) * 20},100%,70%)`);
