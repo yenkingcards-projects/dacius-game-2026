@@ -1599,13 +1599,13 @@ export class Game {
       const ids = new Set(), L2 = 300; for (let k = 1; k <= 15; k++) this.meleeHit(p.x + ca * k * 20, p.y + sa * k * 20, 16, p.baseDmg * 14, 90, { ids, crit: true });
       this.bolts.push({ pts: [[p.x + ca * 10, p.y - 11 + sa * 10], [p.x + ca * L2, p.y - 11 + sa * L2]], t: 0.3, c: (W.bullet && W.bullet.col) || '#9aff9a' }); p.aim = a; p.muzzle = 0.2; this.shake = 6; sfx.boom();
     } else if (sk === 'grenade') { const ts = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 220); for (let k = 0; k < 3; k++) { const e = ts[(Math.random() * ts.length) | 0]; const tx = e ? e.x : p.x + ca * 90, ty = e ? e.y : p.y + sa * 90; this.nades.push({ sx: p.x, sy: p.y - 14, tx: tx + rand(-10, 10), ty: ty + rand(-10, 10), t: 0, dur: 0.55, dmg: p.baseDmg * 9 }); } sfx.dash(); }
-    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 4, 2.5); this.text(p.x, p.y - 44, 0, '#fff', true, '📝 POP QUIZ!'); }
+    else if (sk === 'stun') { this.clap(140 * p.area, p.baseDmg * 4, 2.5); if (W.spec.shout) this.text(p.x, p.y - 44, 0, '#fff', true, W.spec.shout); }
     else if (sk === 'spin') { const R2 = 56 * p.area; this.meleeHit(p.x, p.y, R2, p.baseDmg * 7, 170, { crit: true }); this.ring(p.x, p.y, R2, this.bladeCol()); p.spin = 0.35; this.shake = 4; sfx.smash(); }
-    else if (sk === 'buckshot') {
-      p.aim = a;
-      for (let k = 0; k < 14; k++) this.bullet(p.x + ca * 14, p.y - 11 + sa * 14, a + rand(-0.42, 0.42), 2.6, p.zs);
-      this.near(p.x, p.y, 60, (e) => { if (Math.hypot(e.x - p.x, e.y - p.y) < 60 && Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), a)) < 0.6) { e.kx += ca * 220; e.ky += sa * 220; } });
-      p.muzzle = 0.18; this.shake = 5; sfx.boom();
+    else if (sk === 'stomp') { // Dacius's Tantrum Stomp: a rage-red shockwave that knocks back, dazes, and tops up rage
+      const R2 = 92 * p.area; this.clap(R2, p.baseDmg * 5, 0.9, true); this.ring(p.x, p.y, R2, '#ff5a2a'); this.ring(p.x, p.y, R2 * 0.6, '#ffcf4a');
+      this.near(p.x, p.y, R2, (e) => { if (e.boss) return; const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (d < R2 + e.r) { e.kx += (e.x - p.x) / d * 240; e.ky += (e.y - p.y) / d * 240; } });
+      if (!this.rageOn) this.rage = Math.min(100, this.rage + 15);
+      this.burst(p.x, p.y, 16, '#ff8a3a', 140, 0.5); this.shake = 7; sfx.smash();
     } else if (sk === 'uppercut') {
       const ids = new Set();
       p.mv = { vx: ca * 330, vy: sa * 330, t: 0.2, tick: () => { this.meleeHit(p.x, p.y, 14, p.baseDmg * 3, 120, { ids, quiet: true }); this.spark(p.x - ca * 8, p.y - 8, 2, '#ff8a3a', 30, 0.3, 3, true); },

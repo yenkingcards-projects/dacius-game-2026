@@ -28,15 +28,15 @@ export const CHARACTERS = {
   dacius: {
     blurb: 'Minigun, fists, hammer. Rage builds fast.',
     name: 'Dacius Rage', short: 'Dacius', icon: '🔥', color: '#ff4a1a',
-    tagline: 'The original. Red plate, a minigun named Gerald, and a temper that sets Hell on fire.',
+    tagline: 'The original. Red plate, a minigun named Gerald, and a big heart that runs on rage. Mess with his ducks and he gets FIRED UP.',
     look: { a: '#b8241a', aHi: '#ec4a36', aLo: '#7a140c', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#2a1610', hairHi: '#55301c', hairStyle: 'short', beard: 'stub', stub: '#9a6a52', emblem: 'flame', shirt: '#ff8fb0', shirt2: '#f2efe6', boots: '#2a1a1c' },
     royals: { queen: { name: 'Queen <span class="scr">L</span>', title: 'Queen L', hair: '#f4d35e', dress: '#5b7fd6' }, princesses: [{ name: 'Princess <span class="scr">A</span>', hair: '#d2401f', dress: '#e86aa8' }] },
     words: { currency: { one: 'dragon scale', many: 'dragon scales', icon: '🐲' }, collect: { one: 'golden duck', many: 'golden ducks', icon: '🐤' }, foe: { one: 'demon', many: 'demons' }, hub: 'garden', hell: 'Hell', chaser: 'Golden Demon' },
     modes: { hell: 'Hell Run', golden: 'Golden Chase', dragons: 'Dragon Gauntlet' },
     hub: { style: 'garden' },
     weapons: ['minigun', 'fists', 'hammer'], trees: ['lead', 'wrath', 'fire'],
-    power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Double damage, 1.5× attack speed and a burning aura.' },
-    perk: { name: 'Hot Head', icon: '🔥', desc: 'Rage builds 15% faster. The rage aura scorches everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
+    power: { kind: 'rage', name: 'RAGE', icon: '💢', desc: 'Get FIRED UP: double damage, 1.5× attack speed and a warm glowing aura.' },
+    perk: { name: 'Fired Up', icon: '🔥', desc: 'Rage builds 15% faster. While raging, a warm glow toasts everything close.', apply: (G, p) => { p.rageGain *= 1.15; } },
     story: {},
   },
 

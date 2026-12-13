@@ -141,7 +141,7 @@ export class HellCut extends Scene {
     ctx.restore();
     const by = gy - 38 * sc;
     if (t < 3.1) this.bubble(ctx, x + 4 * sc, by, 'Ahh… ahh… here we go again.', 1.75, 18);
-    else this.bubble(ctx, x + 4 * sc, by + jump, 'Time to punch some demons in the face.', 3.15, 26, 0.6, '#b8241a');
+    else this.bubble(ctx, x + 4 * sc, by + jump, 'Time to get FIRED UP and bring my ducks home!', 3.15, 26, 0.6, '#b8241a');
     this.end(ctx);
   }
 }

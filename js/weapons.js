@@ -5,7 +5,7 @@
 //   draw: gun | gun2 | fists | scissors | hammer | saber | toss  (how it's held, drawPlayer)
 //   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball, col, bounce }
 //   fists/scissors: rate, cone, dmg. saber: blade colour, red: upgrades to a red blade at hero level 12
-//   spec { name, icon, cd, desc, kind: buckshot|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
+//   spec { name, icon, cd, desc, shout (stun only), kind: stomp|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
 //   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce|storm, drop: sprite for rain }
 //   zap: hits can arc lightning to nearby foes. reach: saber reach multiplier (big blades). len: drawn blade length
 //   shop: { cost } = traded for currency at the Trading Post (hub). Any hero can use a shop weapon once it's owned.
@@ -19,7 +19,7 @@ export const WEAPONS = {
     name: 'Gerald the Minigun', icon: '🔫', color: '#ffb02e', kind: 'gun', draw: 'gun',
     desc: 'Long range. Aims itself. Every bullet card makes it scarier.',
     base: () => {},
-    spec: { name: 'Buckshot Blast', icon: '💥', cd: 5, kind: 'buckshot', desc: 'A wide shotgun cone of heavy pellets' },
+    spec: { name: 'Tantrum Stomp', icon: '💢', cd: 5, kind: 'stomp', desc: 'Stomp so hard the ground pops: demons nearby get knocked back and dizzy, and your rage meter fills up' },
     ult: { name: 'Duck Airstrike', icon: '🦆', kind: 'rain', desc: 'Explosive rubber ducks rain on every demon nearby' },
   },
   fists: {
@@ -43,7 +43,7 @@ export const WEAPONS = {
     name: 'Clap Cannon', icon: '🙌', color: '#5a9aff', kind: 'gun', draw: 'gun', gun: { len: 0.85, body: '#1e3a7a', band: '#7ab0ff' }, bullet: { col: '#9ad0ff', w: 3 },
     desc: 'Fires rolled-up claps. Slower than Gerald, but every shot punches through two swamp beasts.',
     base: (p) => { p.fireRate *= 0.75; p.baseDmg *= 1.35; p.pierce += 1; },
-    spec: { name: 'Thunder Clap', icon: '👏', cd: 6, kind: 'stun', desc: 'One giant clap: everything nearby is stunned for 2.5s' },
+    spec: { name: 'Thunder Clap', icon: '👏', cd: 6, kind: 'stun', shout: '👏 CLAP!', desc: 'One giant clap: everything nearby is stunned for 2.5s' },
     ult: { name: 'Standing Ovation', icon: '🌩️', kind: 'storm', desc: 'The crowd goes wild: lightning strikes everything nearby' },
   },
   knuckles: {
@@ -131,7 +131,7 @@ export const WEAPONS = {
     name: 'Throwing Books', icon: '📚', color: '#c8603a', kind: 'gun', draw: 'toss', bullet: { look: 'book' },
     desc: 'Hardcovers. Slow, heavy, and they knock zombies back a full chapter.',
     base: (p) => { p.fireRate *= 0.55; p.baseDmg *= 1.9; p.range *= 0.9; p.kbMul = 3; },
-    spec: { name: 'Pop Quiz', icon: '📝', cd: 7, kind: 'stun', desc: 'Everything nearby freezes in panic for 2.5s' },
+    spec: { name: 'Pop Quiz', icon: '📝', cd: 7, kind: 'stun', shout: '📝 POP QUIZ!', desc: 'Everything nearby freezes in panic for 2.5s' },
     ult: { name: 'Library Avalanche', icon: '📚', kind: 'rain', drop: 'drop_book', desc: 'Books rain from the sky' },
   },
   scissors: {
@@ -163,7 +163,7 @@ export const WEAPONS = {
     name: 'Keyboard Piano', icon: '🎹', color: '#f4f4f8', kind: 'gun', draw: 'gun', gun: { len: 1.0, body: '#f4f4f8', band: '#1a1a1a' }, bullet: { look: 'note' },
     desc: 'A classically trained keytar. Plays a melody of music notes that pierce right through critters.',
     base: (p) => { p.fireRate *= 0.9; p.pierce += 1; },
-    spec: { name: 'Flaps Its Wings', icon: '🦋', cd: 7, kind: 'stun', desc: 'One huge flap of the wings: everything nearby is blown dizzy for 2.5s' },
+    spec: { name: 'Flaps Its Wings', icon: '🦋', cd: 7, kind: 'stun', shout: '🦋 FLAP!', desc: 'One huge flap of the wings: everything nearby is blown dizzy for 2.5s' },
     ult: { name: 'Tsunami', icon: '🌊', kind: 'quake', desc: 'Six rolling tidal waves wash every critter away' },
   },
   brush: {

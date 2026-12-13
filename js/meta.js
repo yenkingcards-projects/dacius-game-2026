@@ -14,7 +14,7 @@ import { SKINS } from './shop.js';
 export const UPGRADES = [
   { id: 'hp', icon: '❤️', name: 'Royal Plate', desc: '+12 max HP per rank', max: 5, cost: (r) => 4 + r * 4 },
   { id: 'dmg', icon: '⚔️', name: 'Gerald Tune-up', desc: '+6% damage per rank', max: 5, cost: (r) => 5 + r * 5 },
-  { id: 'rage', icon: '💢', name: 'Short Temper', desc: 'Start every level with +25% rage per rank', max: 4, cost: (r) => 4 + r * 3 },
+  { id: 'rage', icon: '💢', name: 'Quick Spark', desc: 'Start every level with +25% rage per rank', max: 4, cost: (r) => 4 + r * 3 },
   { id: 'magnet', icon: '🧲', name: 'Duck Sense', desc: '+12% pickup range per rank', max: 3, cost: (r) => 3 + r * 3 },
   { id: 'reroll', icon: '🎲', name: 'Royal Reroll', desc: '+1 card reroll per level', max: 3, cost: (r) => 8 + r * 8 },
   { id: 'luck', icon: '🍀', name: 'Four-Leaf Clover', desc: 'Level-ups show a 4th card', max: 1, cost: () => 30 },
@@ -24,7 +24,7 @@ export const UPGRADES = [
 ];
 // Each hero's Armoury: their own names for the core upgrades and one signature upgrade (ARMOURY[hero], applied in applyMeta).
 const ARMOURY = {
-  dacius: { hp: ['❤️', 'Royal Plate'], dmg: ['⚔️', 'Gerald Tune-up'], rage: ['💢', 'Short Temper'], magnet: ['🧲', 'Duck Sense'],
+  dacius: { hp: ['❤️', 'Royal Plate'], dmg: ['⚔️', 'Gerald Tune-up'], rage: ['💢', 'Quick Spark'], magnet: ['🧲', 'Duck Sense'],
     sig: { icon: '🌡️', name: 'Hot Barrels', desc: '+8% attack speed per rank', max: 3, apply: (p, r) => { p.fireRate *= 1 + 0.08 * r; } } },
   twobeard: { hp: ['🛡️', 'Blue Plate'], dmg: ['👏', 'Clap Training'], rage: ['🙌', 'Loud Hands'], magnet: ['🐟', 'Fish Sense'],
     sig: { icon: '💨', name: 'Second Wind', desc: '−8% dash cooldown per rank', max: 3, apply: (p, r) => { p.dashCd *= 1 - 0.08 * r; } } },
