@@ -21,14 +21,17 @@ const PW = 736, PH = 448;
 import { FLOWERS } from './flowers.js';
 export { FLOWERS };
 // Portal plaza: one arch per game mode. Add a mode portal here + a case in interact().
+// Every portal starts crumbled and is rebuilt once per hero garden (cost: s = currency, d = golden ducks).
 export const PORTALS = [
-  { id: 'clash', x: 90, label: 'BASE CLASH', sw: ['#0a2a14', '#3aff7a', '#e0ffe8', '#ff3a3a', '#3ac0ff', '#1a6a2a'], stone: '#3a4a3a' },
-  { id: 'endless', x: 200, label: 'ENDLESS DEPTHS', rev: true, sw: ['#0a0418', '#7a3aff', '#d0b0ff', '#3a1a8a', '#ff5ad0', '#2a0a5a'], stone: '#3a3448' },
-  { id: 'arena', x: 310, label: 'BOSS ARENA', rev: true, sw: ['#061a3a', '#3ac0ff', '#e0f4ff', '#7a5aff', '#3affd0', '#1a4aa0'], stone: '#3a4a5a' },
-  { id: 'dragons', x: 420, label: 'DRAGON GAUNTLET', sw: ['#5a0a3a', '#ff3aa0', '#ffcf4a', '#c040ff', '#ff6a1a', '#7a0a5a'], stone: '#4a3a5a' },
-  { id: 'golden', x: 530, label: 'GOLDEN CHASE', sw: ['#5a3a04', '#ffcf4a', '#fff2a0', '#ffb02e', '#ffe14a', '#a06a08'], stone: '#6a5a3a' },
-  { id: 'hell', x: 640, label: 'HELL RUN', sw: ['#5a0a04', '#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'], stone: '#5a4a4a' },
-];
+  { id: 'lanes', label: 'LANE SIEGE', cost: { s: 100, d: 4 }, sw: ['#1a0a2a', '#ffcf4a', '#fff2c0', '#3ac0ff', '#ff5a5a', '#6a3aa0'], stone: '#4a4038' },
+  { id: 'clash', label: 'BASE CLASH', cost: { s: 80, d: 3 }, sw: ['#0a2a14', '#3aff7a', '#e0ffe8', '#ff3a3a', '#3ac0ff', '#1a6a2a'], stone: '#3a4a3a' },
+  { id: 'endless', label: 'ENDLESS DEPTHS', cost: { s: 60, d: 3 }, rev: true, sw: ['#0a0418', '#7a3aff', '#d0b0ff', '#3a1a8a', '#ff5ad0', '#2a0a5a'], stone: '#3a3448' },
+  { id: 'arena', label: 'BOSS ARENA', cost: { s: 50, d: 2 }, rev: true, sw: ['#061a3a', '#3ac0ff', '#e0f4ff', '#7a5aff', '#3affd0', '#1a4aa0'], stone: '#3a4a5a' },
+  { id: 'dragons', label: 'DRAGON GAUNTLET', cost: { s: 40, d: 2 }, sw: ['#5a0a3a', '#ff3aa0', '#ffcf4a', '#c040ff', '#ff6a1a', '#7a0a5a'], stone: '#4a3a5a' },
+  { id: 'golden', label: 'GOLDEN CHASE', cost: { s: 20, d: 1 }, sw: ['#5a3a04', '#ffcf4a', '#fff2a0', '#ffb02e', '#ffe14a', '#a06a08'], stone: '#6a5a3a' },
+  { id: 'hell', label: 'HELL RUN', cost: { s: 0, d: 0 }, sw: ['#5a0a04', '#ff3a1a', '#ff8a2a', '#ffcf4a', '#ff5a1a', '#c02008'], stone: '#5a4a4a' },
+].map((q, i) => ({ ...q, x: 88 + i * 91 }));
+const PX = (id) => PORTALS.find((q) => q.id === id).x;
 const PY = 350;
 const TP = { x: 180, y: 250 }; // Trading Post stall (skins + weapons for currency)
 function drawStall(ctx, x, y, t) {
@@ -51,9 +54,25 @@ const BLOCK = [
   ...PORTALS.flatMap((q) => [{ x: q.x - 32, y: 350, w: 12, h: 20 }, { x: q.x + 20, y: 350, w: 12, h: 20 }]),
 ];
 const FOUNT = { x: 368, y: 222, r: 30 };
-const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [90, 300, 640, 300, 16], [90, 300, 90, 384, 16], [200, 300, 200, 384, 16], [310, 300, 310, 384, 16], [640, 300, 640, 384, 16], [530, 300, 530, 384, 16], [420, 300, 420, 384, 16], [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
+const PATHS = [[368, 222, 368, 420, 18], [140, 140, 600, 140, 16], [368, 140, 368, 222, 16], [PORTALS[0].x, 300, PORTALS[PORTALS.length - 1].x, 300, 16], ...PORTALS.map((q) => [q.x, 300, q.x, 384, 16]), [252, 100, 252, 140, 12], [183, 112, 183, 140, 10], [370, 96, 370, 140, 14]];
 const onPath = (x, y) => PATHS.some(([x0, y0, x1, y1, w]) => x >= Math.min(x0, x1) - w / 2 && x <= Math.max(x0, x1) + w / 2 && y >= Math.min(y0, y1) - w / 2 && y <= Math.max(y0, y1) + w / 2);
 const blocked = (x, y, m = 6) => BLOCK.some((b) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) || Math.hypot(x - FOUNT.x, y - FOUNT.y) < FOUNT.r + 10 || (x < 260 && y < 150) || (x > 550 && x < 680 && y < 160) || PORTALS.some((q) => Math.abs(x - q.x) < 46 && y > 310 && y < 392) || (x > 440 && x < 500 && y > 176 && y < 206);
+
+// A crumbled portal: two broken pillar stumps, the lintel fallen across the front, loose stones and moss.
+function ruin(g, x, st, dk) {
+  const lt = '#ffffff30', dd = '#00000040';
+  R(g, x - 38, 368, 76, 6, '#0003');
+  R(g, x - 34, 342, 16, 30, st); R(g, x - 34, 338, 6, 4, st); R(g, x - 27, 335, 5, 7, st); R(g, x - 22, 340, 4, 2, st); // left stump, jagged top
+  R(g, x + 18, 352, 16, 20, st); R(g, x + 24, 348, 5, 4, st); R(g, x + 29, 350, 5, 2, st); // right stump, shorter
+  for (let y = 346; y < 372; y += 6) R(g, x - 34, y, 16, 1, dk); for (let y = 356; y < 372; y += 6) R(g, x + 18, y, 16, 1, dk);
+  R(g, x - 34, 342, 1, 30, lt); R(g, x + 18, 352, 1, 20, lt); R(g, x - 19, 342, 1, 30, dd); R(g, x + 33, 352, 1, 20, dd);
+  R(g, x - 26, 350, 1, 5, dk); R(g, x - 25, 355, 1, 4, dk); R(g, x + 26, 358, 1, 5, dk); // cracks
+  R(g, x - 16, 362, 30, 9, st); R(g, x - 16, 362, 30, 2, lt); R(g, x - 16, 370, 30, 1, dk); R(g, x - 3, 362, 1, 9, dk); // fallen lintel
+  R(g, x - 12, 356, 10, 6, shade(st, -0.25)); R(g, x - 12, 356, 10, 1, lt); // half of the arch's peak, tipped over
+  for (const [a, b, w, h] of [[-40, 366, 6, 4], [12, 364, 5, 4], [34, 368, 6, 3], [-8, 352, 4, 3], [2, 372, 7, 3], [-44, 372, 4, 2], [40, 360, 4, 3]]) { R(g, x + a, b, w, h, st); R(g, x + a, b, w, 1, lt); R(g, x + a, b + h - 1, w, 1, dk); }
+  for (const [a, b] of [[-32, 345], [-24, 343], [20, 354], [30, 357], [-14, 365], [8, 364]]) R(g, x + a, b, 2, 1, '#4a8a3a');
+  E(g, x, 366, 3, 2, shade(st, -0.5)); // the portal's sigil, dark
+}
 
 const TREE_CARD = (k, t) => {
   const m = masteryLevel(k), perks = MASTERY[k];
@@ -189,7 +208,8 @@ export class Hub {
     this.blocks = BLOCK.concat(save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
     this.snow = CH.hub.style === 'castle';
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
-    this.fx = [];
+    this.fx = []; this.rise = null;
+    this.migratePortals();
     this.bake();
     this.inter = [
       { id: 'princess', x: 626, y: 132, r: 26, label: () => (save.ducksHeld ? `Give ${save.ducksHeld} golden duck${save.ducksHeld > 1 ? 's' : ''} to ${UI.PRINCESS}` : `Talk to ${UI.PRINCESS}`) },
@@ -199,18 +219,42 @@ export class Hub {
       { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
       { id: 'garage', x: 183, y: 120, r: 16, label: () => `Garage trophy shelf (${RELICS.filter((r) => save.relics[r.id]).length}/${RELICS.length} relics)` },
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
-      { id: 'hell', x: 640, y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
-      { id: 'golden', x: 530, y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
-      { id: 'arena', x: 310, y: 384, r: 24, label: () => `⚔️ BOSS ARENA · five 1v1 duels, new guests every run${save.arenaBest ? ` · best ${save.arenaBest}/5` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
-      { id: 'endless', x: 200, y: 384, r: 24, label: () => `♾️ ENDLESS DEPTHS · floor after floor, every boss, no bottom${save.deepBest ? ` · deepest: floor ${save.deepBest}` : ''}` },
-      { id: 'clash', x: 90, y: 384, r: 24, label: () => `🏰 BASE CLASH · smash their base, guard yours${save.clashWins ? ` · 🏆 ${save.clashWins}` : ''}` },
-      { id: 'dragons', x: 420, y: 384, r: 24, label: () => (this.dragonsOpen() ? `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` : `🔒 ${CH.modes.dragons} · beat the ${CH.modes.hell} boss or pay 🐲 40`) },
+      { id: 'hell', x: PX('hell'), y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
+      { id: 'golden', x: PX('golden'), y: 384, r: 24, label: () => `👹 GOLDEN CHASE · survive the Golden Demon${save.bestGolden ? ` (best ${save.bestGolden}s)` : ''}` },
+      { id: 'arena', x: PX('arena'), y: 384, r: 24, label: () => `⚔️ BOSS ARENA · five 1v1 duels, new guests every run${save.arenaBest ? ` · best ${save.arenaBest}/5` : ''}${save.arenaWins ? ` · 🏆 ${save.arenaWins}` : ''}` },
+      { id: 'endless', x: PX('endless'), y: 384, r: 24, label: () => `♾️ ENDLESS DEPTHS · floor after floor, every boss, no bottom${save.deepBest ? ` · deepest: floor ${save.deepBest}` : ''}` },
+      { id: 'clash', x: PX('clash'), y: 384, r: 24, label: () => `🏰 BASE CLASH · smash their base, guard yours${save.clashWins ? ` · 🏆 ${save.clashWins}` : ''}` },
+      { id: 'dragons', x: PX('dragons'), y: 384, r: 24, label: () => `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` },
+      { id: 'lanes', x: PX('lanes'), y: 384, r: 24, label: () => `🛡️ LANE SIEGE · three lanes, rival heroes, buy cards at base${save.lanesWins ? ` · 🏆 ${save.lanesWins}` : ''}` },
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
   }
-  dragonsOpen() { return save.wins > 0 || save.unlocked.dragons; }
+  built(id) { return save.bighack || !!save.built[id]; }
+  drawRuinTag(ctx, q) {
+    const lb = (CH.modes[q.id] || q.label).toUpperCase(), x = q.x;
+    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, lb, x + 1, 329); ctx.fillStyle = '#b8b0a4'; itext(ctx, lb, x, 328);
+    const ct = '🧱 ' + this.costText(q); ctx.font = 'bold 7px Rubik, sans-serif'; ctx.fillStyle = '#000'; itext(ctx, ct, x + 1, 339); ctx.fillStyle = '#ffe07a'; itext(ctx, ct, x, 338);
+  }
+  costText(q) { const w = CH.words; return q.cost.s || q.cost.d ? `${w.currency.icon} ${q.cost.s}${q.cost.d ? ` + ${w.collect.icon} ${q.cost.d}` : ''}` : 'free'; }
+  ruinLabel(id) { const q = PORTALS.find((o) => o.id === id); return `🧱 Rebuild the ${(CH.modes[id] || q.label).toUpperCase()} portal · ${this.costText(q)}`; }
+  // older saves: a portal you already played through counts as built
+  migratePortals() {
+    if (save.portalsV) return;
+    const used = { hell: save.runs > 0, golden: save.bestGolden > 0, dragons: save.wins > 0 || save.unlocked.dragons || save.gauntletWins > 0, arena: save.arenaBest > 0 || save.arenaWins > 0, endless: save.deepBest > 0, clash: save.clashWins > 0, lanes: save.lanesWins > 0 };
+    for (const k in used) if (used[k]) save.built[k] = true;
+    save.portalsV = 1; persist();
+  }
+  async rebuild(id) {
+    const q = PORTALS.find((o) => o.id === id), c = q.cost, w = CH.words, ct = this.costText(q), name = CH.modes[id] || q.label;
+    const can = save.scales >= c.s && save.ducksHeld >= c.d;
+    const v = await UI.message(`${UI.head(`Rebuild: ${name}`, UI.chip(`${w.currency.icon} ${save.scales}  ${w.collect.icon} ${save.ducksHeld}`, 'gold'))}<p class="psub">This portal crumbled into rubble. Stack the stones back up to open it for good.<br>Cost: <b>${ct}</b>${can ? '' : '<br>Not enough yet. Runs earn more.'}</p>`,
+      can ? [[`🧱 Rebuild (${ct})`, 'go'], ['Not yet', 'no']] : [['OK', 'no']]);
+    if (v !== 'go') return;
+    save.scales -= c.s; save.ducksHeld -= c.d; save.built[id] = true; persist();
+    this.rise = { q, t: 0 }; sfx.portal();
+  }
   async replant() {
     this.bake();
     for (let i = 0; i < 60; i++) this.fx.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), vx: rand(-10, 10), vy: rand(-40, -10), grav: 20, t: 0, max: 1.8, c: 'spark' });
@@ -273,6 +317,7 @@ export class Hub {
     R(g, 52, 306, 636, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 52, y, 636, 1, '#6a6050'); for (let x = 52 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
     for (const q of PORTALS) {
       const x = q.x, dk = '#2a1a1a';
+      if (!this.built(q.id)) { ruin(g, x, q.stone, dk); continue; }
       R(g, x - 34, 316, 16, 56, q.stone); R(g, x + 18, 316, 16, 56, q.stone); R(g, x - 34, 300, 68, 18, q.stone);
       P(g, [x - 34, 300, x, 284, x + 34, 300], q.stone);
       for (let y = 320; y < 372; y += 6) { R(g, x - 34, y, 16, 1, dk); R(g, x + 18, y, 16, 1, dk); }
@@ -280,7 +325,6 @@ export class Hub {
       E(g, x, 294, 6, 5, q.sw[2]);
     }
     // gauntlet chains
-    if (!this.dragonsOpen()) for (let k = 0; k < 9; k++) { E(g, 420 - 18 + k * 4.5, 330 + (k % 2) * 3 + Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); E(g, 420 - 18 + k * 4.5, 354 - (k % 2) * 3 - Math.abs(k - 4) * 2, 2.5, 1.8, '#9a9aa8'); }
     // trophy shelf (garage)
     R(g, 160, 92, 46, 18, '#5a3a22'); R(g, 160, 92, 46, 2, '#8a5a32'); R(g, 160, 100, 46, 1, '#3a2414'); R(g, 160, 108, 46, 2, '#3a2414');
   }
@@ -306,7 +350,7 @@ export class Hub {
         if ((d < it.r || inGlow) && (inGlow ? 0 : d) < nd) { nd = inGlow ? 0 : d; near = it; }
       }
       this.near = near;
-      UI.setPrompt(near ? `<b>${isTouch ? '✋' : 'E'}</b> ${near.label()}` : null);
+      UI.setPrompt(near ? `<b>${isTouch ? '✋' : 'E'}</b> ${PORTALS.some((q) => q.id === near.id) && !this.built(near.id) ? this.ruinLabel(near.id) : near.label()}` : null);
       if (consume('act') && near) this.interact(near.id);
     }
     const k = 1 - Math.exp(-dt * 6);
@@ -318,7 +362,16 @@ export class Hub {
     if (Math.random() < dt * 8) this.fx.push({ x: 95 + rand(-8, 8), y: 44, vx: rand(-4, 4), vy: -16, t: 0, max: 1.6, c: 'smoke' });
     const chim = { garden: [406, 26], swamp: [391, 26] }[CH.hub.style];
     if (chim && Math.random() < dt * 5) this.fx.push({ x: chim[0] + rand(-2, 2), y: chim[1], vx: rand(-3, 5), vy: -14, t: 0, max: 1.8, c: 'smoke' });
-    for (const q of PORTALS) if (Math.random() < dt * 6 && (q.id !== 'dragons' || this.dragonsOpen())) { const a = rand(TAU), d = rand(30, 46), tw = q.rev ? -0.6 : 0; this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a + tw) * 40, vy: -Math.sin(a + tw) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
+    for (const q of PORTALS) if (Math.random() < dt * 6 && this.built(q.id) && !(this.rise && this.rise.q === q)) { const a = rand(TAU), d = rand(30, 46), tw = q.rev ? -0.6 : 0; this.fx.push({ x: q.x + Math.cos(a) * d, y: PY + Math.sin(a) * d, vx: -Math.cos(a + tw) * 40, vy: -Math.sin(a + tw) * 40, t: 0, max: 0.8, c: 'suck', col: q.sw[2] }); }
+    if (this.rise) { // a portal being rebuilt: dust while the stones fly up, then it lights
+      const r = this.rise; r.t += dt;
+      if (Math.random() < dt * 30) this.fx.push({ x: r.q.x + rand(-36, 36), y: 368 + rand(-3, 3), vx: rand(-20, 20), vy: rand(-26, -8), t: 0, max: 0.9, c: 'smoke' });
+      if (r.t >= 1.5) {
+        this.rise = null; this.bake(); sfx.level();
+        for (let k = 0; k < 40; k++) { const a = rand(TAU); this.fx.push({ x: r.q.x, y: PY, vx: Math.cos(a) * rand(30, 90), vy: Math.sin(a) * rand(30, 90), t: 0, max: 0.8, c: 'suck', col: r.q.sw[k % 6] }); }
+        UI.banner('🧱 PORTAL REBUILT', `${CH.modes[r.q.id] || r.q.label} is open`, 2400, 'win');
+      }
+    }
     for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.grav) f.vy += f.grav * dt; if (f.t > f.max) this.fx.splice(i, 1); }
   }
 
@@ -376,22 +429,16 @@ export class Hub {
         sfx.honk(); await UI.say('casual', pick(carBrag(CH.id)));
       } else if (id === 'hero') {
         this.busy = false; this.o.onSwitch(); return;
-      } else if (id === 'hell' || id === 'golden' || id === 'dragons' || id === 'arena' || id === 'endless' || id === 'clash') {
+      } else if (PORTALS.some((q) => q.id === id)) {
         let heat = 0;
-        if (id === 'dragons' && !this.dragonsOpen()) {
-          const v = await UI.message(`${UI.head('Dragon Gauntlet', UI.chip(`🐲 ${save.scales}`, 'gold'))}<p class="psub">3 dragons · start at Lv 8 · ∞ combos drop<br>Win a Hell Run to unlock, or pay 🐲 40.</p>`,
-            save.scales >= 40 ? [['Pay 🐲 40', 'buy'], ['Not yet', 'no']] : [['OK', 'no']]);
-          if (v !== 'buy') return;
-          save.scales -= 40; save.unlocked.dragons = true; persist(); this.bake(); sfx.portal(); UI.banner('🐉 GAUNTLET UNLOCKED', 'The chains fall away', 2200, 'dragon');
-          return;
-        }
+        if (!this.built(id)) { await this.rebuild(id); return; }
         if (id === 'hell' && save.maxHeat > 0) {
           const v = await UI.message(`${UI.head('Hell Tier')}<p class="psub">Hotter = tougher, more 🐲</p>`,
             HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
           heat = +v;
         }
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = id === 'endless' ? '♾️ How deep can you go? A boss every fifth floor.' : id === 'clash' ? '🏰 Break their turrets, smash their core, keep yours standing.' : id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const modeSub = id === 'lanes' ? '🛡️ Push a lane, break their towers, topple their hero. Cards are bought at your base.' : id === 'endless' ? '♾️ How deep can you go? A boss every fifth floor.' : id === 'clash' ? '🏰 Break their turrets, smash their core, keep yours standing.' : id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
@@ -419,7 +466,8 @@ export class Hub {
     ctx.globalAlpha = 1;
     // portal swirls (big, glowing, sucking in sparks)
     for (const q of PORTALS) {
-      const open = q.id !== 'dragons' || this.dragonsOpen(), x = q.x;
+      const open = this.built(q.id) && !(this.rise && this.rise.q === q), x = q.x;
+      if (!open) { this.drawRuinTag(ctx, q); continue; }
       if (open) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q.sw[1] + '30'; ctx.beginPath(); ctx.ellipse(x, PY, 34 + Math.sin(t * 3) * 3, 40, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
       ctx.save(); ctx.beginPath(); ctx.ellipse(x, PY - 2, 18, 30, 0, 0, TAU); ctx.clip();
       ctx.fillStyle = open ? q.sw[0] : '#1a1a22'; ctx.fillRect(x - 20, PY - 34, 40, 66);
@@ -428,7 +476,15 @@ export class Hub {
       ctx.restore();
       const lb = (CH.modes[q.id] || q.label).toUpperCase();
       ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; itext(ctx, lb, x, 280);
-      if (!open) { ctx.fillStyle = '#c9c9d4'; ctx.fillRect(x - 5, PY - 6, 10, 8); ctx.strokeStyle = '#c9c9d4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, PY - 7, 3.5, Math.PI, 0); ctx.stroke(); }
+    }
+    if (this.rise) { // stones flying from the rubble back into the arch
+      const r = this.rise, x = r.q.x;
+      for (let k = 0; k < 18; k++) {
+        const e = clamp((r.t - k * 0.05) / 0.7, 0, 1), ee = 1 - (1 - e) ** 3;
+        const sx = x + Math.sin(k * 7.3) * 34, sy = 368, tx = k < 7 ? x - 26 : k < 14 ? x + 26 : x - 24 + (k - 14) * 16, ty = k < 7 ? 366 - k * 8 : k < 14 ? 366 - (k - 7) * 8 : 300;
+        const px = sx + (tx - sx) * ee, py = sy + (ty - sy) * ee - Math.sin(ee * Math.PI) * 22;
+        ctx.fillStyle = r.q.stone; ctx.fillRect(px - 5, py - 3, 10, 6); ctx.fillStyle = '#ffffff33'; ctx.fillRect(px - 5, py - 3, 10, 1);
+      }
     }
     // trophy shelf contents + parked sedan
     let si = 0;

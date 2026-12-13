@@ -15,6 +15,9 @@ const DEF = {
   bestGolden: 0,        // seconds survived in the Golden Chase
   deepBest: 0,          // deepest Endless Depths floor reached
   clashWins: 0,         // Base Clash wins
+  lanesWins: 0,         // Lane Siege wins
+  built: {},            // garden portals rebuilt from rubble { hell: true } (hub.js)
+  portalsV: 0,          // 1 once older saves had their already-played portals marked built
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
   weapons: {},          // weapons bought early in the Armoury { fists: true }
   pantry: { lettuce: 3, egg: 3, flour: 2, pepper: 2 }, // kitchen ingredients { id: count }

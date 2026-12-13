@@ -208,10 +208,10 @@ export function settleRun(r) {
     if (r.result === 'win' && save.wins === 1 && !ORDER.some((id) => id !== CH.id && (peekProfile(id).wins || 0) > 0)) out.unlocks.push('🔓 New heroes: Thrillhouse and BBear');
     save.bestLevel = Math.max(save.bestLevel, r.level - (r.result === 'win' ? 0 : 1));
     if (r.result === 'win' && r.heat >= save.maxHeat && save.maxHeat < HEAT.length - 1) { save.maxHeat = r.heat + 1; out.unlocks.push(`🌡️ Hell ${HEAT[save.maxHeat].name} unlocked`); }
-    if (r.result === 'win' && !save.unlocked.dragons) { save.unlocked.dragons = true; out.unlocks.push('🐉 The Dragon Gauntlet portal is open'); }
   }
   if (r.mode === 'golden' && r.time > save.bestGolden) { save.bestGolden = Math.floor(r.time); out.unlocks.push('👹 New Golden Chase record!'); }
   if (r.mode === 'dragons' && r.result === 'win') save.gauntletWins++;
+  if (r.mode === 'lanes' && r.result === 'win') { save.lanesWins = (save.lanesWins || 0) + 1; out.unlocks.push(`🛡️ Lane Siege won! (${save.lanesWins} win${save.lanesWins > 1 ? 's' : ''})`); }
   if (r.mode === 'clash' && r.result === 'win') { save.clashWins = (save.clashWins || 0) + 1; out.unlocks.push(`🏰 Rival base destroyed! (${save.clashWins} win${save.clashWins > 1 ? 's' : ''})`); }
   if (r.mode === 'arena') {
     const beat = r.level - 1 + (r.result === 'win' ? 1 : 0);
