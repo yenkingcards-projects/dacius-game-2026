@@ -27,6 +27,7 @@ import { setupLanes, updateLanes, laneGoal, laneHit, lanesTake, lanesShield, lan
 import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateClash, clashGoal, clashHit, hideHand, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { warpSprite } from './rig.js';
+import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
@@ -777,14 +778,14 @@ export class Game {
       let type = weighted(table, (s) => s[1])[0];
       if (!this.boss && t > 25 && Math.random() < 0.035 * (this.bigMul || 1)) type = 'brute'; // extra big bruisers in every level
       const pos = this.spawnPos(!!ET[type].fly);
-      if (pos) this.spawnEnemy(type, pos[0], pos[1], false, this.rollVariant(type));
+      if (pos) { const v = this.rollVariant(type), e = this.spawnEnemy(type, pos[0], pos[1], false, v); if (!v) rollTrait(this, e); }
     }
     // elites
     this.eliteT -= dt * this.mod.eliteMul;
     if (this.eliteT <= 0) {
       this.eliteT = Math.max(12, 36 - t * 0.08 - this.levelIdx * 2 - this.heat * 2); // elites come faster as the level goes on
       const type = pick(table)[0], pos = this.spawnPos(!!ET[type].fly);
-      if (pos) { const e = this.spawnEnemy(type, pos[0], pos[1], true); e.ducks = 1; }
+      if (pos) { const e = this.spawnEnemy(type, pos[0], pos[1], true); e.ducks = 1; rollTrait(this, e, 2); }
     }
     // duck-thief brutes
     if (L.brutes && this.brutesDone < L.brutes.length && t >= L.brutes[this.brutesDone]) {
@@ -956,6 +957,7 @@ export class Game {
       if (H) { const hx = H.x - e.x, hy = H.y - e.y, hd = Math.hypot(hx, hy) || 1; vx = hx / hd; vy = hy / hd; if (!H.wp && hd < e.r + (H.r || 16)) { vx = vy = 0; this.lanes ? laneHit(this, e, H) : clashHit(this, e, H); } }
       const f = !H && !e.fly && d > 20 && W.steer(e.x, e.y);
       if (!H) { if (f) { vx = f[0]; vy = f[1]; } else { vx = dx / d; vy = dy / d; } }
+      if (e.trait && !H && traitSteer(e, d)) { vx = -vx; vy = -vy; } // menders hang back
       if (dc && !H && !e.boss) { const ddx = dc.x - e.x, ddy = dc.y - e.y, dd = Math.hypot(ddx, ddy) || 1; if (dd < 260) { vx = ddx / dd; vy = ddy / dd; } } // the decoy wins
       let s = e.spd * sl * (H ? 1 : this.chase * (d > this.viewR ? 1.35 : 1)) * (e.slowE > now ? 0.6 : 1); // fast builds get chased; stragglers off-screen catch up
       // lungers (skeletons, brutes, ground elites): stop, telegraph, then leap. Dash through them for a PERFECT.
@@ -984,6 +986,7 @@ export class Game {
         if (e.hitCd <= 0) { this.damagePlayer(e.dmg * (e.lt > 0 ? 1.6 : 1)); e.hitCd = 0.6; }
         if (p.thorns) this.hurt(e, p.thorns * dt, { noText: true, raw: true });
       }
+      if (e.trait) traitUpdate(this, e, dt, d);
       // burn
       if (e.burnT > 0) {
         e.burnT -= dt; e.burnTick -= dt;
@@ -1187,6 +1190,7 @@ export class Game {
     if (e.clash) { d = clashTake(this, e, d); if (!d) return; }
     if (this.lanes && (e.ln || e.champ)) { d = lanesTake(this, e, d); if (!d) return; }
     if (e.win) d *= e.win.mul; // stunned by its stage trick
+    if (e.ward && traitHit(this, e, o)) return;
     e.hp -= d; e.flash = 0.07;
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
     if (o.kb && !e.boss) {
@@ -1236,6 +1240,7 @@ export class Game {
       this.near(e.x, e.y, 130, (o) => { if (o === e || o.golden) return; const d2 = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d2 < bd) { bd = d2; best = o; } });
       if (best) this.bullet(e.x, e.y - e.hy, Math.atan2(best.y - best.hy - (e.y - e.hy), best.x - e.x), 1, e.zs);
     }
+    if (e.trait) traitKill(this, e);
     this.dropXp(e.x, e.y, e.xp);
     if (Math.random() < (e.elite ? 0.3 : 0.022)) this.dropIng(e.x, e.y, e.elite ? 1 : 0);
     for (let i = 0; i < e.ducks; i++) this.pickups.push({ k: 'duck', x: e.x + rand(-12, 12), y: e.y + rand(-12, 12), v: 1, mag: false, t: 0 });
@@ -2548,10 +2553,11 @@ export class Game {
       const frz = e.frz > t0;
       spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale);
       if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
+      if (e.trait) drawTrait(this, ctx, e, y, y - e.fly - S[e.spr].h * e.scale);
       if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
     }
     if (e.burnT > 0 && Math.random() < 0.15) this.spark(e.x, e.y - e.hy, 1, '#ff7a1a', 15, 0.3, 2, true, -40);
-    if (e.hp < e.maxHp || e.elite || e.rift || e.v) {
+    if (e.hp < e.maxHp || e.elite || e.rift || e.v || e.trait) {
       const w = Math.max(10, e.r * 2.2), by = e.rift ? y - 36 : y - e.fly - S[e.spr].h * e.scale - 3, bh = e.v || e.elite ? 2 : 1;
       ctx.fillStyle = '#000'; ctx.fillRect(e.x - w / 2 - 1, by - 1, w + 2, bh + 2);
       ctx.fillStyle = e.rift ? '#c05aff' : e.elite ? '#ffcf3a' : e.bar || '#ff3a3a'; ctx.fillRect(e.x - w / 2, by, w * Math.max(0, e.hp / e.maxHp), bh);
