@@ -2,8 +2,8 @@
 // and an ultimate (R) that charges from kills. Each hero lists which weapons they can use (characters.js).
 // Fields: name, icon, desc, color, base(p) stat changes, unlock: { desc, cost, auto(save) },
 //   kind: gun | fists | hammer | saber  (the auto attack in game.js)
-//   draw: gun | gun2 | fists | scissors | hammer | saber | toss  (how it's held, drawPlayer)
-//   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball, col, bounce }
+//   draw: gun | gun2 | fists | scissors | hammer | saber | toss | bow | staff  (how it's held, drawPlayer)
+//   gun: { len, body, band } colours for drawn guns. pellets: bullets per shot. bullet: { look: line|card|book|ball|spark, col, bounce, sp (speed), arrow (tip), home (curves to your target) }
 //   fists/scissors: rate, cone, dmg. saber: blade colour, red: upgrades to a red blade at hero level 12
 //   spec { name, icon, cd, desc, shout (stun only), kind: stomp|uppercut|leap|noscope|trick|nova|beam|grenade|stun|spin }
 //   ult  { name, icon, desc, kind: rain|fury|quake|missiles|freeze|dance|stall|bounce|storm, drop: sprite for rain }
@@ -126,6 +126,15 @@ export const WEAPONS = {
     ult: { name: 'Air Support', icon: '✈️', kind: 'missiles', desc: 'Call in a missile barrage' },
     unlock: { desc: 'Defeat any boss', cost: 30, auto: (s) => s.dragonKills >= 1 },
   },
+  // ── Barnold: bow ──
+  eaglebow: {
+    name: 'Eagle Eye Longbow', icon: '🏹', color: '#e8d0a0', kind: 'gun', draw: 'bow', bullet: { col: '#f4e2b4', w: 2, sp: 470, arrow: true },
+    desc: 'Slow, heavy arrows from very far away. Each one punches through a line of goblins.',
+    base: (p) => { p.fireRate *= 0.55; p.baseDmg *= 2.2; p.pierce += 2; p.range *= 1.35; p.crit += 0.05; },
+    spec: { name: 'Hawk Shot', icon: '🦅', cd: 5, kind: 'beam', desc: 'One arrow that never stops: pierces everything in a long line' },
+    ult: { name: 'Arrow Rain', icon: '🏹', kind: 'rain', drop: 'drop_arrow', desc: 'A storm of arrows falls on every goblin nearby' },
+    unlock: { desc: 'Clear level 2 of a run', cost: 20, auto: (s) => s.bestLevel >= 2 },
+  },
   // ── Thrillhouse ──
   books: {
     name: 'Throwing Books', icon: '📚', color: '#c8603a', kind: 'gun', draw: 'toss', bullet: { look: 'book' },
@@ -157,6 +166,14 @@ export const WEAPONS = {
     spec: { name: 'Grading on a Curve', icon: '📝', cd: 5, kind: 'trick', desc: 'Six marks that bounce from zombie to zombie' },
     ult: { name: 'Detention', icon: '🧊', kind: 'freeze', desc: 'Everyone freezes for 4 seconds while you heal 30%' },
     unlock: { desc: 'Win a Hell Run', cost: 40, auto: (s) => s.wins >= 1 },
+  },
+  gemstaff: {
+    name: 'Six-Gem Staff', icon: '🪄', color: '#c08aff', kind: 'gun', draw: 'staff', bullet: { look: 'spark', sp: 250, home: true },
+    desc: 'Magic. Slow sparkles that curve into whatever you are aiming at. Hard to miss.',
+    base: (p) => { p.fireRate *= 0.8; p.baseDmg *= 1.45; p.range *= 1.1; },
+    spec: { name: 'Gem Nova', icon: '💎', cd: 6, kind: 'nova', desc: 'A ring of magic sparkles bursts out in every direction' },
+    ult: { name: 'Magic Missiles', icon: '🔮', kind: 'missiles', desc: 'A volley of homing magic bolts hunts every zombie nearby' },
+    unlock: { desc: 'Clear level 2 of a run', cost: 20, auto: (s) => s.bestLevel >= 2 },
   },
   // ── BBear ──
   keytar: {
@@ -192,6 +209,22 @@ Object.assign(WEAPONS, {
     spec: { name: 'Static Field', icon: '🌩️', cd: 6, kind: 'stun', desc: 'Everything nearby locks up in a static shock' },
     ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
     shop: { cost: 25 },
+  },
+  huntbow: {
+    name: 'Hunting Bow', icon: '🏹', color: '#d8b880', kind: 'gun', draw: 'bow', bullet: { col: '#eedcb0', w: 2, sp: 440, arrow: true },
+    desc: 'Anyone can learn the bow. Long range arrows that pierce two foes.',
+    base: (p) => { p.fireRate *= 0.65; p.baseDmg *= 1.8; p.pierce += 1; p.range *= 1.25; },
+    spec: { name: 'Piercing Arrow', icon: '🎯', cd: 5, kind: 'beam', desc: 'One arrow that pierces everything in a long line' },
+    ult: { name: 'Arrow Rain', icon: '🏹', kind: 'rain', drop: 'drop_arrow', desc: 'A storm of arrows falls on everything nearby' },
+    shop: { cost: 35 },
+  },
+  wand: {
+    name: 'Spark Wand', icon: '🪄', color: '#7ad8ff', kind: 'gun', draw: 'staff', short: true, bullet: { look: 'spark', sp: 260, home: true },
+    desc: 'A little wand of homing sparkles. Magic for any hero.',
+    base: (p) => { p.fireRate *= 0.9; p.baseDmg *= 1.25; },
+    spec: { name: 'Sparkle Burst', icon: '✨', cd: 6, kind: 'nova', desc: 'Sparkles burst out in every direction' },
+    ult: { name: 'Magic Missiles', icon: '🔮', kind: 'missiles', desc: 'Homing magic bolts hunt every foe nearby' },
+    shop: { cost: 35 },
   },
   thundersword: {
     name: 'Big Electric Sword', icon: '🗡️', color: '#5ac8ff', kind: 'saber', draw: 'saber', blade: '#7ae0ff', zap: true, reach: 1.45, len: 44,

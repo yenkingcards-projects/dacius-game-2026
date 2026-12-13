@@ -1757,14 +1757,19 @@ export class Game {
   bullet(x, y, a, mul = 1, z = 0, crit = false, o = {}) {
     if (this.bullets.length > 400) return;
     const p = this.p, B = this.wpn.bullet || {};
-    const look = o.look || B.look, sp = look === 'book' || look === 'ball' ? 250 : look === 'card' ? 300 : 340;
+    const look = o.look || B.look, sp = (!o.look && B.sp) || (look === 'book' || look === 'ball' || look === 'spark' ? 250 : look === 'card' ? 300 : 340);
     this.bullets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: p.baseDmg * mul, pierce: o.pierce ?? p.pierce, life: p.range * (p.lv > 0 ? 1.2 : 1) / (sp * 0.88), hits: null, z, crit,
-      look, col: o.look ? null : B.col, bw: B.w, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce, sk: this.skT > this.time });
+      look, col: o.look ? null : B.col, bw: B.w, arrow: B.arrow && !o.look, home: B.home, bounce: (o.bounce ?? (B.bounce || 0)) + p.bounce, sk: this.skT > this.time });
   }
   updateBullets(dt) {
     const p = this.p, W = this.world, boss = this.boss;
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
+      const tg = b.home && this.target;
+      if (tg && !tg.dead) { // magic: turn toward what you are aiming at
+        const want = Math.atan2(tg.y - (tg.hy || 0) - b.y, tg.x - b.x), a = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy), na = a + clamp(angDiff(want, a), -5 * dt, 5 * dt);
+        b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
+      }
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       b.z += (W.hAt(b.x, b.y + 11) * LH - b.z) * Math.min(1, dt * 5);
       let dead = b.life <= 0;
@@ -1987,7 +1992,7 @@ export class Game {
     ctx.strokeStyle = this.infinite ? '#ff9ad0' : '#ffd25a'; ctx.lineWidth = 2; ctx.beginPath();
     for (const b of this.bullets) { if (b.look || b.col) continue; const y = b.y - b.z; ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.018, y - b.vy * 0.018); }
     ctx.stroke();
-    for (const b of this.bullets) { if (!b.col || b.look) continue; const y = b.y - b.z; ctx.strokeStyle = this.infinite ? '#ff9ad0' : b.col; ctx.lineWidth = b.bw || 2; ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.024, y - b.vy * 0.024); ctx.stroke(); }
+    for (const b of this.bullets) { if (!b.col || b.look) continue; const y = b.y - b.z; ctx.strokeStyle = this.infinite ? '#ff9ad0' : b.col; ctx.lineWidth = b.bw || 2; ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.024, y - b.vy * 0.024); ctx.stroke(); if (b.arrow) { ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x - 1, y - 1, 2, 2); } }
     for (const b of this.ebullets) { const y = b.y - (b.z || 0); ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(b.x, y, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.arc(b.x, y, 2, 0, TAU); ctx.fill(); }
     for (const P of this.particles) { if (P.life <= 0 || !P.add) continue; ctx.globalAlpha = P.life / P.max; ctx.fillStyle = P.color; const s = P.size * (0.5 + 0.5 * P.life / P.max); ctx.fillRect(P.x - s / 2, P.y - P.z - s / 2, s, s); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -2172,6 +2177,26 @@ export class Game {
       const h = [near[0] + Math.cos(a) * (4 + 6 * k), near[1] + 5 + Math.sin(a) * 4 - 4 * (1 - k) + sway];
       arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho); hand(h);
       spr(ctx, 'b_' + this.wpn.bullet.look, h[0] + Math.cos(a) * 3, h[1] + 4, 0, flip, false, 1.3);
+    } else if (dw === 'bow') { // bow held out toward the aim, the other hand draws the string back
+      const a = aimed ? p.aim : flip ? Math.PI : 0, ca = Math.cos(a), sa = Math.sin(a), k = clamp(p.muzzle / 0.05, 0, 1), pull = 7 - k * 5;
+      const h = [near[0] + ca * 9, near[1] + 6 + sa * 5 + sway], hb = [h[0] - ca * pull, h[1] - sa * pull];
+      arm(off, hb, -fs); arm(near, h, fs); caps();
+      const e1 = [h[0] + Math.cos(a - 1.25) * 10, h[1] + Math.sin(a - 1.25) * 10], e2 = [h[0] + Math.cos(a + 1.25) * 10, h[1] + Math.sin(a + 1.25) * 10];
+      ctx.strokeStyle = '#5a3420'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h[0] - ca * 3, h[1] - sa * 3, 11, a - 1.1, a + 1.1); ctx.stroke();
+      ctx.strokeStyle = '#c8955a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(h[0] - ca * 3, h[1] - sa * 3, 11, a - 1.1, a + 1.1); ctx.stroke();
+      ctx.strokeStyle = '#fbf6ea'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(e1[0], e1[1]); ctx.lineTo(hb[0], hb[1]); ctx.lineTo(e2[0], e2[1]); ctx.stroke();
+      if (k < 0.5) { ctx.strokeStyle = '#e8d0a0'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(hb[0], hb[1]); ctx.lineTo(h[0] + ca * 7, h[1] + sa * 7); ctx.stroke(); }
+      hand(hb); hand(h);
+    } else if (dw === 'staff') { // a tall staff (or a short wand) with a glowing gem on top
+      const a = aimed ? p.aim : flip ? Math.PI : 0, ca = Math.cos(a), k = clamp(p.muzzle / 0.06, 0, 1), L = this.wpn.short ? 11 : 22, ho = hang(off, -fs);
+      const h = [near[0] + ca * (6 + 3 * k), near[1] + 6 + Math.sin(a) * 3 + sway], top = [h[0] + ca * (4 + 3 * k), h[1] - L * 0.75], bot = [h[0] - ca * 2, h[1] + L * 0.3];
+      arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho);
+      ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bot[0], bot[1]); ctx.lineTo(top[0], top[1]); ctx.stroke();
+      ctx.strokeStyle = '#94603a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(bot[0], bot[1]); ctx.lineTo(top[0], top[1]); ctx.stroke();
+      const c = this.wpn.color;
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c + '66'; ctx.beginPath(); ctx.arc(top[0], top[1] - 2, 4 + k * 3 + Math.sin(this.time * 6) * 0.8, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = c; ctx.fillRect(top[0] - 2, top[1] - 4, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(top[0] - 1, top[1] - 4, 1.5, 1.5);
+      hand(h);
     } else if (dw === 'palm') { // energy powers: both palms push toward the aim, a glowing ball between them
       const a = this.target || this.ultFx || this.mAim !== null ? p.aim : flip ? Math.PI : 0, k = clamp(p.muzzle / 0.06, 0, 1), ca = Math.cos(a), sa = Math.sin(a), ext = 8 + 4 * k;
       const cx = p.x + ca * ext, cy = shY + 7 + sa * ext * 0.6 + sway * 0.5, h1 = [cx - sa * 3 - ca * 2, cy + ca * 2], h2 = [cx + sa * 3 - ca * 2, cy - ca * 2];

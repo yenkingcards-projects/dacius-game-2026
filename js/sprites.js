@@ -430,7 +430,7 @@ export function buildSprites() {
   tint('whelp', 'whelp_frost', '#4ac8ff', 0.5);
   tint('whelp', 'whelp_gold', '#ffcf3a', 0.55);
   for (const k of ['mossback', 'gnarlroot', 'hiss', 'chomp', 'croak', 'muckmaw']) art('boss_' + k, k); // swamp bosses
-  for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9], ['b_note', '🎵', 9], ['b_fly', '🦋', 10], ['b_pen', '✏️', 9]]) emoji(n, e, sz, sz);
+  for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9], ['b_note', '🎵', 9], ['b_fly', '🦋', 10], ['b_pen', '✏️', 9], ['b_spark', '✨', 9], ['drop_arrow', '⬇️', 14]]) emoji(n, e, sz, sz);
   BASE = { ...S };
 }
 // copy a sprite and wash it with a colour (keeps shading, swaps the palette)
