@@ -194,7 +194,7 @@ export class Game {
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
-    this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
+    this.corners = null; this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
     this.boss = null; this.endTimer = 0; this.nXp = 0; this.shake = 0; this.hurtFlash = 0; this.target = null; this.targetT = 0;
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
@@ -714,6 +714,7 @@ export class Game {
       sfx.roar(); this.shake = 4;
       setTimeout(() => UI.banner('Wait…', 'there are dragons…', 3000, 'dragon'), 900);
     }
+    if (this.mode === 'hell' && L.boss && !this.boss && !this.bossDone && !L.golden) this.cornerCheck();
     if (L.boss && !this.boss && !this.bossDone && t >= L.bossAt) this.spawnBoss();
     // golden chase
     if (L.golden) {
@@ -782,6 +783,36 @@ export class Game {
       if (W.tileAt(x, y) !== 0 || W.flowAt(x, y) < 0) continue;
       this.pickups.push({ k: 'duck', x, y, v: 1, mag: false, t: 0 });
       return;
+    }
+  }
+  // Secret: touch the four far corners of a Hell Run stage and its boss comes early. Each corner gets a quiet sparkle, nothing else.
+  cornerCheck() {
+    const w = this.world, p = this.p;
+    if (!this.corners) { // the floor tile nearest each map corner, found once per stage
+      const seen = new Uint8Array(w.w * w.h), q = [((p.y / TS) | 0) * w.w + ((p.x / TS) | 0)]; seen[q[0]] = 1;
+      for (let i = 0; i < q.length; i++) { // only floor you can actually walk to from here
+        const c = q[i], x = c % w.w;
+        for (const n of [x > 0 && c - 1, x < w.w - 1 && c + 1, c - w.w, c + w.w]) if (n !== false && n >= 0 && n < seen.length && !seen[n] && w.g[n] !== 2) { seen[n] = 1; q.push(n); }
+      }
+      this.corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => {
+        let best = null, bd = 1e9;
+        for (let ty = 0; ty < w.h; ty += 1) for (let tx = 0; tx < w.w; tx += 1) {
+          if (!seen[ty * w.w + tx]) continue;
+          const d = Math.abs(tx - cx * (w.w - 1)) + Math.abs(ty - cy * (w.h - 1)); if (d < bd) { bd = d; best = [tx * TS + TS / 2, ty * TS + TS / 2]; }
+        }
+        return { x: best[0], y: best[1], hit: false };
+      });
+    }
+    for (const c of this.corners) {
+      if (c.hit || Math.hypot(p.x - c.x, p.y - c.y) > 44) continue;
+      c.hit = true; this.ring(p.x, p.y, 26, CH.color); this.burst(p.x, p.y - 10, 10, '#fff2a0', 80, 0.5); sfx.heart();
+      const n = this.corners.filter((k) => k.hit).length;
+      this.text(p.x, p.y - 30, 0, '#fff2a0', true, '✦'.repeat(n));
+      if (n === 4) {
+        this.shake = 12; sfx.roar(); this.stop(0.12);
+        UI.banner('✦ SECRET FOUND ✦', `The four corners call out. ${BOSSES[this.L.boss].short} answers early!`, 2600, 'rage');
+        setTimeout(() => { if (!this.boss && !this.bossDone && this.world === w) this.spawnBoss(); }, 1200);
+      }
     }
   }
   spawnBoss() {
