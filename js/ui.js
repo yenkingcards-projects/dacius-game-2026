@@ -323,17 +323,39 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted, autoPick, onAut
     return `<div class="tree ${G.tree === k ? 'mine' : ''}" style="--tc:${t.color}"><div class="tname">${t.icon} ${t.name} <small>${n}</small></div>${tiers}${bon}</div>`;
   }).join('');
   const combos = COMBOS.filter((c) => G.owned[c.a] || G.owned[c.b]).map((c) => `<span class="mini r-combo ${G.owned[c.a] && G.owned[c.b] ? 'got' : ''}">∞ ${c.name} ${G.owned[c.a] && G.owned[c.b] ? '✔' : '½'}</span>`).join('');
-  const pn = openPanel(`${head('Paused', `${chip(`🐲 ${G.scales}`, 'gold')}${chip(`🗺️ ${Math.round(G.world.explored * 100)}%`)}`)}
-    <div class="trees">${trees}</div>
-    <div class="owned">${owned.filter((id) => !['mod'].includes(CARDS.find((c) => c.id === id).rar)).map(card).join('') || '<i>No cards yet</i>'}</div>
+  const L = G.L || {}, cur = CH.words.currency;
+  const info = [L.name ? `${G.levelIdx + 1}/${G.levels.length} · ${L.name}` : '', `⏱️ ${fmtTime(G.t || 0)}`, `☠️ ${G.kills}`, `${cur.icon} ${G.scales}`, `🗺️ ${Math.round(G.world.explored * 100)}%`].filter(Boolean);
+  const cardsHTML = `<div class="owned">${owned.filter((id) => !['mod'].includes(CARDS.find((c) => c.id === id).rar)).map(card).join('') || '<i class="pz-none">No cards yet. Level up to pick some!</i>'}</div>
     <div class="owned">${owned.filter((id) => CARDS.find((c) => c.id === id).rar === 'mod').map(card).join('')}</div>
     ${combos ? `<div class="owned">${combos}</div>` : ''}
-    ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}
-    <div class="btns"><button class="btn" id="pRes">Resume</button><button class="btn alt" id="pMute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button><button class="btn alt" id="pAuto">🃏 Auto-pick: ${autoPick ? 'ON' : 'OFF'}</button><button class="btn alt" id="pQuit">Quit to garden</button></div>`, 'pause');
+    ${G.relicsRun.length ? `<div class="owned">${G.relicsRun.map((id) => `<span class="mini r-legendary" title="${relicById[id].desc}">${relicById[id].icon} ${relicById[id].name}</span>`).join('')}</div>` : ''}`;
+  const pn = openPanel(`<div class="pz-head"><h2>PAUSED</h2><div class="pz-info">${info.map((t) => `<span>${t}</span>`).join('')}</div></div>
+    <div class="pz-wrap">
+      <div class="pz-side">
+        <button class="pz-b go" id="pRes">▶ RESUME</button>
+        <button class="pz-row" id="pMute" aria-label="Sound"><span>${muted ? '🔇' : '🔊'}</span>Sound<i class="sw ${muted ? '' : 'on'}"></i></button>
+        <button class="pz-row" id="pAuto"><span>🃏</span>Auto-pick cards<i class="sw ${autoPick ? 'on' : ''}"></i></button>
+        <button class="pz-b quit" id="pQuit">🏠 Quit run</button>
+      </div>
+      <div class="pz-main">
+        <div class="pz-tabs"><button class="on" data-t="build">🌳 Build</button><button data-t="cards">🃏 Cards <small>${owned.length + G.relicsRun.length}</small></button></div>
+        <div class="pz-tab" data-t="build"><div class="trees">${trees}</div></div>
+        <div class="pz-tab hidden" data-t="cards">${cardsHTML}</div>
+      </div>
+    </div>`, 'pause pz');
   pn.querySelector('#pRes').onclick = onResume;
-  pn.querySelector('#pQuit').onclick = onQuit;
-  pn.querySelector('#pMute').onclick = (e) => { e.target.textContent = onMute() ? '🔇' : '🔊'; };
-  pn.querySelector('#pAuto').onclick = (e) => { e.target.textContent = `🃏 Auto-pick: ${onAuto() ? 'ON' : 'OFF'}`; };
+  let armed = 0; const qb = pn.querySelector('#pQuit');
+  qb.onclick = () => { // two taps so a stray thumb can't throw a run away
+    if (performance.now() - armed < 3000) { onQuit(); return; }
+    armed = performance.now(); qb.classList.add('armed'); qb.textContent = '⚠️ Tap again to quit'; sfx.tick();
+    setTimeout(() => { if (qb.isConnected) { qb.classList.remove('armed'); qb.textContent = '🏠 Quit run'; } }, 3000);
+  };
+  pn.querySelector('#pMute').onclick = (e) => { const m = onMute(), b = e.currentTarget; b.querySelector('span').textContent = m ? '🔇' : '🔊'; b.querySelector('.sw').classList.toggle('on', !m); };
+  pn.querySelector('#pAuto').onclick = (e) => { e.currentTarget.querySelector('.sw').classList.toggle('on', onAuto()); };
+  pn.querySelectorAll('.pz-tabs button').forEach((b) => b.onclick = () => {
+    pn.querySelectorAll('.pz-tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    pn.querySelectorAll('.pz-tab').forEach((x) => x.classList.toggle('hidden', x.dataset.t !== b.dataset.t)); sfx.tick();
+  });
 }
 // What a typed code did (title screen and the hub recipe book share this). Returns false for a wrong code.
 const CODES = {
@@ -345,4 +367,53 @@ export function codeResult(r) {
   if (CODES[r]) { sfx.infinite(); banner(CODES[r][0], CODES[r][1], 3000, 'inf'); return true; }
   if (OFF[r]) { toast(OFF[r]); return true; }
   return false;
+}
+
+// ───────── end-of-run results: a ribbon, stars, stat tiles that count up, then rewards pop in one by one ─────────
+// o: { tone: 'win'|'lose'|'quit', title, sub, stars (0-3), hero (canvas), stats: [[icon, value, label]],
+//      main: [[icon, n, cls]] (big counted rewards), xp: { icon, name, from, to, lv, up }, loot: [html chips], unlocks: [text], tip, again }
+// Resolves 'home' or 'again'.
+const countUp = (el, to, ms = 700) => new Promise((res) => {
+  const t0 = performance.now(), pre = el.dataset.pre || '';
+  const step = (t) => { const k = Math.min(1, (t - t0) / ms), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = pre + v.toLocaleString(); if (k < 1) requestAnimationFrame(step); else res(); };
+  requestAnimationFrame(step);
+});
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export function results(o) {
+  return new Promise((res) => {
+    const ribbon = o.tone === 'win' ? 'VICTORY' : o.tone === 'quit' ? 'RETREATED' : 'DEFEATED';
+    const pn = openPanel(`<div class="rs rs-${o.tone}">
+      <div class="rs-top"><div class="rs-ribbon"><span>${ribbon}</span></div></div><div class="rs-in"><div class="rs-cols"><div class="rs-l">
+      <div class="rs-sub">${o.title}<small>${o.sub}</small></div>
+      <div class="rs-stars">${[0, 1, 2].map((i) => `<i class="${i < o.stars ? 'on' : ''}" style="--d:${i}">★</i>`).join('')}</div>
+      <div class="rs-body">
+        <div class="rs-hero"></div>
+        <div class="rs-stats">${o.stats.map(([ic, v, l]) => `<div><span>${ic}</span><b data-v="${typeof v === 'number' ? v : ''}">${typeof v === 'number' ? 0 : v}</b><small>${l}</small></div>`).join('')}</div>
+      </div></div><div class="rs-r">
+      <div class="rs-main">${o.main.map(([ic, n, c]) => `<div class="rs-cur ${c || ''}"><span>${ic}</span><b data-v="${n}" data-pre="+">+0</b></div>`).join('')}</div>
+      ${o.xp ? `<div class="rs-xp"><span class="rs-xpi">${o.xp.icon}</span><div class="rs-bar"><i style="width:${o.xp.from * 100}%"></i></div><b>${o.xp.up ? `🎓 Mastery ${o.xp.lv}!` : `Lv ${o.xp.lv}`}</b></div>` : ''}
+      <div class="rs-loot">${o.loot.map((h) => `<div class="rs-tile">${h}</div>`).join('')}</div>
+      ${o.unlocks.map((u) => `<div class="rs-unlock">🔓 ${u}</div>`).join('')}
+      ${o.tip ? `<p class="rs-tip">🎯 ${o.tip}</p>` : ''}</div></div>
+      <div class="rs-btns"><button class="rs-b home" id="rsHome">🏠 Home</button>${o.again ? '<button class="rs-b go" id="rsAgain">▶ Play Again</button>' : ''}</div>
+    </div></div>`, 'res2');
+    if (o.hero) pn.querySelector('.rs-hero').appendChild(o.hero);
+    let done = false;
+    const end = (v) => { if (done) return; done = true; closePanel(); res(v); };
+    pn.querySelector('#rsHome').onclick = () => { sfx.card(); end('home'); };
+    if (o.again) pn.querySelector('#rsAgain').onclick = () => { sfx.portal(); end('again'); };
+    // the reveal: stars, stats count up, currencies, XP bar, then each reward tile; a tap skips straight to the end
+    let skip = false; pn.addEventListener('pointerdown', () => { skip = true; }, { once: true });
+    const show = () => pn.querySelectorAll('.rs-tile, .rs-unlock, .rs-tip, .rs-btns').forEach((el) => el.classList.add('in'));
+    (async () => {
+      await wait(250);
+      for (const s of pn.querySelectorAll('.rs-stars i.on')) { if (skip) break; s.classList.add('pop'); sfx.tick(); await wait(220); }
+      pn.querySelectorAll('.rs-stars i.on').forEach((s) => s.classList.add('pop'));
+      await Promise.all([...pn.querySelectorAll('[data-v]')].filter((el) => el.dataset.v !== '').map((el) => countUp(el, +el.dataset.v, skip ? 1 : 700)));
+      if (o.xp) { const bar = pn.querySelector('.rs-bar i'); bar.style.width = (o.xp.up ? 100 : o.xp.to * 100) + '%'; if (o.xp.up) { await wait(skip ? 0 : 500); pn.querySelector('.rs-xp').classList.add('up'); sfx.level(); } }
+      for (const el of pn.querySelectorAll('.rs-tile, .rs-unlock')) { if (skip) break; await wait(160); el.classList.add('in'); sfx.tick(); }
+      show();
+      if (!isTouch) (pn.querySelector('#rsAgain') || pn.querySelector('#rsHome')).focus({ preventScroll: true });
+    })();
+  });
 }

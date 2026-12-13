@@ -10,7 +10,7 @@ import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
-import { settleRun, legends, completion, enterCode } from './meta.js';
+import { settleRun, legends, completion, enterCode, MASTERY_XP } from './meta.js';
 import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
 import { relicById, relicsFound, RELICS, setRelicSkin } from './relics.js';
 import { MODES } from './levels.js';
@@ -127,34 +127,39 @@ async function showResults(r) {
   scene.busy = true;
   const st = settleRun(r);
   const golden = r.mode === 'golden', win = r.result === 'win';
-  const [icon, title, cls] = golden ? ['👹', `Caught · ${Math.floor(r.time)}s`, 'dead'] : win ? [r.mode === 'dragons' ? '🐲' : r.mode === 'arena' ? '⚔️' : '🏆', r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : r.mode === 'endless' ? 'Bottom of the Depths!' : r.mode === 'clash' ? 'Rival Base Destroyed!' : r.mode === 'lanes' ? 'Lane Siege Won!' : 'Swamp Saved', 'win']
-    : r.result === 'quit' ? ['🏡', 'Retreated', ''] : ['💀', 'Defeated', 'dead'];
-  const m = st.mastery, t = treeInfo(m.tree);
+  const mname = (MODES[r.mode] || {}).name || 'Run';
+  const title = golden ? `Survived ${Math.floor(r.time)}s` : win ? (r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : r.mode === 'endless' ? 'Bottom of the Depths!' : r.mode === 'clash' ? 'Rival Base Destroyed!' : r.mode === 'lanes' ? 'Lane Siege Won!' : 'Swamp Saved') : r.result === 'quit' ? 'Back to the garden' : 'Knocked out';
+  // stars: a win is three; otherwise how far you got (Golden Chase: how long you lasted)
+  const prog = golden ? r.time / 90 : r.levels > 1 ? (r.level - 1) / (r.levels - 1) : 0;
+  const stars = win ? 3 : prog >= 0.66 ? 2 : prog >= 0.33 ? 1 : 0;
+  const m = st.mastery, t = treeInfo(m.tree), xpNow = save.mastery[m.tree] || 0;
+  const frac = (xp, l) => l >= 5 ? 1 : Math.max(0, Math.min(1, (xp - MASTERY_XP[l]) / (MASTERY_XP[l + 1] - MASTERY_XP[l])));
+  const cur = CH.words.currency;
   const loot = [
-    UI.chip(`🐲 +${st.scales}`, 'gold'),
-    r.ducks ? UI.chip(`🐤 +${r.ducks}`, 'gold') : '',
-    ...r.relics.map((id) => UI.chip(`${relicById[id].icon} ${relicById[id].name}`, 'magic')),
-    ...(r.ings || []).map(([i, n]) => UI.chip(`${INGREDIENTS[i].icon} ×${n}`)),
-    ...st.wishes.map((f) => UI.chip(`🌟 ${f.n} +🐲${f.wish.reward}`, 'mint')),
-    ...st.decrees.map((d) => UI.chip(`${d.icon} ${d.name} +🐲${d.reward}`, 'mint')),
-    UI.chip(`${t.icon} +${m.xp} XP`, m.after > m.before ? 'hot' : ''),
-    m.after > m.before ? UI.chip(`🎓 Mastery ${m.after}`, 'hot') : '',
-    r.infinite ? UI.chip('∞ Combo', 'hot') : '',
-  ].join('');
+    ...r.relics.map((id) => `<span>${relicById[id].icon}</span><small>${relicById[id].name}</small>`),
+    ...(r.ings || []).map(([i, n]) => `<span>${INGREDIENTS[i].icon}</span><small>${INGREDIENTS[i].name || ''} ×${n}</small>`),
+    ...st.wishes.map((f) => `<span>🌟</span><small>${f.n} wish · +${f.wish.reward} ${cur.icon}</small>`),
+    ...st.decrees.map((d) => `<span>${d.icon}</span><small>${d.name} · +${d.reward} ${cur.icon}</small>`),
+    r.infinite ? '<span>∞</span><small>Combo found</small>' : '',
+  ].filter(Boolean);
   const nx = STORY[CH.id] && STORY[CH.id].chapters[r.level - 1];
-  const tip = r.mode === 'hell' && !win ? (nx && (save.story || {}).ch < r.level ? `📖 Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? 'Deeper swamps pay more 🐲' : 'Beat the final boss to open the Gauntlet 🐉')
+  const tip = r.mode === 'hell' && !win ? (nx && (save.story || {}).ch < r.level ? `Chapter ${r.level}: ${nx.title} awaits` : r.level < r.levels ? `Reach stage ${r.level + 1} for more ${cur.icon}` : 'Beat the final boss to open the Gauntlet')
     : r.mode === 'endless' ? `Deepest floor: ${save.deepBest || r.level}` : r.ducks ? `Take the ducks to ${UI.PRINCESS} 🌸` : '';
-  await UI.message(`<div class="rhero">${icon}</div><h2 class="ptitle">${title}</h2>
-    <div class="stats"><div><b>${golden ? Math.floor(r.time) + 's' : r.mode === 'endless' ? r.level : `${r.level}/${r.levels}`}</b><span>${golden ? 'time' : r.mode === 'endless' ? 'floor' : 'stage'}</span></div><div><b>${r.kills}</b><span>kills</span></div><div><b>${r.lvl}</b><span>level</span></div></div>
-    <div class="rlabel">Rewards</div><div class="chips">${loot}</div>
-    ${st.unlocks.map((u) => `<div class="unlock">🔓 ${u}</div>`).join('')}
-    ${tip ? `<p class="tip">${tip}</p>` : ''}`, [['Continue', 'ok']], `res ${cls}`);
+  const again = await UI.results({
+    tone: win ? 'win' : r.result === 'quit' ? 'quit' : 'lose', title, sub: `${MODES[r.mode] ? MODES[r.mode].icon + ' ' : ''}${mname}${r.heat ? ` · Tier ${r.heat}` : ''}`, stars,
+    hero: heroPortrait(CH.look, 3),
+    stats: [golden ? ['⏱️', Math.floor(r.time), 'seconds'] : r.mode === 'endless' ? ['🕳️', r.level, 'floor'] : ['🗺️', `${r.level}/${r.levels}`, 'stage'], ['☠️', r.kills, 'kills'], ['⭐', r.lvl, 'level']],
+    main: [[cur.icon, st.scales, 'gold'], ...(r.ducks ? [['🐤', r.ducks, 'duck']] : [])],
+    xp: { icon: t.icon, from: m.after > m.before ? frac(xpNow - m.xp, m.before) : frac(xpNow - m.xp, m.after), to: frac(xpNow, m.after), lv: m.after, up: m.after > m.before },
+    loot, unlocks: st.unlocks, tip, again: true,
+  });
   const sw = CH.story.win || {}, lose = CH.story.lose && r.result === 'dead' ? CH.story.lose(r) : null;
   if (lose) await UI.sayAll(lose);
   const S = STORY[CH.id] || {}, end = r.result !== 'win' ? null : r.mode === 'hell' ? S.finale : r.mode === 'dragons' ? S.epilogue : null;
   if (end || sw[r.mode]) await UI.sayAll(end || sw[r.mode]);
   if (scene.bake) scene.bake();
   scene.busy = false;
+  if (again === 'again') startRun(r.tree, r.mode, r.heat, r.weapon);
 }
 function startRun(tree, mode = 'hell', heat = 0, weapon = CH.weapons[0]) {
   UI.setPrompt(null);
