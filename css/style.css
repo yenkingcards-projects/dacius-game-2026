@@ -149,7 +149,7 @@ kbd { position: absolute; top: 6px; left: 6px; z-index: 2; font: 900 11px/18px R
 .crar { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 11px; font-weight: 700; color: var(--tc, var(--rc)); }
 .crar > span:only-child { margin: 0 auto; }
 .crar b { color: var(--rc); font-weight: 700; }
-.r-common { --rc: #c8b8a8; } .r-rare { --rc: #7cc4f4; } .r-epic { --rc: #d09aff; } .r-legendary { --rc: #ffd860; } .r-royal { --rc: #ffb0d8; }
+.r-common { --rc: #c8b8a8; } .r-rare { --rc: #7cc4f4; } .r-epic { --rc: #d09aff; } .r-legendary { --rc: #ffd860; } .r-royal { --rc: #ffb0d8; } .r-mythic { --rc: #ff8ab8; }
 .r-mod { --rc: #ff8a5a; } .r-deal { --rc: #3ae0b8; } .r-road { --rc: #8ae08a; } .r-meal { --rc: #c4e06a; } .r-tree, .r-weapon { --rc: var(--tc); } .r-combo { --rc: #e8e0ff; }
 .dlg { display: flex; align-items: flex-end; gap: 14px; max-width: 760px; margin: 0 auto; text-align: left; }
 .dport canvas { display: block; height: min(46vh, 190px); width: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 0 #0008); }
@@ -296,12 +296,18 @@ body.touch .abil { display: none; }
 /* ── kitchen ── */
 .pantry { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 4px 0 8px; }
 .ing { --ic: #d8d8d8; display: inline-flex; gap: 3px; align-items: center; font-size: 12px; border: 2px solid var(--ic); border-radius: 8px; padding: 1px 6px; background: #0008; color: #fff; }
-.ing.r-rare { --ic: #4ab0ff; background: #0a1a2c; } .ing.r-epic { --ic: #c05aff; background: #1e0a2c; } .ing.r-legendary { --ic: #ffb02e; background: #2c1a04; }
+.ing.r-rare { --ic: #4ab0ff; background: #0a1a2c; } .ing.r-epic { --ic: #c05aff; background: #1e0a2c; } .ing.r-legendary { --ic: #ffb02e; background: #2c1a04; } .ing.r-mythic { --ic: #ff5a9a; background: #2c0a1a; }
 .ing.common, .ing.r-common { background: #0008; }
 .ing.none { opacity: .4; } .rneed .ing:not(.ok) { opacity: .55; border-style: dashed; }
 .recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; text-align: left; }
 .recipe { --ic: #8a8a8a; display: flex; gap: 8px; align-items: center; background: #0008; border: 2px solid #3a2a2a; border-left: 5px solid var(--ic); border-radius: 12px; padding: 6px 8px; }
-.recipe.r-rare { --ic: #4ab0ff; } .recipe.r-epic { --ic: #c05aff; } .recipe.r-legendary { --ic: #ffb02e; }
+.recipe.r-rare { --ic: #4ab0ff; } .recipe.r-epic { --ic: #c05aff; } .recipe.r-legendary { --ic: #ffb02e; } .recipe.r-mythic { --ic: #ff5a9a; background: linear-gradient(90deg, #2c0a1a, #0008); }
+.xchgs { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 4px 0 8px; }
+.xchg { --ic: #8a8a8a; font: inherit; color: #fff; font-size: 14px; background: #0008; border: 2px solid var(--ic); border-radius: 10px; padding: 3px 8px; cursor: pointer; }
+.xchg small { font-size: 10px; color: #ffd9c0; } .xchg:disabled { opacity: .4; cursor: default; } .xchg:not(:disabled):hover { background: #fff2; }
+.mkts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin: 4px 0 8px; }
+.mkt { display: flex; gap: 4px; align-items: center; background: #0006; border-radius: 10px; padding: 3px 6px; font-size: 13px; } .mkt > span { flex: 1; } .mkt .xchg { font-size: 11px; padding: 2px 6px; }
+.xchg.r-rare { --ic: #4ab0ff; } .xchg.r-epic { --ic: #c05aff; } .xchg.r-legendary { --ic: #ffb02e; } .xchg.r-mythic { --ic: #ff5a9a; }
 .recipe.ok { border-color: var(--ic); } .recipe:not(.ok) { opacity: .75; }
 .recipe .ri { font-size: 26px; } .recipe .rb { flex: 1; font-size: 12px; } .recipe .rb b { font-size: 13px; } .recipe .rb > span { display: block; color: #ffd9c0; }
 .recipe .rt { color: var(--ic); font-weight: 700; } .rneed { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }

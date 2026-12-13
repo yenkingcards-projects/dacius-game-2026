@@ -1,5 +1,5 @@
 // Garden menus: Princess A's flower book, Royal Armoury shop, Garage trophy shelf, Hall of Records.
-import { openPanel, closePanel, PRINCESS, head, chip } from './ui.js';
+import { openPanel, closePanel, PRINCESS, head, chip, toast } from './ui.js';
 import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
 import { treasureShelf } from './treasures.js';
@@ -7,7 +7,7 @@ import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLe
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
 import { SKINS } from './shop.js';
 import { CH } from './characters.js';
-import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook } from './kitchen.js';
+import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook, TRADE, canTrade, trade, PRICE, sellIng, buyIng } from './kitchen.js';
 import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
 import { treeInfo, heroTrees } from './cards.js';
@@ -64,19 +64,26 @@ export function flowerBook() {
 // Garden Kitchen: cook one meal per run from pantry ingredients. Resolves the meal card or null.
 export function kitchen() {
   return new Promise((res) => {
-    const ing = (id, n) => { const g = INGREDIENTS[id], have = save.pantry[id] || 0; return `<span class="ing r-${g.rar} ${have >= n ? 'ok' : ''}" title="${g.name} (${RARITY[g.rar].name})">${g.icon} ${have}/${n}</span>`; };
-    const pantry = Object.entries(INGREDIENTS).map(([id, g]) => `<span class="ing r-${g.rar} ${save.pantry[id] ? 'ok' : 'none'}" title="${g.name} · ${RARITY[g.rar].name}">${g.icon} <b>${save.pantry[id] || 0}</b></span>`).join('');
-    const rows = RECIPES.map((r, i) => {
-      const c = byId[r.meal], rar = recipeRar(r), ok = canCook(r);
-      return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span>${c.desc}</span>
-        <div class="rneed">${Object.entries(r.needs).map(([id, n]) => ing(id, n)).join('')}</div></div>
-        <button class="btn price" data-i="${i}" ${ok ? '' : 'disabled'}>Cook</button></div>`;
-    }).join('');
-    const pn = openPanel(`${head('Kitchen', chip('1 meal / run'))}
-      <div class="pantry">${pantry}</div>
-      <div class="recipes">${rows}</div><div class="btns"><button class="btn alt" id="pClose">Skip</button></div>`, 'menu');
-    pn.querySelectorAll('.recipe .btn[data-i]').forEach((b) => b.addEventListener('click', () => { const r = RECIPES[+b.dataset.i]; if (cook(r)) { closePanel(); res(byId[r.meal]); } }));
-    pn.querySelector('#pClose').onclick = () => { closePanel(); res(null); };
+    const render = () => {
+      const ing = (id, n) => { const g = INGREDIENTS[id], have = save.pantry[id] || 0; return `<span class="ing r-${g.rar} ${have >= n ? 'ok' : ''}" title="${g.name} (${RARITY[g.rar].name})">${g.icon} ${have}/${n}</span>`; };
+      const pantry = Object.entries(INGREDIENTS).map(([id, g]) => `<span class="ing r-${g.rar} ${save.pantry[id] ? 'ok' : 'none'}" title="${g.name} · ${RARITY[g.rar].name}">${g.icon} <b>${save.pantry[id] || 0}</b></span>`).join('');
+      const rows = RECIPES.map((r, i) => {
+        const c = byId[r.meal], rar = recipeRar(r), ok = canCook(r);
+        return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span>${c.desc}</span>
+          <div class="rneed">${Object.entries(r.needs).map(([id, n]) => ing(id, n)).join('')}</div></div>
+          <button class="btn price" data-i="${i}" ${ok ? '' : 'disabled'}>Cook</button></div>`;
+      }).join('');
+      const xs = Object.entries(INGREDIENTS).filter(([, g]) => TRADE[g.rar]).map(([id, g]) => { const [from, n] = TRADE[g.rar]; return `<button class="xchg r-${g.rar}" data-x="${id}" ${canTrade(id) ? '' : 'disabled'} title="${g.name}">${g.icon} <small>← ${n} ${RARITY[from].name.toLowerCase()}</small></button>`; }).join('');
+      const pn = openPanel(`${head('Kitchen', chip('1 meal / run'))}
+        <div class="pantry">${pantry}</div>
+        <div class="recipes">${rows}</div>
+        <h3 class="ph3">🔁 Pantry Exchange <small>trade up a tier, paid from what you have most of</small></h3><div class="xchgs">${xs}</div>
+        <div class="btns"><button class="btn alt" id="pClose">Skip</button></div>`, 'menu');
+      pn.querySelectorAll('.recipe .btn[data-i]').forEach((b) => b.addEventListener('click', () => { const r = RECIPES[+b.dataset.i]; if (cook(r)) { closePanel(); res(byId[r.meal]); } }));
+      pn.querySelectorAll('.xchg[data-x]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.x; if (trade(id)) { sfx.card(); toast(`🔁 +1 ${INGREDIENTS[id].icon} ${INGREDIENTS[id].name}`); render(); } }));
+      pn.querySelector('#pClose').onclick = () => { closePanel(); res(null); };
+    };
+    render();
   });
 }
 
@@ -105,6 +112,8 @@ export function armoury() {
         <h3 class="ph3">Golden weapons <small>${pr ? '' : '🔒 ⭐1'}</small></h3><div class="shop">${golds}</div>
         <h3 class="ph3">Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
+      pn.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => { if (sellIng(b.dataset.sell)) { sfx.card(); render(); } }));
+      pn.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (buyIng(b.dataset.buy)) { sfx.card(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
       closeBtn(pn, res);
@@ -132,12 +141,17 @@ export function tradingPost() {
           ${own ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>${cur.icon} ${w.shop.cost}</button>`}</div>`;
       };
       const wps = SHOP_WEAPONS.filter((id) => !WEAPONS[id].power).map(wrow).join(''), pows = SHOP_WEAPONS.filter((id) => WEAPONS[id].power).map(wrow).join('');
+      const mkt = Object.entries(INGREDIENTS).map(([id, g]) => { const [sp, bp] = PRICE[g.rar], have = save.pantry[id] || 0;
+        return `<div class="mkt r-${g.rar}"><span title="${g.name}">${g.icon} <b>${have}</b></span><button class="xchg r-${g.rar}" data-sell="${id}" ${have ? '' : 'disabled'}>Sell +${sp}</button>${bp ? `<button class="xchg r-${g.rar}" data-buy="${id}" ${save.scales >= bp ? '' : 'disabled'}>Buy ${bp}</button>` : ''}</div>`; }).join('');
       const pn = openPanel(`${head('Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
+        <h3 class="ph3">Pantry Market <small>sell spare ingredients for ${cur.many}, buy basics</small></h3><div class="mkts">${mkt}</div>
         <h3 class="ph3">Hero Powers</h3><div class="shop">${pows}</div>
         <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
         <h3 class="ph3">Skins</h3><div class="shop">${skins}</div>
         <h3 class="ph3">Hero Colours <small>wear one to borrow that hero's signature weapon</small></h3><div class="shop">${colours}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
       pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
+      pn.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => { if (sellIng(b.dataset.sell)) { sfx.card(); render(); } }));
+      pn.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (buyIng(b.dataset.buy)) { sfx.card(); render(); } }));
       pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { const w = WEAPONS[b.dataset.w]; if (save.scales < w.shop.cost) return; save.scales -= w.shop.cost; save.weapons[b.dataset.w] = true; persist(); sfx.infinite(); render(); }));
       pn.querySelectorAll('.shopi .btn[data-s]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.s, k = SKINS[id];

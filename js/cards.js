@@ -265,6 +265,10 @@ export const CARDS = [
   { id: 'honeycake', rar: 'meal', max: 1, icon: '🍰', name: 'Golden Honey Cake', desc: 'Ultimate charges 50% faster, +40% XP', apply: (G, p) => { p.ultGain *= 1.5; p.xpMul *= 1.4; } },
   { id: 'dragondinner', rar: 'meal', max: 1, icon: '🥘', name: 'Dragon Steak Dinner', desc: '+25% damage, +40 max HP, +50% damage to dragons', apply: (G, p) => { p.dmgMul *= 1.25; p.maxHp += 40; p.hp += 40; p.dragonDmg *= 1.5; } },
   { id: 'phoenixfeast', rar: 'meal', max: 1, icon: '🔥', name: 'Phoenix Feast', desc: 'Come back to life once at full HP. +30% damage. Start with a full ultimate.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.3; G.ult = 100; } },
+  { id: 'berrytart', rar: 'meal', max: 1, icon: '🥧', name: 'Bog Berry Tart', desc: '+2 HP per second, +20% XP', apply: (G, p) => { p.regen += 2; p.xpMul *= 1.2; } },
+  { id: 'trufflepasta', rar: 'meal', max: 1, icon: '🍝', name: 'Glow Truffle Pasta', desc: '+25% damage, +15% attack speed, +20 max HP', apply: (G, p) => { p.dmgMul *= 1.25; p.fireRate *= 1.15; p.maxHp += 20; p.hp += 20; } },
+  { id: 'starsundae', rar: 'meal', max: 1, icon: '🍨', name: 'Starlight Sundae', desc: '+40% damage, +20% attack speed, +60 max HP, +10% move speed', apply: (G, p) => { p.dmgMul *= 1.4; p.fireRate *= 1.2; p.maxHp += 60; p.hp += 60; p.speed *= 1.1; } },
+  { id: 'royalbanquet', rar: 'meal', max: 1, icon: '🍽️', name: 'Royal Banquet', desc: 'Come back to life once. +50% damage, +50 max HP, full ultimate, golden ducks 50% more often.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.5; p.maxHp += 50; p.hp += 50; G.ult = 100; G.mod.duckRate *= 1.5; } },
 ];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
