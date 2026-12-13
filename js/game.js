@@ -10,6 +10,7 @@ import { ET, BOSSES as BASE_BOSSES, MODES, VARIANTS } from './levels.js';
 import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
+import { placeEgg, drawEgg, hitEgg } from './eggs.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
 import { applyMeta } from './meta.js';
 import { updateEvents, EVENTS } from './events.js';
@@ -230,6 +231,7 @@ export class Game {
       }
     });
     placeRelics(this);
+    if (!this.L.golden) placeEgg(this);
   }
   updateRooms(dt) {
     const p = this.p, r = this.world.roomAt(p.x, p.y);
@@ -257,6 +259,8 @@ export class Game {
         this.giveGuitar(false);
       } else if (o.k === 'relic' && d < 12 && this.world.hAt(o.x, o.y) === p.lv) {
         this.props.splice(i, 1); this.collectRelic(o.id, o.x, o.y);
+      } else if (o.k === 'egg' && d < 14 && p.lv === 0) {
+        this.props.splice(i, 1); hitEgg(this, o);
       } else if (o.k === 'sedan' && d < 18 && p.lv === 0) {
         this.props.splice(i, 1); this.collectRelic('sedan', o.x, o.y); p.car = 10; sfx.honk();
         UI.banner('SILVER SEDAN', 'Ram everything · 10s', 2400, 'win');
@@ -1941,6 +1945,7 @@ export class Game {
         ctx.globalCompositeOperation = 'source-over';
         drawRelic(ctx, o.id, o.x, y - 2 + Math.sin(t * 3) * 1.5);
         if (Math.random() < 0.05) { this.zHint = z; this.spark(o.x + rand(-8, 8), o.y - 10, 1, '#fff2a0', 10, 0.6, 2, true, -30); this.zHint = null; }
+      } else if (o.k === 'egg') { drawEgg(ctx, o, y, t);
       } else if (o.k === 'sedan') {
         ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(o.x, y, 17, 4, 0, 0, TAU); ctx.fill();
         drawSedan(ctx, o.x, y, 1);
