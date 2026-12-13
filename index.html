@@ -16,8 +16,53 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- fonts no longer hold up the first paint -->
+<noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="css/style.css">
+<!-- fetch every module at once instead of one import level at a time -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/arena.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/beasts.js">
+<link rel="modulepreload" href="js/bossart.js">
+<link rel="modulepreload" href="js/bossstage.js">
+<link rel="modulepreload" href="js/cards.js">
+<link rel="modulepreload" href="js/characters.js">
+<link rel="modulepreload" href="js/clash.js">
+<link rel="modulepreload" href="js/cutscene.js">
+<link rel="modulepreload" href="js/eggs.js">
+<link rel="modulepreload" href="js/events.js">
+<link rel="modulepreload" href="js/explore.js">
+<link rel="modulepreload" href="js/flowers.js">
+<link rel="modulepreload" href="js/foes.js">
+<link rel="modulepreload" href="js/foil.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/hub.js">
+<link rel="modulepreload" href="js/icons.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/kitchen.js">
+<link rel="modulepreload" href="js/lanes.js">
+<link rel="modulepreload" href="js/levels.js">
+<link rel="modulepreload" href="js/meta.js">
+<link rel="modulepreload" href="js/mobs.js">
+<link rel="modulepreload" href="js/panels.js">
+<link rel="modulepreload" href="js/puzzles.js">
+<link rel="modulepreload" href="js/queen.js">
+<link rel="modulepreload" href="js/relics.js">
+<link rel="modulepreload" href="js/rig.js">
+<link rel="modulepreload" href="js/save.js">
+<link rel="modulepreload" href="js/scenes.js">
+<link rel="modulepreload" href="js/shop.js">
+<link rel="modulepreload" href="js/shrines.js">
+<link rel="modulepreload" href="js/sprites.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/titles.js">
+<link rel="modulepreload" href="js/treasures.js">
+<link rel="modulepreload" href="js/trials.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/weapons.js">
+<link rel="modulepreload" href="js/world.js">
 </head>
 <body>
 <div id="app">

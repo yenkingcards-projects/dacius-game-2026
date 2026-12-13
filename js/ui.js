@@ -9,12 +9,12 @@ import { sfx } from './audio.js';
 import { liveCards } from './foil.js';
 
 const $ = (s) => document.querySelector(s);
-let panelOpen = false;
+let panelOpen = false, panelSeq = 0;
 export const isPanelOpen = () => panelOpen;
 
 // raw: skip the hero word-swap (the hero picker lists every hero by their real name).
 export function openPanel(html, cls = '', raw = false) {
-  const pn = $('#panel');
+  const pn = $('#panel'); panelSeq++;
   pn.className = cls; pn.innerHTML = raw ? html : tr(html);
   // Any menu with a close button also gets a corner ✕ (and Esc).
   const cb = pn.querySelector('#pClose');
@@ -151,8 +151,13 @@ export function say(who, text) {
       <div class="dtext">${text}</div><div class="dnext">▶</div></div></div>`, 'dialog');
     pn.querySelector('.dport').appendChild(portrait(who, 6));
     let armed = false; setTimeout(() => (armed = true), 300);
-    const ov = $('#overlay');
-    const done = () => { if (!armed) return; removeEventListener('keydown', done); ov.removeEventListener('click', done); closePanel(); res(); };
+    const ov = $('#overlay'), mine = panelSeq;
+    const done = () => {
+      const gone = mine !== panelSeq; // another menu (pause, a card pick) opened over this line: let go quietly
+      if (!armed && !gone) return; removeEventListener('keydown', done); ov.removeEventListener('click', done);
+      if (!gone) { closePanel(); res(); return; }
+      const wait = setInterval(() => { if (!panelOpen) { clearInterval(wait); res(); } }, 200); // carry on once that menu is shut
+    };
     addEventListener('keydown', done); ov.addEventListener('click', done);
   });
 }
@@ -301,8 +306,9 @@ export function hud(G) {
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;
   for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['abTree', td, G.p.treeCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd], ['btnTree', td], ['btnSpec', sp]]) {
-    const el = $('#' + id); if (!el) continue;
-    el.style.setProperty('--cd', Math.min(1, f).toFixed(3)); el.classList.toggle('cool', f > 0);
+    const cd = Math.min(1, f).toFixed(2); if (hc[id + 'cd'] === cd) { if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : ''); continue; } // unchanged: skip the style work
+    const el = hc[id + 'el'] || (hc[id + 'el'] = document.getElementById(id)); if (!el) continue;
+    hc[id + 'cd'] = cd; el.style.setProperty('--cd', cd); el.classList.toggle('cool', f > 0);
     if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : '');
   }
   set('abSpecCd', 'h', (sp * 100).toFixed(0) + '%'); set('abSpec', 'c', sp <= 0); set('btnSpec', 'c', sp <= 0);

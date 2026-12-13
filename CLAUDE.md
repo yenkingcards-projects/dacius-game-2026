@@ -43,6 +43,9 @@ There are no tests. Verify in the browser and check the console for errors.
 
 ## File map
 
+Every js/*.js file has a `<link rel="modulepreload">` line in index.html so phones fetch them all at once. Add one when you add a module.
+Pushes to main each start a GitHub Pages deploy; pushing again before it finishes cancels or fails the deploy (and emails the owner). Batch work into one push and let the deploy finish before the next.
+
 | File | What lives there |
 |---|---|
 | `js/main.js` | Boot, scene switching (title → hub → run → results), debug keys, main loop |

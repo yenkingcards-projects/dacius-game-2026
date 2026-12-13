@@ -193,11 +193,22 @@ export function icon(ch, n = 16) {
     const rgb = st ? tone(RGB[c], st) : RGB[c];
     d[q] = rgb[0]; d[q + 1] = rgb[1]; d[q + 2] = rgb[2]; d[q + 3] = 255;
   }
-  g.putImageData(im, 0, 0);
+  g.putImageData(im, 0, 0); o.im = im;
   return (rasters[id] = o);
 }
+// DOM text gets each icon as a picture URL. toDataURL on the icon's own canvas waited on the GPU and stalled a
+// whole frame every time a new icon showed up; now the pixels are copied to a CPU canvas and encoded off-thread. Until it is ready the icon shows a frame late.
 const urls = {};
-const iconURL = (ch, n) => urls[ch + n] || (urls[ch + n] = icon(ch, n).toDataURL());
+const iconURL = (ch, n, el) => {
+  const k = ch + n, u = urls[k];
+  if (typeof u === 'string') return u;
+  if (!u) { // a CPU-side copy of the pixels, so neither step waits on the GPU
+    const c = icon(ch, n), cp = cv(c.width, c.height); cp.getContext('2d', { willReadFrequently: true }).putImageData(c.im, 0, 0);
+    urls[k] = new Promise((r) => cp.toBlob((b) => r((urls[k] = b ? URL.createObjectURL(b) : cp.toDataURL()))));
+  }
+  urls[k].then((v) => { el.style.backgroundImage = `url(${v})`; });
+  return null;
+};
 
 // ── finding icons in text ──
 const esc = (s) => [...s].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '️?').join('');
@@ -216,7 +227,7 @@ function swapText(node) {
   let at = 0;
   for (const m of s.matchAll(RE)) {
     if (m.index > at) f.append(s.slice(at, m.index));
-    const el = document.createElement('px-i'); el.style.backgroundImage = `url(${iconURL(strip(m[0]), n)})`; el.setAttribute('aria-hidden', 'true');
+    const el = document.createElement('px-i'), u = iconURL(strip(m[0]), n, el); if (u) el.style.backgroundImage = `url(${u})`; el.setAttribute('aria-hidden', 'true');
     f.append(el); at = m.index + m[0].length;
   }
   if (at < s.length) f.append(s.slice(at));

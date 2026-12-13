@@ -389,19 +389,24 @@ export class World {
     return null;
   }
   // roofs fade out over the room Dacius is standing in; doors get torches + a beacon
-  drawRoofs(ctx, px, py, dt) {
+  drawRoofs(ctx, px, py, dt, vx = -1e9, vy = -1e9, vw = 2e9, vh = 2e9) {
     const th = this.th, me = this.roomAt(px, py), now = performance.now() / 1000;
     for (const r of this.rooms) {
       r.a = clamp(r.a + (r === me ? -dt * 4 : dt * 3), 0, 1);
+      const x = r.x * TS, y = r.y * TS - 6, w = r.w * TS, h = (r.h - 1) * TS + 10;
+      if (x - 16 > vx + vw || y - 16 > vy + vh || x + w + 16 < vx || y + h + 16 < vy) continue; // off screen
       if (r.a > 0.01) {
-        const x = r.x * TS, y = r.y * TS - 6, w = r.w * TS, h = (r.h - 1) * TS + 10;
-        ctx.globalAlpha = r.a;
-        ctx.fillStyle = th.roof[0]; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = th.roof[2];
-        for (let yy = y + 6; yy < y + h; yy += 6) ctx.fillRect(x, yy, w, 1);
-        for (let yy = y, k = 0; yy < y + h; yy += 6, k++) for (let xx = x + (k % 2) * 5; xx < x + w; xx += 10) ctx.fillRect(xx, yy, 1, 6);
-        ctx.fillStyle = th.roof[1]; ctx.fillRect(x, y, w, 2); ctx.fillRect(x + w / 2 - 1, y, 2, h);
-        ctx.fillStyle = '#00000055'; ctx.fillRect(x, y + h - 3, w, 3);
+        // the shingles are hundreds of 1px rects, so they are drawn once into the room's own canvas
+        if (!r.roof) {
+          const c = (r.roof = cv(w, h)), g = c.getContext('2d');
+          g.fillStyle = th.roof[0]; g.fillRect(0, 0, w, h);
+          g.fillStyle = th.roof[2];
+          for (let yy = 6; yy < h; yy += 6) g.fillRect(0, yy, w, 1);
+          for (let yy = 0, k = 0; yy < h; yy += 6, k++) for (let xx = (k % 2) * 5; xx < w; xx += 10) g.fillRect(xx, yy, 1, 6);
+          g.fillStyle = th.roof[1]; g.fillRect(0, 0, w, 2); g.fillRect(w / 2 - 1, 0, 2, h);
+          g.fillStyle = '#00000055'; g.fillRect(0, h - 3, w, 3);
+        }
+        ctx.globalAlpha = r.a; ctx.drawImage(r.roof, x, y);
         if (!r.found) { // mystery marker
           ctx.fillStyle = '#ffcf4a'; ctx.font = 'bold 14px Rubik, sans-serif'; ctx.textAlign = 'center';
           ctx.globalAlpha = r.a * (0.6 + Math.sin(now * 3.3) * 0.3); ctx.fillText('?', x + w / 2 + 6, y + h / 2 + 5);

@@ -2244,7 +2244,7 @@ export class Game {
       if (o === p) this.drawPlayer(ctx);
       else this.drawEnemy(ctx, o, t);
     }
-    Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t))); this._rt = t;
+    Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t)), cx, cy, W, H); this._rt = t;
     for (const b of this.bullets) if (b.look) spr(ctx, 'b_' + b.look, b.x, b.y - b.z + 4, 0, b.vx < 0);
     ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center';
     for (const wk of this.walkers) { ctx.globalAlpha = Math.min(1, wk.t); spr(ctx, wk.spr, wk.x, wk.y - zt(wk.x, wk.y), Math.floor(t * 6) % 2, wk.vx < 0, false, wk.sc); ctx.fillStyle = '#ff9ad0'; itext(ctx, '♥', wk.x, wk.y - zt(wk.x, wk.y) - 26 + Math.sin(t * 5) * 2); }

@@ -491,7 +491,7 @@ body.touch #clashHand button kbd { display: none; }
 #clashHand .ch-next small { font: 800 6px Rubik, sans-serif; opacity: .7; }
 #clashHand .ch-next span { font-size: 18px; }
 #clashHand .ch-en { grid-column: 1 / -1; position: relative; height: 14px; border-radius: 7px; background: #000000b0; border: 2px solid #c03ad8; overflow: hidden; }
-#clashHand .ch-en i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a02ad8, #ff6ad8); transition: width .1s linear; }
+#clashHand .ch-en i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a02ad8, #ff6ad8); width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .1s linear; will-change: transform; }
 #clashHand .ch-en b { position: relative; display: block; text-align: center; font: 900 9px/10px Rubik, sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }
 #clashHand.dbl .ch-en { border-color: #ffe07a; }
 #clashHand.dbl .ch-en i { background: linear-gradient(90deg, #ffb02a, #ffe07a); }

@@ -12,7 +12,10 @@ function crisp(c) {
   g.putImageData(d, 0, 0);
   return c;
 }
-function mk(w, h, f, frame) { const c = cv(w, h), g = c.getContext('2d'); f(g, frame, w, h); return crisp(c); }
+function mk(w, h, f, frame) { const c = cv(w, h), g = c.getContext('2d', { willReadFrequently: true }); f(g, frame, w, h); return crisp(c); } // crisp() reads it back
+// mk() draws on a CPU canvas so crisp()/outline() can read it back cheaply; the finished frame is copied to an
+// ordinary canvas, which the browser keeps on the GPU for the thousands of draws per second.
+function gpu(c) { const o = cv(c.width, c.height); o.getContext('2d').drawImage(c, 0, 0); return o; }
 function flip(c) { const o = cv(c.width, c.height), g = o.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; }
 function white(c) { const o = cv(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); return o; }
 
@@ -24,7 +27,7 @@ const L = (g, x0, y0, x1, y1, c, w = 1) => { g.strokeStyle = c; g.lineWidth = w;
 export const S = {};
 function add(name, w, h, fn, frames = 1, ol = false) {
   const fr = [];
-  for (let i = 0; i < frames; i++) fr.push(ol ? outline(mk(w, h, fn, i)) : mk(w, h, fn, i));
+  for (let i = 0; i < frames; i++) fr.push(gpu(ol ? outline(mk(w, h, fn, i)) : mk(w, h, fn, i)));
   S[name] = { w, h, f: fr.map((c) => [c, flip(c)]), wf: fr.map((c) => { const x = white(c); return [x, flip(x)]; }) };
 }
 // draw anchored at bottom-centre
@@ -374,7 +377,7 @@ export function heroHand(ctx, x, y, flash) {
   ctx.fillStyle = c(OL); ctx.fillRect(X - 1, Y, 3, 1);
 }
 function buildCaps() { // pauldrons only, cut from the outlined body (minus the head and gorget that overlap them)
-  const body = S.hero.f[0][0], m = cv(32, 36), g = m.getContext('2d');
+  const body = S.hero.f[0][0], m = cv(32, 36), g = m.getContext('2d', { willReadFrequently: true });
   g.translate(0, 1); E(g, 6, 14.5, 6.6, 6.3, '#000'); E(g, 26, 14.5, 6.6, 6.3, '#000');
   g.globalCompositeOperation = 'destination-out'; head(g, true, true); R(g, 10, 13, 12, 3, '#000');
   crisp(m);

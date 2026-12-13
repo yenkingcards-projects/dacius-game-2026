@@ -105,7 +105,7 @@ class Card {
     this.el = el; this.i = i; this.F = FOILS[c.rar] || FOILS.common;
     const cvs = (this.cv = el.querySelector('.cfoil')), win = el.querySelector('.cart');
     const w = (this.w = Math.max(40, Math.round(el.clientWidth / 2))), h = (this.h = Math.max(60, Math.round(el.clientHeight / 2)));
-    cvs.width = w; cvs.height = h; this.g = cvs.getContext('2d');
+    cvs.width = w; cvs.height = h; this.g = cvs.getContext('2d', { willReadFrequently: true }); // read back every frame: keep it on the CPU
     const sx = w / el.clientWidth, sy = h / el.clientHeight;
     this.win = [Math.round(win.offsetLeft * sx), Math.round(win.offsetTop * sy), Math.round(win.offsetWidth * sx), Math.round(win.offsetHeight * sy)];
     let seed = 7; for (const q of c.id || c.name) seed = (seed * 31 + q.codePointAt(0)) | 0;

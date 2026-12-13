@@ -401,7 +401,8 @@ function updateHand(G, dt) {
   const up = S.turrets.some((q) => !q.dead);
   if (!up && !S.double) { S.double = true; UI.toast('⚡ DOUBLE ENERGY: their shield is down!'); }
   S.en = Math.min(EMAX, S.en + dt / (S.double ? 1.3 : 2.6));
-  el.querySelector('.ch-en i').style.width = (S.en / EMAX) * 100 + '%';
+  const fill = (S.enFill = (S.enFill && S.enFill.isConnected && S.enFill) || el.querySelector('.ch-en i')), sx = (S.en / EMAX).toFixed(3);
+  if (sx !== S.enSx) { S.enSx = sx; fill.style.transform = `scaleX(${sx})`; } // transform only: no layout every frame
   const key = S.hand.join() + '|' + S.next, n = Math.floor(S.en);
   if (key !== S.handKey) { // rebuild the cards only when the hand changes
     S.handKey = key; S.enShown = -1;
