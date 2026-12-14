@@ -53,16 +53,26 @@ export const head = (title, right = '') => `<div class="phead"><h2 class="ptitle
 export const chip = (body, cls = '') => `<span class="chip ${cls}">${body}</span>`;
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
-const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', deal: '⚖️ Trade-off', road: '🛤️ Crossroads', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
+const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', deal: '🃏 Trade-off', road: '🛤️ Crossroads', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 // the colour of the sky behind a card's picture when no skill tree sets it
 const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', deal: '#18a088', road: '#3a9a5a', meal: '#7ab040' };
+// Card text read at a glance: one effect per line, the numbers bold, "bigger per level" as a small ▲ tag at the bottom.
+const LVL = /\s*(?:(?:Bigger|More|Each level)[^.]*per level|Each level [^.]*)\.?\s*$/i;
+export function cardText(d) {
+  if (!d || /<[a-z]/i.test(d)) return d || '';
+  let up = ''; const m = d.match(LVL);
+  if (m) { up = m[0].trim().replace(/\.$/, '').replace(/^Each level /i, '').replace(/ per level$/i, '').replace(/^(Bigger|More)\b/, (w) => w.toLowerCase()); d = d.slice(0, m.index); }
+  const lines = d.split(/\.\s+|,\s+(?=[+−\-\d])|:\s+(?=[a-z+−\d])/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
+  const bold = (x) => x.replace(/([+−\-]?\d[\d.,]*(?:%|×|s\b| HP\b)?)/g, '<b>$1</b>');
+  return lines.map((x) => `<span class="cl">${bold(x)}</span>`).join('') + (up ? `<span class="cup">▲ ${up} each level</span>` : '');
+}
 export function cardHTML(c, i, lv = 0) {
   const tree = c.tree ? treeInfo(c.tree) : null, pick = c.rar === 'tree' || c.rar === 'weapon';
   const kind = pick ? (c.rar === 'tree' ? 'Skill tree' : 'Weapon') : tree ? `${tree.name} · tier ${c.tier}` : RL[c.rar] || '';
   return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${cardCol(c) ? `--tc:${cardCol(c)}` : ''}"><canvas class="cfoil" aria-hidden="true"></canvas>
     <div class="cart">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv} → ${lv + 1}` : 'New'}</div>` : ''}</div>
     <div class="cname">${c.name}</div>
-    <div class="cdesc">${c.desc}</div>
+    <div class="cdesc">${cardText(c.desc)}</div>
     ${c.flavor ? `<div class="cflav">${c.flavor}</div>` : ''}
     <div class="crar"><span>${kind}</span>${pick || !tree ? '' : `<b>${RL[c.rar] || ''}</b>`}</div>
   </button>`;

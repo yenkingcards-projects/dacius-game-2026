@@ -637,3 +637,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 .shopi.open .more { display: block; }
 .shopi.hasmore .sb > b::after { content: ' ⓘ'; font-size: 11px; opacity: .45; }
 .wtags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 4px 0; }
+.cdesc .cl { display: block; } .cdesc .cl + .cl { margin-top: 2px; } .cdesc b { color: #ffe27a; font-weight: 800; }
+.cdesc .cup { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 999px; background: #ffffff18; color: #9be08a; font-size: .85em; font-weight: 700; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: 4px 0 8px; text-align: left; font-size: 12px; }
+.pgrid div { display: flex; flex-direction: column; } .pgrid b { font-size: 13px; } .pgrid span { color: var(--text-2); }

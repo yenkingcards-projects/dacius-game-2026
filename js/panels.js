@@ -52,7 +52,7 @@ export function flowerBook() {
       return `<div class="ftile ${got ? 'got' : ''} ${w ? 'wish' : ''} ${f === next ? 'next' : ''}" style="--c:${f.c}">
         <span class="fart"></span><b>${got ? f.n : '???'}</b><em>${got ? (w ? '🌟' : '') : `${f.at - n} 🐤`}</em>
         <span class="fseg">${'<i class="on"></i>'.repeat(seg)}${'<i></i>'.repeat(10 - seg)}</span>
-        <small class="fwish">${got ? `${w ? 'Wish granted' : `💭 ${f.wish.desc}`}${w ? '' : ` <span>🐲 ${f.wish.reward}</span>`}` : `Blooms at ${f.at} 🐤`}</small></div>`;
+        <small class="fwish">${got ? `${w ? 'Wish granted' : `💭 ${f.wish.desc}`}${w ? '' : ` <span>🐲 ${f.wish.reward}</span>`}` : ''}</small></div>`;
     }).join('');
     const done = gardenDone(n), wishes = FLOWERS.filter((f) => save.wishes[f.n]).length;
     const pn = openPanel(`${head('Flower Book')}
@@ -208,7 +208,7 @@ export function records() {
     const dec = DECREES.map((d) => `<div class="dec ${save.decrees[d.id] ? 'on' : ''}"><span>${d.icon}</span><b>${d.name}</b><small>${d.desc}</small><em>${save.decrees[d.id] ? '✔' : `🐲 ${d.reward}`}</em></div>`).join('');
     const S = STORY[CH.id], sv = storyOf(save);
     const chs = S.chapters.map((c, i) => [i + 1, c.title, i < sv.ch, [...(c.open || []), ...(c.done || (i === 5 ? S.finale : []))]]).concat([['★', 'Epilogue', sv.epi, S.epilogue]]);
-    const book = chs.map(([n, t, on], i) => `<button class="dec ${on ? 'on' : ''}" data-ch="${i}" ${on ? '' : 'disabled'}><span>${on ? '📖' : '🔒'}</span><b>${n}. ${on ? t : '???'}</b><small>${on ? 'Replay' : i < 6 ? `Clear stage ${n} of the ${CH.modes.hell}` : `Win the ${CH.modes.dragons}`}</small></button>`).join('');
+    const book = chs.map(([n, t, on], i) => `<button class="dec ${on ? 'on' : ''}" data-ch="${i}" ${on ? '' : 'disabled'}><span>${on ? '📖' : '🔒'}</span><b>${n}. ${on ? t : '???'}</b><small>${on ? '▶ Replay' : i < 6 ? `🔒 Clear stage ${n}` : `🔒 Win the ${CH.modes.dragons}`}</small></button>`).join('');
     const cp = completion(), pr = save.prestige || 0, hd = save.hoard || 0, cur = CH.words.currency;
     const PL = { story: '📖 Story', tiers: '🌡️ Tiers', relics: '🎸 Relics', decrees: '📜 Decrees', armoury: '🛡️ Armoury', mastery: '🎓 Mastery', garden: '🌸 Garden' };
     const comp = Object.entries(cp.parts).map(([k, v]) => `<div><b>${Math.floor(Math.min(1, v) * 100)}%</b><span>${PL[k]}</span></div>`).join('');
@@ -216,12 +216,13 @@ export function records() {
       <div class="stats">${comp}</div>
       <div class="stats">${stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
       <h3 class="ph3">Story <small>${storyCount(save)}/${STORY_LEN}</small></h3><div class="decs">${book}</div>
-      <h3 class="ph3">Treasures <small>${treasureShelf().filter((q) => q.got).length}/${treasureShelf().length}</small></h3><div class="decs">${treasureShelf().map(({ t, got }) => `<div class="dec ${got ? 'on' : ''}"><span>${got ? t.icon : '🔒'}</span><b>${got ? t.name : '???'}</b><small>${got ? t.desc : 'A rare find in a big building on a run'}</small></div>`).join('')}</div>
+      <h3 class="ph3">Treasures <small>${treasureShelf().filter((q) => q.got).length}/${treasureShelf().length}</small></h3><div class="decs">${treasureShelf().map(({ t, got }) => `<div class="dec ${got ? 'on' : ''}"><span>${got ? t.icon : '🔒'}</span><b>${got ? t.name : '???'}</b><small>${got ? t.desc : 'Hidden in a big building'}</small></div>`).join('')}</div>
       <h3 class="ph3">Mastery</h3><div class="mast">${mast}</div>
       <h3 class="ph3">Decrees <small>${DECREES.filter((d) => save.decrees[d.id]).length}/${DECREES.length}</small></h3><div class="decs">${dec}</div>
-      <h3 class="ph3">Prestige <small>⭐ ${pr}/${MAX_PRESTIGE}</small></h3><p class="psub">Start over: Armoury, mastery, Hell Tiers and ${cur.many} reset. Story, relics, skins and Hoard stars stay.<br>${PRESTIGE_DESC.replace('currency', cur.many)}</p>
+      <h3 class="ph3">Prestige <small>⭐ ${pr}/${MAX_PRESTIGE}</small></h3><div class="pgrid"><div><b>🌀 Resets</b><span>Armoury · mastery · tiers · ${cur.icon}</span></div><div><b>🛡️ Keeps</b><span>Story · relics · skins · hoard</span></div>
+        <div><b>👹 Foes</b><span>+40% HP · +20% dmg · +12% speed</span></div><div><b>⭐ You</b><span>+10% dmg · +10 HP · +30% ${cur.icon} · free blue card · golden weapons</span></div></div>
       <p><button class="btn alt" id="pPrestige" ${canPrestige() ? '' : 'disabled'}>${pr >= MAX_PRESTIGE ? 'Max prestige!' : canPrestige() ? 'Prestige' : `Win a ${CH.modes.hell} first`}</button></p>
-      <h3 class="ph3">Dragon Hoard <small>🐲 ${hd}/${MAX_HOARD}</small></h3><p class="psub">Melt down all your ${cur.many} for a Hoard star. Every star: +50% ${cur.many} earned forever and +5% damage. Now: ×${scaleMul().toFixed(1)} ${cur.many}.</p>
+      <h3 class="ph3">Dragon Hoard <small>🐲 ${hd}/${MAX_HOARD}</small></h3><div class="pgrid"><div><b>🔥 Melt all ${cur.icon}</b><span>→ 1 hoard star</span></div><div><b>⭐ Each star</b><span>+50% ${cur.icon} forever · +5% dmg</span></div><div><b>🌟 Now</b><span>×${scaleMul().toFixed(1)} ${cur.icon}</span></div></div>
       <p><button class="btn alt" id="pHoard" ${canHoard() ? '' : 'disabled'}>${hd >= MAX_HOARD ? 'Hoard full!' : `Melt ${hoardCost()}+ ${cur.icon}`}</button></p>
       <div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
     pn.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', async () => { const c = chs[+b.dataset.ch]; closePanel(); await sayAll(c[3]); records().then(res); }));

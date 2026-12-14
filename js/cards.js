@@ -200,7 +200,7 @@ export const CARDS = [
   { id: 'mc_heavy', melee: true, rar: 'common', max: 5, icon: '🏋️', name: 'Heavy Hitter', desc: '+18% melee damage, +4% crit chance', apply: (G, p) => { p.mDmg *= 1.18; p.crit += 0.04; } },
   { id: 'mc_arc', melee: true, rar: 'rare', max: 3, icon: '🌙', name: 'Wide Arc', desc: 'Swings reach 20% further and sweep wider', apply: (G, p) => { p.mArc *= 1.2; } },
   { id: 'mc_knock', melee: true, rar: 'rare', max: 3, icon: '💥', name: 'Haymaker', desc: '+50% knockback, +10% melee damage. Finishers send foes flying.', apply: (G, p) => { p.kbMul *= 1.5; p.mDmg *= 1.1; } },
-  { id: 'mc_lunge', melee: true, rar: 'rare', max: 2, icon: '👣', name: 'Step In', desc: 'Every swing steps you further into the fight, and you can start swings from further away', apply: (G, p) => { p.mLunge++; } },
+  { id: 'mc_lunge', melee: true, rar: 'rare', max: 2, icon: '💨', name: 'Step In', desc: 'Swings lunge you forward. Start swings from further away.', apply: (G, p) => { p.mLunge++; } },
   { id: 'mc_leech', melee: true, rar: 'rare', max: 3, icon: '🍎', name: 'Second Helping', desc: 'Every melee hit heals 0.4 HP (up to 4 foes a swing)', apply: (G, p) => { p.mLeech += 0.4; } },
   { id: 'mc_combo', melee: true, rar: 'epic', max: 1, icon: '🎵', name: 'One-Two', desc: 'Your finisher comes every 2nd hit instead of every 3rd', apply: (G, p) => { p.comboN = 2; } },
   { id: 'mc_wave', melee: true, rar: 'epic', max: 3, icon: '🌊', name: 'Shockwave Finisher', desc: 'Finishers send a shockwave rolling forward. Bigger per level.', apply: (G, p) => { p.mWave++; } },
