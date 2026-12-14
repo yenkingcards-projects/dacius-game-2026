@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #120604; overflow: hidden; overscroll-behavior: none; touch-action: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: Rubik, system-ui, sans-serif; color: #fff; }
-#app { position: fixed; inset: 0; }
+#app { position: fixed; left: 0; top: 0; width: var(--app-w, 100%); height: var(--app-h, 100%); } /* main.js resize() keeps these on the real screen size */
 #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 .hidden { display: none !important; }
 button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -239,8 +239,11 @@ button.dec { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #tStats { margin-top: 8px; font-size: 12px; color: #ffd9c0; font-weight: 700; }
 
 #rotate { display: none; position: fixed; inset: 0; z-index: 99; background: #120604; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 900; font-size: 18px; }
-#rotate .rot { font-size: 64px; animation: rot 1.6s ease-in-out infinite; }
-@media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+#rotate .rot { position: relative; width: 44px; height: 76px; margin-bottom: 18px; border: 4px solid #000; border-radius: 9px; background: var(--gold); box-shadow: 0 5px 0 #000a; animation: rot 1.6s ease-in-out infinite; }
+#rotate .rot::before { content: ''; position: absolute; inset: 5px 4px 11px; border-radius: 3px; background: #2a130d; box-shadow: inset 0 0 0 2px #000; }
+#rotate .rot::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 8px; height: 4px; margin-left: -4px; border-radius: 2px; background: #000; }
+#rotate p { margin: 0; font-family: var(--hd); color: var(--gold); text-shadow: 0 3px 0 #000; letter-spacing: 1px; }
+html.turnme #rotate { display: flex; } /* set by main.js from the measured size, never from a stale media query */
 @media (max-height: 420px) {
   .portrait { width: 44px; height: 44px; } .bar { width: 120px; } .bar.xp { width: 104px; } .name { font-size: 12px; }
   .rage-title { font-size: 13px; } .card { min-height: 0; } #title .tart { max-height: 90vh; }
@@ -504,7 +507,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 /* ───────── Results screen (res2): ribbon, stars, count-ups, reward reveal ───────── */
 #panel.res2 { max-width: 640px; overflow: visible; background: none; border: 0; padding: 0; }
 .rs { --tone: #ffcf4a; --tone-d: #b8740a; position: relative; margin-top: 26px; padding: 34px var(--s4) var(--s3); border-radius: 22px; background: radial-gradient(120% 70% at 50% 0%, #3d2116, #1a0b07 70%); border: 3px solid #000; box-shadow: 0 0 0 3px var(--tone-d) inset, 0 0 0 6px #00000080 inset, 0 12px 0 #000a, 0 0 60px #000; text-align: center; color: #fff; }
-.rs-in { max-height: calc(100vh - 110px); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rs-in { max-height: calc(var(--app-h, 100vh) - 110px); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rs-lose { --tone: #ff6a5a; --tone-d: #7a2218; }
 .rs-quit { --tone: #9ac0e8; --tone-d: #33506e; }
 .rs-top { position: absolute; left: 0; right: 0; top: -30px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
@@ -583,7 +586,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 }
 @media (max-height: 460px) and (min-width: 600px) {
   .rs-body { flex-direction: column; gap: 6px; }
-  .rs-in { max-height: calc(100vh - 70px); }
+  .rs-in { max-height: calc(var(--app-h, 100vh) - 70px); }
   .rs-btns { margin-top: 6px; }
 }
 
@@ -611,7 +614,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 .pz-tabs button { flex: 1; min-height: 38px; border-radius: 10px; border: 2px solid #000; background: #0008; color: var(--text-3); font: 900 13px Rubik, sans-serif; cursor: pointer; }
 .pz-tabs button.on { background: linear-gradient(#ffcf4a, #c98a1a); color: #2a1406; box-shadow: 0 3px 0 #000; }
 .pz-tabs small { padding: 0 6px; border-radius: 8px; background: #0004; }
-.pz-tab { overflow: auto; max-height: calc(100vh - 170px); scrollbar-width: thin; }
+.pz-tab { overflow: auto; max-height: calc(var(--app-h, 100vh) - 170px); scrollbar-width: thin; }
 .pz-tab.hidden { display: none; }
 .pz .trees { justify-content: flex-start; }
 .pz .owned { text-align: left; }
@@ -619,8 +622,18 @@ body:not(.touch) #clashHand { bottom: 92px; }
 @media (max-height: 460px) {
   .pz-head { padding: 6px var(--s3); } .pz-wrap { padding: 8px var(--s3) var(--s3); }
   .pz-side { flex-basis: 180px; gap: 6px; } .pz-b.go { min-height: 52px; font-size: 20px; } .pz-row { min-height: 40px; }
-  .pz-tab { max-height: calc(100vh - 130px); }
+  .pz-tab { max-height: calc(var(--app-h, 100vh) - 130px); }
 }
 @media (max-width: 560px) { .pz-wrap { flex-direction: column; } .pz-side { flex-basis: auto; } }
 
 .buff.ebuff { display: grid; place-items: center; font-size: 16px; }
+/* Shop rows read at a glance: chips for what it does, the full sentence behind a tap */
+.sb .tags { display: flex !important; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tg { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: #ffffff12; border: 1px solid #ffffff1c; color: #ffe9c8; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.recipe .fx { margin-top: 2px; font-weight: 600; line-height: 1.35; }
+.sb .free { color: #9be08a !important; font-size: 11px; font-weight: 700; margin-top: 3px; }
+.shopi.hasmore { cursor: pointer; }
+.shopi .more { display: none; margin-top: 4px; color: var(--text-2); font-size: 11px; line-height: 1.35; }
+.shopi.open .more { display: block; }
+.shopi.hasmore .sb > b::after { content: ' ⓘ'; font-size: 11px; opacity: .45; }
+.wtags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 4px 0; }

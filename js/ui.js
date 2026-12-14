@@ -106,7 +106,7 @@ export function chooseWeapon(list, last) {
       i = (k + list.length) % list.length; const w = list[i];
       tiles.forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
       det.style.setProperty('--tc', w.color);
-      det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div><p>${w.desc}</p>
+      det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div>${w.tags ? `<div class="tags wtags">${w.tags.map(([ic, l]) => `<span class="tg">${ic} ${l}</span>`).join('')}</div>` : ''}<p>${w.desc}</p>
         <div class="wdm"><span>${w.spec.icon} <b>F</b> ${w.spec.name}</span><span>${w.ult.icon} <b>R</b> ${w.ult.name}</span></div>`);
       go.textContent = `PICK ${w.name}`.toUpperCase();
       tiles.find((t) => +t.dataset.i === i).scrollIntoView({ block: 'nearest', inline: 'nearest' });

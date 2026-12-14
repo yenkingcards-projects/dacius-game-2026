@@ -4,9 +4,9 @@ import { save, persist } from './save.js';
 import { FLOWERS, gardenDone } from './flowers.js';
 import { treasureShelf } from './treasures.js';
 import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
-import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS } from './weapons.js';
+import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS, traits } from './weapons.js';
 import { SKINS } from './shop.js';
-import { CH } from './characters.js';
+import { CH, CHARACTERS } from './characters.js';
 import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook, TRADE, canTrade, trade, PRICE, sellIng, buyIng } from './kitchen.js';
 import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
@@ -16,6 +16,12 @@ import { cv } from './util.js';
 import { STORY, STORY_LEN, storyOf, storyCount } from './story.js';
 import { sayAll } from './ui.js';
 
+// Shop rows read at a glance: a name, two or three icon chips, a price. The full text waits behind a tap (and a hover title).
+const tags = (list) => `<span class="tags">${list.map(([i, l]) => `<span class="tg">${i} ${l}</span>`).join('')}</span>`;
+const more = (d) => d ? `<small class="more">${d}</small>` : '';
+// "+30 max HP this run, +10% speed. Start with a full ultimate." -> chips, one effect each
+export const effects = (d) => d.replace(/ this run/g, '').split(/,\s+|\.\s+/).map((x) => x.replace(/\.$/, '').trim()).filter(Boolean);
+const tapMore = (pn) => pn.querySelectorAll('.shopi .more, .recipe .more').forEach((m) => { const row = m.closest('.shopi, .recipe'); row.classList.add('hasmore'); row.addEventListener('click', (e) => { if (!e.target.closest('button')) row.classList.toggle('open'); }); });
 const closeBtn = (pn, res, label = 'Close') => {
   const b = pn.querySelector('#pClose'); if (b) b.onclick = () => { closePanel(); res(); };
 };
@@ -69,18 +75,18 @@ export function kitchen() {
       const pantry = Object.entries(INGREDIENTS).map(([id, g]) => `<span class="ing r-${g.rar} ${save.pantry[id] ? 'ok' : 'none'}" title="${g.name} · ${RARITY[g.rar].name}">${g.icon} <b>${save.pantry[id] || 0}</b></span>`).join('');
       const rows = RECIPES.map((r, i) => {
         const c = byId[r.meal], rar = recipeRar(r), ok = canCook(r);
-        return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span>${c.desc}</span>
+        return `<div class="recipe r-${rar} ${ok ? 'ok' : ''}"><div class="ri">${c.icon}</div><div class="rb"><b>${c.name}</b> <small class="rt">${RARITY[rar].name}</small><span class="fx">${effects(c.desc).join(' · ')}</span>
           <div class="rneed">${Object.entries(r.needs).map(([id, n]) => ing(id, n)).join('')}</div></div>
           <button class="btn price" data-i="${i}" ${ok ? '' : 'disabled'}>Cook</button></div>`;
       }).join('');
-      const xs = Object.entries(INGREDIENTS).filter(([, g]) => TRADE[g.rar]).map(([id, g]) => { const [from, n] = TRADE[g.rar]; return `<button class="xchg r-${g.rar}" data-x="${id}" ${canTrade(id) ? '' : 'disabled'} title="${g.name}">${g.icon} <small>← ${n} ${RARITY[from].name.toLowerCase()}</small></button>`; }).join('');
+      const xs = Object.entries(INGREDIENTS).filter(([, g]) => TRADE[g.rar]).map(([id, g]) => { const [from, n] = TRADE[g.rar]; return `<button class="xchg r-${g.rar}" data-x="${id}" ${canTrade(id) ? '' : 'disabled'} title="${g.name}: costs ${n} ${RARITY[from].name.toLowerCase()} ingredients">${g.icon} <small>${n} ${RARITY[from].name}</small></button>`; }).join('');
       const pn = openPanel(`${head('Kitchen', chip('1 meal / run'))}
         <div class="pantry">${pantry}</div>
         <div class="recipes">${rows}</div>
-        <h3 class="ph3">🔁 Pantry Exchange <small>trade up a tier, paid from what you have most of</small></h3><div class="xchgs">${xs}</div>
+        <h3 class="ph3">💫 Trade up</h3><div class="xchgs">${xs}</div>
         <div class="btns"><button class="btn alt" id="pClose">Skip</button></div>`, 'menu');
       pn.querySelectorAll('.recipe .btn[data-i]').forEach((b) => b.addEventListener('click', () => { const r = RECIPES[+b.dataset.i]; if (cook(r)) { closePanel(); res(byId[r.meal]); } }));
-      pn.querySelectorAll('.xchg[data-x]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.x; if (trade(id)) { sfx.card(); toast(`🔁 +1 ${INGREDIENTS[id].icon} ${INGREDIENTS[id].name}`); render(); } }));
+      pn.querySelectorAll('.xchg[data-x]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.x; if (trade(id)) { sfx.card(); toast(`💫 +1 ${INGREDIENTS[id].icon} ${INGREDIENTS[id].name}`); render(); } }));
       pn.querySelector('#pClose').onclick = () => { closePanel(); res(null); };
     };
     render();
@@ -92,25 +98,26 @@ export function armoury() {
     const render = () => {
       const items = heroUpgrades().map((u) => {
         const r = up(u.id), max = r >= u.max, cost = max ? 0 : u.cost(r), can = !max && save.scales >= cost;
-        return `<div class="shopi ${max ? 'max' : ''}"><div class="si">${u.icon}</div><div class="sb"><b>${u.name}</b><span>${u.desc}</span>
+        return `<div class="shopi ${max ? 'max' : ''}"><div class="si">${u.icon}</div><div class="sb"><b>${u.name}</b><span>${u.desc.replace(/ per rank$/, '').replace(/ per level$/, ' / level')}</span>
           <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
           ${max ? '<span class="state">Maxed</span>' : `<button class="btn price" data-id="${u.id}" ${can ? '' : 'disabled'}>🐲 ${cost}</button>`}</div>`;
       }).join('');
       const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock && !w.shop).map(([id, w]) => {
         const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
-        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span><span>${open ? '' : `Or free: ${w.unlock.desc}`}</span></div>
+        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b>${tags(traits(w))}${open ? '' : `<span class="free">🔑 Free: ${w.unlock.desc}</span>`}${more(w.desc)}</div>
           ${open ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>🐲 ${w.unlock.cost}</button>`}</div>`;
       }).join('');
       const pr = save.prestige > 0;
       const golds = heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
         const w = WEAPONS[id], got = save.gold[id], can = pr && !got && save.scales >= GOLD_COST;
-        return `<div class="shopi ${got ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>Golden ${w.name}</b><span>+40% damage, +10% attack speed. Shiny.</span></div>
-          ${got ? '<span class="state">Owned</span>' : `<button class="btn price" data-g="${id}" ${can ? '' : 'disabled'}>${pr ? `🐲 ${GOLD_COST}` : '⭐ Prestige first'}</button>`}</div>`;
+        return `<div class="shopi ${got ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>Golden ${w.name}</b>${tags([['⚔️', '+40% dmg'], ['💨', '+10% speed']])}</div>
+          ${got ? '<span class="state">Owned</span>' : `<button class="btn price" data-g="${id}" ${can ? '' : 'disabled'}>${pr ? `🐲 ${GOLD_COST}` : '🔒 ⭐1'}</button>`}</div>`;
       }).join('');
       const pn = openPanel(`${head('Armoury', chip(`🐲 ${save.scales}`, 'gold'))}
         <h3 class="ph3">Weapons</h3><div class="shop">${rack}</div>
         <h3 class="ph3">Golden weapons <small>${pr ? '' : '🔒 ⭐1'}</small></h3><div class="shop">${golds}</div>
-        <h3 class="ph3">Upgrades</h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+        <h3 class="ph3">Upgrades <small>per rank</small></h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+      tapMore(pn);
       pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => { if (sellIng(b.dataset.sell)) { sfx.card(); render(); } }));
       pn.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (buyIng(b.dataset.buy)) { sfx.card(); render(); } }));
@@ -130,25 +137,26 @@ export function tradingPost() {
       const srow = ([id, k]) => {
         const own = id === 'default' || save.skins[id], on = (save.skin || 'default') === id, can = !own && !k.story && save.scales >= k.cost;
         const sw = k.look ? `<i class="skinsw" style="--a:${k.look.a};--t:${k.look.t}"></i>` : `<i class="skinsw" style="--a:${CH.look.a};--t:${CH.look.t}"></i>`;
-        return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b><span>${k.desc}</span></div>
+        return `<div class="shopi ${on ? 'max' : ''}"><div class="si">${sw}</div><div class="sb"><b>${k.icon} ${k.name}</b>${k.from ? tags([[WEAPONS[CHARACTERS[k.from].weapons[0]].icon, WEAPONS[CHARACTERS[k.from].weapons[0]].name]]) : ''}${more(k.desc)}</div>
           ${on ? '<span class="state">Wearing</span>' : k.story && !own ? '<span class="state lock">Story reward</span>' : `<button class="btn price ${own ? 'alt' : ''}" data-s="${id}" ${!own && !can ? 'disabled' : ''}>${own ? 'Wear' : `${cur.icon} ${k.cost}`}</button>`}</div>`;
       };
       const skins = Object.entries(SKINS).filter(([, k]) => (!k.hero || k.hero === CH.id) && !k.from).map(srow).join('');
       const colours = Object.entries(SKINS).filter(([, k]) => k.from && k.from !== CH.id).map(srow).join('');
       const wrow = (id) => {
         const w = WEAPONS[id], own = !!save.weapons[id], can = !own && save.scales >= w.shop.cost;
-        return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b><span>${w.desc}</span></div>
+        return `<div class="shopi ${own ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b>${tags(traits(w))}${more(w.desc)}</div>
           ${own ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>${cur.icon} ${w.shop.cost}</button>`}</div>`;
       };
       const wps = SHOP_WEAPONS.filter((id) => !WEAPONS[id].power).map(wrow).join(''), pows = SHOP_WEAPONS.filter((id) => WEAPONS[id].power).map(wrow).join('');
       const mkt = Object.entries(INGREDIENTS).map(([id, g]) => { const [sp, bp] = PRICE[g.rar], have = save.pantry[id] || 0;
-        return `<div class="mkt r-${g.rar}"><span title="${g.name}">${g.icon} <b>${have}</b></span><button class="xchg r-${g.rar}" data-sell="${id}" ${have ? '' : 'disabled'}>Sell +${sp}</button>${bp ? `<button class="xchg r-${g.rar}" data-buy="${id}" ${save.scales >= bp ? '' : 'disabled'}>Buy ${bp}</button>` : ''}</div>`; }).join('');
+        return `<div class="mkt r-${g.rar}"><span title="${g.name}">${g.icon} <b>${have}</b></span><button class="xchg r-${g.rar}" data-sell="${id}" ${have ? '' : 'disabled'} title="Sell 1 ${g.name}">Sell +${sp}</button>${bp ? `<button class="xchg buy r-${g.rar}" data-buy="${id}" ${save.scales >= bp ? '' : 'disabled'} title="Buy 1 ${g.name}">Buy ${bp}</button>` : ''}</div>`; }).join('');
       const pn = openPanel(`${head('Trading Post', chip(`${cur.icon} ${save.scales}`, 'gold'))}
-        <h3 class="ph3">Pantry Market <small>sell spare ingredients for ${cur.many}, buy basics</small></h3><div class="mkts">${mkt}</div>
+        <h3 class="ph3">Pantry Market</h3><div class="mkts">${mkt}</div>
         <h3 class="ph3">Hero Powers</h3><div class="shop">${pows}</div>
         <h3 class="ph3">Weapons</h3><div class="shop">${wps}</div>
         <h3 class="ph3">Skins</h3><div class="shop">${skins}</div>
-        <h3 class="ph3">Hero Colours <small>wear one to borrow that hero's signature weapon</small></h3><div class="shop">${colours}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+        <h3 class="ph3">Hero Colours <small>+ their weapon</small></h3><div class="shop">${colours}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
+      tapMore(pn);
       pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
       pn.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => { if (sellIng(b.dataset.sell)) { sfx.card(); render(); } }));
       pn.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (buyIng(b.dataset.buy)) { sfx.card(); render(); } }));

@@ -342,6 +342,27 @@ export function weaponCards(save) {
   const b = borrowed(save);
   return heroWeapons(save).filter((id) => id === b || weaponOpen(save, id)).map((id) => {
     const w = WEAPONS[id];
-    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop, borrow: id === b };
+    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop, borrow: id === b, tags: traits(w) };
   });
+}
+// Shop chips: what a weapon is in a word or two, read off its own numbers so they never drift from the stats.
+export function traits(w) {
+  const p = { maxHp: 100, hp: 100, armor: 0, speed: 1, fireRate: 1, baseDmg: 1, range: 1, pierce: 0, crit: 0, burn: 0, chill: 0, kbMul: 1, spread: 0 };
+  if (w.base) w.base(p);
+  const rate = p.fireRate * (w.rate || 1), melee = w.kind !== 'gun';
+  const role = melee ? (w.kind === 'hammer' ? ['💥', 'Melee AoE'] : ['⚔️', 'Melee']) : w.draw === 'bow' ? ['🏹', 'Bow'] : w.draw === 'staff' ? ['✨', 'Magic'] : ['🎯', 'Ranged'];
+  const t = [
+    p.armor >= 2 || p.maxHp >= 130 ? ['🛡️', 'Tanky'] : null,
+    w.zap ? ['⚡', 'Chains'] : null,
+    p.burn ? ['🔥', 'Burns'] : null,
+    p.chill ? ['❄️', 'Slows'] : null,
+    w.bullet && w.bullet.home ? ['🌀', 'Homing'] : null,
+    p.pierce ? ['💫', 'Pierces'] : null,
+    rate >= 1.3 ? ['💨', 'Rapid'] : rate <= 0.5 ? ['💥', 'Big hits'] : null,
+    p.crit >= 0.05 ? ['🎯', 'Crits'] : null,
+    p.kbMul > 1 ? ['💢', 'Knockback'] : null,
+    !melee && p.range >= 1.25 ? ['🔭', 'Long range'] : !melee && p.range <= 0.8 ? ['👀', 'Close range'] : null,
+    p.armor === 1 ? ['🛡️', '+1 armour'] : null,
+  ].filter(Boolean);
+  return [role, ...(t.length ? t.slice(0, 2) : [['⭐', 'All-rounder']])];
 }

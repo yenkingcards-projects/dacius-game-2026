@@ -69,15 +69,15 @@ export function masteryLevel(tree) { const xp = save.mastery[tree] || 0; let l =
 
 // ── Hell Tiers: win a Hell Run on tier N to unlock N+1. ──
 export const HEAT = [
-  { name: 'Tier 0 · Normal', desc: 'The classic descent.' },
-  { name: 'Tier 1 · Warm', desc: 'Foes +30% HP, +12% damage. More variants. Scales +25%.' },
-  { name: 'Tier 2 · Hot', desc: 'Foes +60% HP, +24% damage, +12% spawns. Scales +50%.' },
-  { name: 'Tier 3 · Scorching', desc: 'Foes +90% HP, +36% damage, +18% spawns. Scales +75%.' },
-  { name: 'Tier 4 · Molten', desc: 'Foes +120% HP, +48% damage, faster. Scales +100%.' },
-  { name: 'Tier 5 · Dacius Rage', desc: 'Foes +150% HP, +60% damage, faster. Scales +125%.' },
-  { name: 'Tier 6 · Infernal', desc: 'Foes +180% HP, +72% damage. Elites everywhere. Scales +150%.' },
-  { name: 'Tier 7 · Abyssal', desc: 'Foes +210% HP, +84% damage. No interlude healing. Scales +175%.' },
-  { name: 'Tier 8 · Ducks of Damnation', desc: 'Foes +240% HP, +96% damage. Good luck. Scales +200%.' },
+  { name: 'Tier 0 · Normal', desc: '👹 Normal foes' },
+  { name: 'Tier 1 · Warm', desc: '👹 +30% HP · ⚔️ +12% dmg · 🐲 +25%' },
+  { name: 'Tier 2 · Hot', desc: '👹 +60% HP · ⚔️ +24% dmg · more foes · 🐲 +50%' },
+  { name: 'Tier 3 · Scorching', desc: '👹 +90% HP · ⚔️ +36% dmg · more foes · 🐲 +75%' },
+  { name: 'Tier 4 · Molten', desc: '👹 +120% HP · ⚔️ +48% dmg · faster · 🐲 +100%' },
+  { name: 'Tier 5 · Dacius Rage', desc: '👹 +150% HP · ⚔️ +60% dmg · faster · 🐲 +125%' },
+  { name: 'Tier 6 · Infernal', desc: '👹 +180% HP · ⚔️ +72% dmg · elites · 🐲 +150%' },
+  { name: 'Tier 7 · Abyssal', desc: '👹 +210% HP · ⚔️ +84% dmg · no healing · 🐲 +175%' },
+  { name: 'Tier 8 · Ducks of Damnation', desc: '👹 +240% HP · ⚔️ +96% dmg · 🐲 +200%' },
 ];
 
 // Apply every permanent bonus to a fresh Game. Called once in the Game constructor.

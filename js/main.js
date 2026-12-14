@@ -29,14 +29,32 @@ watchIcons();
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 let W = 640, H = 360;
+// Screen fit. A home-screen web app on iPhone can start with the window still in its launch shape
+// (portrait size, or short by the home-bar strip) and then rotate without sending a resize event.
+// So the size is measured on every hint (resize, rotation, visual viewport, returning to the app)
+// and polled for a few seconds after launch; the app box, the canvas and the "turn sideways" screen
+// all follow the latest real size instead of the first one.
+const view = () => { const v = visualViewport; return [Math.round(Math.max(innerWidth, v ? v.width * v.scale : 0)), Math.round(Math.max(innerHeight, v ? v.height * v.scale : 0))]; };
+let lastFit = '';
 function resize() {
-  const ar = Math.max(1.2, Math.min(2.4, innerWidth / innerHeight));
+  const [vw, vh] = view(), k = vw + 'x' + vh;
+  if (k === lastFit || !vw || !vh) return; lastFit = k;
+  const R = document.documentElement.style; R.setProperty('--app-w', vw + 'px'); R.setProperty('--app-h', vh + 'px');
+  document.documentElement.classList.toggle('turnme', isTouch && vh > vw * 1.05);
+  if (scrollY || scrollX) scrollTo(0, 0); // iOS can leave the page nudged, showing a black strip
+  const ar = Math.max(1.2, Math.min(2.4, vw / vh));
   H = isTouch ? 300 : 360;
   W = Math.round(H * ar);
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
 }
-addEventListener('resize', resize); resize();
+const refit = () => { resize(); requestAnimationFrame(resize); setTimeout(resize, 300); }; // again once the rotation settles
+for (const ev of ['resize', 'orientationchange', 'pageshow', 'focus']) addEventListener(ev, refit);
+if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', refit);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refit(); });
+resize();
+{ let n = 0; const poll = setInterval(() => { resize(); if (++n >= 16) clearInterval(poll); }, 250); } // the first 4s after launch
 if (isTouch) document.body.classList.add('touch');
 initTouch();
 

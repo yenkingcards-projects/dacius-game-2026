@@ -457,7 +457,7 @@ export class Hub {
           heat = +v;
         }
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = id === 'lanes' ? '🛡️ Push a lane, break their towers, topple their hero. Cards are bought at your base.' : id === 'endless' ? '♾️ How deep can you go? A boss every fifth floor.' : id === 'clash' ? '🏰 Break their turrets, smash their core, keep yours standing.' : id === 'arena' ? '⚔️ Four duels. Watch the tells, punish the openings.' : id === 'golden' ? '👹 Survive. One touch and you\'re out.' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const modeSub = id === 'lanes' ? '🛡️ Push lanes · topple their hero' : id === 'endless' ? '♾️ Endless floors · boss every 5th' : id === 'clash' ? '🏰 Smash their core · guard yours' : id === 'arena' ? '⚔️ 4 duels · read the tells' : id === 'golden' ? '👹 One touch and you\'re out' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
