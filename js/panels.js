@@ -6,7 +6,7 @@ import { treasureShelf } from './treasures.js';
 import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS, traits } from './weapons.js';
 import { SKINS } from './shop.js';
-import { CH, CHARACTERS } from './characters.js';
+import { CH, CHARACTERS, tr } from './characters.js';
 import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook, TRADE, canTrade, trade, PRICE, sellIng, buyIng } from './kitchen.js';
 import { byId } from './cards.js';
 import { RELICS, RELIC_SETS, setDone, drawRelic } from './relics.js';
@@ -93,39 +93,66 @@ export function kitchen() {
   });
 }
 
+// Armoury: two tabs of picture tiles; the picked one opens beside them with one button. Layout rules: DESIGN.md.
+const ONCE = { luck: '4 cards on level-up', revive: 'Get back up once per run', blessing: '4 blessings to pick from' };
+// "+12 max HP per rank" at rank 2 of 5 -> "+24 → +36", "max HP"
+function rankUp(u, r) {
+  const m = u.desc.match(/([+−])(\d+)(%?)\s+(.*)$/);
+  if (u.max === 1 || !m) return { big: ONCE[u.id] || u.desc, sub: '' };
+  const at = (n) => `${n ? m[1] : ''}${+m[2] * n}${m[3]}`, sub = u.id === 'rage' ? `${m[4]} at level start` : m[4];
+  return { big: r >= u.max ? at(r) : `${at(r)} <i>→</i> <em>${at(r + 1)}</em>`, sub: sub.replace(/ per (rank|level)/g, '') };
+}
 export function armoury() {
   return new Promise((res) => {
-    const render = () => {
-      const items = heroUpgrades().map((u) => {
-        const r = up(u.id), max = r >= u.max, cost = max ? 0 : u.cost(r), can = !max && save.scales >= cost;
-        return `<div class="shopi ${max ? 'max' : ''}"><div class="si">${u.icon}</div><div class="sb"><b>${u.name}</b><span>${u.desc.replace(/ per rank$/, '').replace(/ per level$/, ' / level')}</span>
-          <div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div></div>
-          ${max ? '<span class="state">Maxed</span>' : `<button class="btn price" data-id="${u.id}" ${can ? '' : 'disabled'}>🐲 ${cost}</button>`}</div>`;
-      }).join('');
-      const rack = heroWeapons().map((id) => [id, WEAPONS[id]]).filter(([, w]) => w.unlock && !w.shop).map(([id, w]) => {
-        const open = weaponOpen(save, id), can = !open && save.scales >= w.unlock.cost;
-        return `<div class="shopi ${open ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>${w.name}</b>${tags(traits(w))}${open ? '' : `<span class="free">🔑 Free: ${w.unlock.desc}</span>`}${more(w.desc)}</div>
-          ${open ? '<span class="state">Owned</span>' : `<button class="btn price" data-w="${id}" ${can ? '' : 'disabled'}>🐲 ${w.unlock.cost}</button>`}</div>`;
-      }).join('');
-      const pr = save.prestige > 0;
-      const golds = heroWeapons().filter((id) => weaponOpen(save, id)).map((id) => {
-        const w = WEAPONS[id], got = save.gold[id], can = pr && !got && save.scales >= GOLD_COST;
-        return `<div class="shopi ${got ? 'max' : ''}"><div class="si">${w.icon}</div><div class="sb"><b>Golden ${w.name}</b>${tags([['⚔️', '+40% dmg'], ['💨', '+10% speed']])}</div>
-          ${got ? '<span class="state">Owned</span>' : `<button class="btn price" data-g="${id}" ${can ? '' : 'disabled'}>${pr ? `🐲 ${GOLD_COST}` : '🔒 ⭐1'}</button>`}</div>`;
-      }).join('');
-      const pn = openPanel(`${head('Armoury', chip(`🐲 ${save.scales}`, 'gold'))}
-        <h3 class="ph3">Weapons</h3><div class="shop">${rack}</div>
-        <h3 class="ph3">Golden weapons <small>${pr ? '' : '🔒 ⭐1'}</small></h3><div class="shop">${golds}</div>
-        <h3 class="ph3">Upgrades <small>per rank</small></h3><div class="shop">${items}</div><div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu');
-      tapMore(pn);
-      pn.querySelectorAll('.shopi .btn[data-g]').forEach((b) => b.addEventListener('click', () => { if (buyGold(b.dataset.g)) { sfx.infinite(); render(); } }));
-      pn.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => { if (sellIng(b.dataset.sell)) { sfx.card(); render(); } }));
-      pn.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { if (buyIng(b.dataset.buy)) { sfx.card(); render(); } }));
-      pn.querySelectorAll('.shopi .btn[data-w]').forEach((b) => b.addEventListener('click', () => { if (buyWeapon(b.dataset.w)) { sfx.infinite(); render(); } }));
-      pn.querySelectorAll('.shopi .btn[data-id]').forEach((b) => b.addEventListener('click', () => { if (buyUpgrade(b.dataset.id)) { sfx.level(); render(); } }));
-      closeBtn(pn, res);
+    const weapons = () => heroWeapons().filter((id) => !WEAPONS[id].shop || weaponOpen(save, id)).map((id) => {
+      const w = WEAPONS[id], own = weaponOpen(save, id), gold = !!save.gold[id], pr = save.prestige > 0;
+      const it = { id, icon: w.icon, name: (gold ? 'Golden ' : '') + w.name, col: gold ? '#ffcf4a' : w.color, gold, full: w.desc, body: tags(traits(w)), own: own && (gold || !pr) };
+      if (!own) return { ...it, cost: w.unlock.cost, verb: 'Buy', buy: () => buyWeapon(id), body: `${it.body}<p class="afree">🔑 Free: ${w.unlock.desc}</p>` };
+      if (gold) return { ...it, state: 'Golden', body: tags([...traits(w), ['⚔️', '+40% dmg'], ['💨', '+10% speed']]) };
+      if (!pr) return { ...it, state: 'Owned', body: `${it.body}<p class="alock">🔒 Golden at ⭐1</p>` };
+      return { ...it, cost: GOLD_COST, verb: 'Go gold', buy: () => buyGold(id), body: tags([['⚔️', '+40% dmg'], ['💨', '+10% speed']]) };
+    });
+    const upgrades = () => heroUpgrades().map((u) => {
+      const r = up(u.id), max = r >= u.max, t = rankUp(u, r);
+      const pips = u.max > 1 ? `<span class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span>` : '';
+      return { id: u.id, icon: u.icon, name: u.name, col: '#e8a030', pips, own: max, state: u.max > 1 ? 'Maxed' : 'Owned', full: u.max === 1 ? u.desc : '',
+        body: `<p class="abig ${u.max === 1 ? 'once' : ''}">${t.big}</p>${t.sub ? `<p class="asub">${t.sub}</p>` : ''}${pips}`,
+        ...(max ? {} : { cost: u.cost(r), verb: u.max > 1 ? 'Upgrade' : 'Buy', buy: () => buyUpgrade(u.id) }) };
+    });
+    const TABS = { up: { label: '🛡️ Upgrades', list: upgrades }, wp: { label: '⚔️ Weapons', list: weapons } };
+    const can = (it) => it.cost != null && save.scales >= it.cost;
+    const pick = {}; let tab = 'up';
+    const pn = openPanel(`${head('Armoury', '<span class="chip gold" id="aCash"></span>')}
+      <div class="atabs" role="tablist">${Object.entries(TABS).map(([k, t]) => `<button data-tab="${k}" role="tab">${t.label}</button>`).join('')}</div>
+      <div class="awrap"><div class="agrid"></div><div class="adet" aria-live="polite"></div></div>
+      <div class="btns"><button class="btn" id="pClose">Back</button></div>`, 'menu arm');
+    const $p = (q) => pn.querySelector(q), grid = $p('.agrid'), det = $p('.adet');
+    const detail = (bought) => {
+      const it = TABS[tab].list().find((x) => x.id === pick[tab]);
+      grid.querySelectorAll('.atile').forEach((b) => { const on = b.dataset.id === it.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      det.style.setProperty('--tc', it.col); det.scrollTop = 0;
+      det.innerHTML = tr(`<div class="aico ${bought ? 'pop' : ''}">${it.icon}</div><h3>${it.name}</h3>${it.body}
+        ${it.full ? `<button class="ainfo" aria-label="More about this">ⓘ</button><p class="afull hidden">${it.full}</p>` : ''}
+        ${it.cost == null ? `<div class="adone">✔ ${it.state}</div>` : `<button class="btn abuy" ${can(it) ? '' : 'disabled'}>${can(it) ? `${it.verb} 🐲 ${it.cost}` : `Need 🐲 ${it.cost - save.scales} more`}</button>`}`);
+      const info = det.querySelector('.ainfo'); if (info) info.onclick = () => det.querySelector('.afull').classList.toggle('hidden');
+      const buy = det.querySelector('.abuy');
+      if (buy) buy.onclick = () => { if (!it.buy()) return; (tab === 'up' ? sfx.level : sfx.infinite)(); draw(true); const b = det.querySelector('.abuy:not([disabled])') || grid.querySelector('.on'); if (b) b.focus({ preventScroll: true }); };
     };
-    render();
+    const draw = (bought) => {
+      const list = TABS[tab].list();
+      if (!list.some((x) => x.id === pick[tab])) pick[tab] = (list.find(can) || list.find((x) => !x.own) || list[0]).id;
+      $p('#aCash').innerHTML = tr(`🐲 ${save.scales}`);
+      pn.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+      grid.innerHTML = tr(list.map((it) => `<button class="atile ${it.own ? 'own' : can(it) ? 'can' : 'poor'} ${it.gold ? 'gold' : ''}" data-id="${it.id}" style="--tc:${it.col}" aria-label="${it.name}" title="${it.name}">
+        <span class="ati">${it.icon}</span>${it.pips || ''}<span class="atc">${it.cost == null || it.own ? '✔' : `🐲 ${it.cost}`}</span></button>`).join(''));
+      detail(bought);
+    };
+    const choose = (b) => { if (pick[tab] === b.dataset.id) return; pick[tab] = b.dataset.id; sfx.tick(); detail(); };
+    grid.addEventListener('click', (e) => { const b = e.target.closest('.atile'); if (b) choose(b); });
+    grid.addEventListener('focusin', (e) => { const b = e.target.closest('.atile'); if (b) choose(b); }); // arrow keys preview as they move
+    pn.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; sfx.tick(); draw(); }; });
+    closeBtn(pn, res);
+    draw();
   });
 }
 

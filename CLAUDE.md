@@ -2,6 +2,8 @@
 
 A browser roguelite: plain HTML + Canvas 2D + ES modules. **No build step, no npm, no dependencies.** Edit a file, reload the browser.
 
+**Changing a menu or the look?** Read `DESIGN.md` first.
+
 ## Run & test
 
 ```bash
