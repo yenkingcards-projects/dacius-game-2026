@@ -1,3 +1,4 @@
+import { activeDeck } from './deck.js';
 import { watchIcons } from './icons.js';
 import { isTouch, rand, pick, TAU } from './util.js';
 import { save, persist, tryCode, meta, loadProfile, peekProfile } from './save.js';
@@ -190,7 +191,7 @@ async function showResults(r) {
 function startRun(tree, mode = 'hell', heat = 0, weapon = CH.weapons[0]) {
   UI.setPrompt(null);
   const g = new Game({
-    tree, mode, heat, weapon, blessing: run.blessing, meal: run.meal, mealRar: run.mealRar, god: DEBUG && new URLSearchParams(location.search).has('god'),
+    tree, mode, heat, weapon, deck: activeDeck(), blessing: run.blessing, meal: run.meal, mealRar: run.mealRar, god: DEBUG && new URLSearchParams(location.search).has('god'),
     toggleMute: () => { setMuted(!save.muted); persist(); return save.muted; },
     onEnd: (r) => { run = { blessing: null, meal: null, mealRar: null }; persist(); toHub(r); },
   });
@@ -227,7 +228,7 @@ addEventListener('pointerdown', () => initAudio(), { once: true });
 if (DEBUG) addEventListener('keydown', (e) => {
   const g = scene instanceof Game ? scene : null;
   if (!g) return;
-  if (e.key === 'L') g.pendingLv++;
+  if (e.key === 'L') g.grantLv(1);
   if (e.key === 'K') g.t = g.L.dur - 3;
   if (e.key === 'B' && g.L.boss && !g.boss) g.t = g.L.bossAt;
   if (e.key === 'I') g.infinite = !g.infinite;
@@ -257,3 +258,5 @@ function frame(now) {
 }
 showTitle();
 requestAnimationFrame(frame);
+// Offline copy and data saver (sw.js). Not on localhost, so edits always show.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) navigator.serviceWorker.register('sw.js').catch(() => {});

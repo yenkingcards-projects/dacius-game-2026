@@ -375,7 +375,7 @@ export function drawChamp(G, ctx, e, t) {
 }
 export function drawLanesHud(G, ctx, W, H) {
   const S = G.lanes; if (!S) return;
-  const w = Math.min(150, W * 0.3), y = 44, x1 = W / 2 - w - 6, x2 = W / 2 + 6;
+  const w = Math.min(150, W * 0.3), y = innerHeight < 460 ? 57 : 44, x1 = W / 2 - w - 6, x2 = W / 2 + 6;
   const row = (x, label, f, col) => {
     R(ctx, x - 1, y - 1, w + 2, 7, '#000000aa'); R(ctx, x, y, w * clamp(f, 0, 1), 5, col);
     ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000'; itext(ctx, label, x + 1, y - 2); ctx.fillStyle = '#fff'; itext(ctx, label, x, y - 3);

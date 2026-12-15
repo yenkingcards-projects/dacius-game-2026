@@ -70,7 +70,7 @@ export function cardHTML(c, i, lv = 0) {
   const tree = c.tree ? treeInfo(c.tree) : null, pick = c.rar === 'tree' || c.rar === 'weapon';
   const kind = pick ? (c.rar === 'tree' ? 'Skill tree' : 'Weapon') : tree ? `${tree.name} · tier ${c.tier}` : RL[c.rar] || '';
   return `<button class="card r-${c.rar}" data-i="${i}" style="--d:${i * 80}ms;${cardCol(c) ? `--tc:${cardCol(c)}` : ''}"><canvas class="cfoil" aria-hidden="true"></canvas>
-    <div class="cart">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv} → ${lv + 1}` : 'New'}</div>` : ''}</div>
+    <div class="cart">${isTouch ? '' : `<kbd>${i + 1}</kbd>`}${c.max > 1 && c.max < 99 ? `<div class="clv">${lv ? `Lv ${lv + 1} / ${c.max}` : `New · 1 / ${c.max}`}</div>` : ''}</div>
     <div class="cname">${c.name}</div>
     <div class="cdesc">${cardText(c.desc)}</div>
     ${c.flavor ? `<div class="cflav">${c.flavor}</div>` : ''}
@@ -289,6 +289,10 @@ export function setTreeSkill(S, T) {
   const tip = S ? `${S.name}: ${S.desc}` : 'Tree skill: take 2 cards from one skill tree to unlock it';
   b.setAttribute('aria-label', tip); ab.title = tip;
 }
+// +12 ♥ floating off the health bar
+export function healPop(n) {
+  if (n < 1) return; const b = $('#healPop'); b.textContent = `+${n} ♥`; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+}
 export function infBadge(on) { $('#infBadge').classList.toggle('hidden', !on); }
 
 const hc = {};
@@ -302,7 +306,7 @@ export function hud(G) {
   set('hHp', 'w', (Math.max(0, p.hp) / p.maxHp * 100).toFixed(1) + '%');
   set('hHpT', 't', `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp)}`);
   set('hXp', 'w', Math.min(100, G.xp / G.xpNeed * 100).toFixed(1) + '%');
-  set('hLv', 't', 'Lv. ' + G.lvl);
+  set('hLv', 't', 'Lv. ' + G.lvl); set('hCards', 't', G.cap ? (G.cardsDone >= G.cap ? `🃏 MAX ${G.cap}/${G.cap}` : `🃏 ${G.cardsDone}/${G.cap}`) : `🃏 ${G.picks}`);
   const rv = G.rageOn ? G.rageT / p.rageDur * 100 : G.rage;
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);

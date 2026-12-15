@@ -34,7 +34,7 @@ export function settleTrials(CH, out) {
 }
 
 // ── Daily Bounty ──
-const TWISTS = ['m_meteor', 'm_bonanza', 'm_glass', 'm_swarm', 'm_blood', 'm_haste', 'm_cursed', 'm_fog'];
+const TWISTS = ['m_meteor', 'm_bonanza', 'm_glass', 'm_swarm', 'm_blood', 'm_haste', 'm_cursed', 'm_fog', 'm_spite', 'm_honor', 'm_ghost', 'm_tiny', 'm_giant', 'm_disco', 'm_pinata', 'm_wheel', 'm_dark'];
 const BOUNTY_MODES = ['hell', 'golden', 'dragons', 'arena', 'endless', 'clash', 'lanes'];
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const hash = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };

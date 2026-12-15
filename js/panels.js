@@ -71,9 +71,10 @@ export function flowerBook() {
 // tabs: { key: { label, list: () => items } }. An item: { id, icon, name, col, foot (tile's one fact), pips, own, dim, gold, body, full, state,
 //   btns: [{ label, go() -> truthy if it worked, off: 'why not', alt, big (louder sound) }] }. chipText() is the counter in the header.
 const need = (cost) => (save.scales >= cost ? '' : `Need 🐲 ${cost - save.scales} more`);
-function shelf({ title, chipText, tabs, back = 'Back', onClose }) {
+// go (optional): the screen's one gold button, { label(), off(), fn } in the header.
+export function shelf({ title, chipText, tabs, back = 'Back', onClose, go = null }) {
   const pick = {}, keys = Object.keys(tabs); let tab = keys[0];
-  const pn = openPanel(`${head(title, '<span class="chip gold" id="aCash"></span>')}
+  const pn = openPanel(`${head(title, `<span class="chip gold" id="aCash"></span>${go ? '<button class="btn ago" id="aGo"></button>' : ''}`)}
     ${keys.length > 1 ? `<div class="atabs" role="tablist">${keys.map((k) => `<button data-tab="${k}" role="tab">${tabs[k].label}</button>`).join('')}</div>` : ''}
     <div class="awrap"><div class="agrid"></div><div class="adet" aria-live="polite"></div></div>
     <div class="btns"><button class="btn" id="pClose">${back}</button></div>`, 'menu arm');
@@ -96,7 +97,7 @@ function shelf({ title, chipText, tabs, back = 'Back', onClose }) {
   const draw = (bought) => {
     const list = tabs[tab].list();
     if (!list.some((x) => x.id === pick[tab])) pick[tab] = (list.find(can) || list.find((x) => !x.own) || list[0]).id;
-    $p('#aCash').innerHTML = tr(chipText());
+    $p('#aCash').innerHTML = tr(chipText()); if (go) { $p('#aGo').textContent = go.label(); $p('#aGo').disabled = go.off(); }
     pn.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
     grid.classList.toggle('many', list.length > 10);
     grid.innerHTML = tr(list.map((it) => `<button class="atile ${it.own ? 'own' : it.dim || !can(it) ? 'poor' : 'can'} ${it.gold ? 'gold' : ''}" data-id="${it.id}" style="--tc:${it.col}" aria-label="${it.name}" title="${it.name}">
@@ -108,6 +109,7 @@ function shelf({ title, chipText, tabs, back = 'Back', onClose }) {
   grid.addEventListener('focusin', (e) => { const b = e.target.closest('.atile'); if (b) choose(b); }); // arrow keys preview as they move
   pn.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; sfx.tick(); draw(); }; });
   $p('#pClose').onclick = () => { closePanel(); onClose(); };
+  if (go) $p('#aGo').onclick = () => { sfx.level(); closePanel(); go.fn(); };
   draw();
 }
 

@@ -10,6 +10,7 @@
 // so anything that fits through a 3-wide stair can always climb it.
 import { mulberry32, cv, clamp, TAU } from './util.js';
 import { R, E, P } from './sprites.js';
+import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
 
 export const TS = 16;
 export const LH = 10; // pixels per height level
@@ -297,7 +298,7 @@ export class World {
   // Explorable rooms: brick walls, a door or two, a roof that lifts when Dacius walks in.
   carveRooms(rng, cx, cy) {
     const { w: W, h: H, g, th, hgt } = this, rooms = (this.rooms = []);
-    const names = th.rooms.slice().sort(() => rng() - 0.5);
+    const styles = STYLES.map((_, i) => i).sort(() => rng() - 0.5); // seven buildings, seven looks
     for (let tries = 0; tries < 2000 && rooms.length < 7; tries++) { // big buildings spread over the big map
       const rw = 16 + ((rng() * 6) | 0), rh = 12 + ((rng() * 4) | 0);
       let x0, y0;
@@ -307,7 +308,7 @@ export class World {
       const nx = clamp(cx, x0, x0 + rw), ny = clamp(cy, y0, y0 + rh);
       if (Math.hypot(nx - cx, ny - cy) < 12) continue;
       if (rooms.some((r) => x0 < r.x + r.w + 8 && x0 + rw + 8 > r.x && y0 < r.y + r.h + 6 && y0 + rh + 6 > r.y)) continue;
-      rooms.push({ x: x0, y: y0, w: rw, h: rh, name: names[rooms.length % names.length], found: false, a: 1 });
+      rooms.push({ x: x0, y: y0, w: rw, h: rh, sty: styles[rooms.length % styles.length], found: false, a: 1 });
     }
     for (const r of rooms) {
       const { x: x0, y: y0, w: rw, h: rh } = r;
@@ -388,34 +389,20 @@ export class World {
     for (const r of this.rooms) if (tx >= r.x && ty >= r.y && tx < r.x + r.w && ty < r.y + r.h) return r;
     return null;
   }
-  // roofs fade out over the room Dacius is standing in; doors get torches + a beacon
+  // roofs fade out over the room the hero is standing in; looks live in houses.js
   drawRoofs(ctx, px, py, dt, vx = -1e9, vy = -1e9, vw = 2e9, vh = 2e9) {
-    const th = this.th, me = this.roomAt(px, py), now = performance.now() / 1000;
+    const me = this.roomAt(px, py), now = performance.now() / 1000;
     for (const r of this.rooms) {
       r.a = clamp(r.a + (r === me ? -dt * 4 : dt * 3), 0, 1);
-      const x = r.x * TS, y = r.y * TS - 6, w = r.w * TS, h = (r.h - 1) * TS + 10;
-      if (x - 16 > vx + vw || y - 16 > vy + vh || x + w + 16 < vx || y + h + 16 < vy) continue; // off screen
-      if (r.a > 0.01) {
-        // the shingles are hundreds of 1px rects, so they are drawn once into the room's own canvas
-        if (!r.roof) {
-          const c = (r.roof = cv(w, h)), g = c.getContext('2d');
-          g.fillStyle = th.roof[0]; g.fillRect(0, 0, w, h);
-          g.fillStyle = th.roof[2];
-          for (let yy = 6; yy < h; yy += 6) g.fillRect(0, yy, w, 1);
-          for (let yy = 0, k = 0; yy < h; yy += 6, k++) for (let xx = (k % 2) * 5; xx < w; xx += 10) g.fillRect(xx, yy, 1, 6);
-          g.fillStyle = th.roof[1]; g.fillRect(0, 0, w, 2); g.fillRect(w / 2 - 1, 0, 2, h);
-          g.fillStyle = '#00000055'; g.fillRect(0, h - 3, w, 3);
-        }
-        ctx.globalAlpha = r.a; ctx.drawImage(r.roof, x, y);
-        if (!r.found) { // mystery marker
-          ctx.fillStyle = '#ffcf4a'; ctx.font = 'bold 14px Rubik, sans-serif'; ctx.textAlign = 'center';
-          ctx.globalAlpha = r.a * (0.6 + Math.sin(now * 3.3) * 0.3); ctx.fillText('?', x + w / 2 + 6, y + h / 2 + 5);
-        }
-        ctx.globalAlpha = 1;
+      const x = r.x * TS, y = r.y * TS - 30, w = r.w * TS, h = r.h * TS + 30;
+      if (r.a < 0.01 || x > vx + vw || y - 16 > vy + vh || x + w < vx || y + h < vy) continue;
+      ctx.globalAlpha = r.a; ctx.drawImage(r.roof ||= houseRoof(r, this.th), x, y); roofLife(ctx, r, now); // the roof is drawn once into its own canvas
+      if (!r.found) { // mystery marker
+        ctx.fillStyle = '#ffcf4a'; ctx.font = 'bold 16px Rubik, sans-serif'; ctx.textAlign = 'center';
+        ctx.globalAlpha = r.a * (0.6 + Math.sin(now * 3.3) * 0.3); ctx.fillText('?', x + w / 2, y + h / 2 + 12);
       }
-      for (const d of r.doors) drawDoor(ctx, r, d, px, py, me, now);
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
   }
   idx(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return tx < 0 || ty < 0 || tx >= this.w || ty >= this.h ? -1 : ty * this.w + tx; }
   tile(tx, ty) { return tx < 0 || ty < 0 || tx >= this.w || ty >= this.h ? 2 : this.g[ty * this.w + tx]; }
@@ -507,11 +494,7 @@ export class World {
         R(g, x, y + TS, TS, 1, '#00000080');
       }
     }
-    // room doors: threshold mats
-    for (const r of this.rooms) for (const d of r.doors) for (const [dx, dy] of d.tiles) {
-      const x = dx * TS, y = dy * TS;
-      R(g, x, y, TS, TS, '#4a3420'); for (let k = 0; k < TS; k += 4) R(g, x, y + k, TS, 1, '#33220f'); R(g, x + 3, y + 1, 1, TS - 2, '#5a4028');
-    }
+    for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
   }
   // One stair tile. Head-on stairs (st 1) show light treads, bright nosings and dark risers; stairs
   // going down away from the camera (st 2) show treads stepping darker. Gold handrails on posts mark
@@ -701,73 +684,4 @@ export class World {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
     for (let k = 0; k < n; k++) { o.x += dx / n; o.y += dy / n; this.collide(o); }
   }
-}
-
-// A building door that reads as one at a glance: a lit doorway in a wooden frame with the door swung open,
-// a stone step and a welcome mat, a hanging sign with the building's name, and a bobbing ENTER arrow
-// while you stand near a room you haven't been in.
-const SIGN = (r) => (r.sign ||= (r.name || 'Room').replace(/^The /, '').split(' ').pop().toUpperCase());
-function drawDoor(ctx, r, d, px, py, me, now) {
-  const [ax, ay] = d.tiles[0], [bx, by] = d.tiles[2], s = d.side;
-  const x0 = ax * TS, y0 = ay * TS, x1 = (bx + 1) * TS, y1 = (by + 1) * TS, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const wood = '#6a4424', woodHi = '#9a6a3a', woodLo = '#2e1c0e', glow = 0.85 + Math.sin(now * 4 + ax) * 0.15;
-  const F = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-  let ex, ey, dir, tx, ty; // where the ENTER arrow bobs, which way it points (into the room), where its label sits
-  if (s === 'S' || s === 'N') {
-    const top = s === 'S' ? y1 - 30 : y0 - 18, bot = s === 'S' ? y1 : y0 + 10, ox = x0 + 7, ow = x1 - x0 - 14;
-    // lit doorway
-    const g = ctx.createLinearGradient(0, top, 0, bot); g.addColorStop(0, '#ffb24a'); g.addColorStop(1, '#ffe8a8');
-    ctx.globalAlpha = glow; F(g, ox, top + 4, ow, bot - top - 4); ctx.globalAlpha = 1;
-    F('#00000040', ox, top + 4, ow, 3); // lintel shadow
-    // frame: posts + lintel
-    F(woodLo, x0 + 2, top, 5, bot - top); F(woodLo, x1 - 7, top, 5, bot - top);
-    F(wood, x0 + 3, top, 3, bot - top); F(wood, x1 - 6, top, 3, bot - top);
-    F(woodLo, x0, top - 3, x1 - x0, 7); F(wood, x0 + 1, top - 2, x1 - x0 - 2, 4); F(woodHi, x0 + 1, top - 2, x1 - x0 - 2, 1);
-    // the door leaf, swung open against the left post, with its brass knob
-    F(woodLo, ox, top + 4, 10, bot - top - 4); F('#7a4e28', ox + 1, top + 5, 8, bot - top - 6);
-    F(woodLo, ox + 4, top + 5, 1, bot - top - 6); F('#ffd24a', ox + 7, top + (bot - top) * 0.58, 2, 2);
-    // step + welcome mat outside
-    const out = s === 'S' ? bot : top - 30;
-    if (s === 'S') { F('#6a6670', x0 + 1, bot, x1 - x0 - 2, 4); F('#a8a4b0', x0 + 1, bot, x1 - x0 - 2, 1); }
-    F('#000a', cx - 15, out + 5, 30, 9); F('#b0342a', cx - 14, out + 5, 28, 8); F('#e8c050', cx - 12, out + 7, 24, 1); F('#e8c050', cx - 12, out + 10, 24, 1);
-    // hanging sign over the door
-    signAt(ctx, r, cx, top - 12, now);
-    ex = cx + 4; ey = (top + bot) / 2 + 2; dir = s === 'S' ? -1 : 1; tx = cx; ty = s === 'S' ? top - 22 : out - 2;
-  } else {
-    const W = s === 'W', wx = W ? x0 : x1 - TS, top = y0 + 4, bot = y1 - 2;
-    const g = ctx.createLinearGradient(W ? wx + TS : wx, 0, W ? wx : wx + TS, 0); g.addColorStop(0, '#ffe8a8'); g.addColorStop(1, '#ffb24a');
-    ctx.globalAlpha = glow; F(g, wx + 3, top, TS - 6, bot - top); ctx.globalAlpha = 1;
-    F(woodLo, wx, top - 4, TS, 6); F(wood, wx + 1, top - 3, TS - 2, 4); F(woodHi, wx + 1, top - 3, TS - 2, 1); // top post
-    F(woodLo, wx, bot - 2, TS, 6); F(wood, wx + 1, bot - 1, TS - 2, 4); // bottom post
-    // the door leaf, swung out from the top post so you see its face: planks, a window, a brass knob
-    const lx = W ? wx - 14 : wx + TS, ly = top - 16;
-    F(woodLo, lx, ly, 14, 26); F('#7a4e28', lx + 1, ly + 1, 12, 24); F(woodLo, lx + 5, ly + 1, 1, 24); F(woodLo, lx + 9, ly + 1, 1, 24);
-    F('#ffd88a', lx + 3, ly + 4, 8, 5); F(woodLo, lx + 7, ly + 4, 1, 5); F('#ffd24a', W ? lx + 2 : lx + 10, ly + 14, 2, 2);
-    // mat outside
-    const mx = W ? wx - 14 : wx + TS + 4; F('#000a', mx, cy - 6, 10, 22); F('#b0342a', mx + 1, cy - 5, 8, 20); F('#e8c050', mx + 3, cy - 3, 1, 16); F('#e8c050', mx + 6, cy - 3, 1, 16);
-    signAt(ctx, r, lx + 7, ly - 10, now);
-    ex = mx + 5; ey = cy + 6; dir = W ? 2 : -2; tx = ex; ty = cy - 10;
-  }
-  // ENTER prompt: only outside, near the door, for rooms not yet explored
-  if (me !== r && Math.hypot(px - cx, py - cy) < 110) {
-    const b = Math.sin(now * 6) * 3, a = r.found ? 0.55 : 1;
-    ctx.globalAlpha = a; ctx.save(); ctx.translate(ex + (Math.abs(dir) === 2 ? b * Math.sign(-dir) : 0), ey + (Math.abs(dir) === 1 ? b * dir : 0));
-    ctx.rotate(dir === 1 ? Math.PI : dir === 2 ? Math.PI / 2 : dir === -2 ? -Math.PI / 2 : 0);
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(9, 1); ctx.lineTo(4, 1); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-4, 1); ctx.lineTo(-9, 1); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 0); ctx.lineTo(2, 0); ctx.lineTo(2, 6); ctx.lineTo(-2, 6); ctx.lineTo(-2, 0); ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
-    ctx.strokeText('ENTER', tx, ty); ctx.fillStyle = '#fff'; ctx.fillText('ENTER', tx, ty);
-    ctx.globalAlpha = 1;
-  }
-}
-function signAt(ctx, r, x, y, now) {
-  const t = SIGN(r); ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center';
-  const w = (r.signW ||= Math.ceil(ctx.measureText(t).width) + 8), sw = Math.sin(now * 1.6 + r.x) * 0.04;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
-  ctx.fillStyle = '#2a1a0c'; ctx.fillRect(-w / 2 + 3, -6, 1, 4); ctx.fillRect(w / 2 - 4, -6, 1, 4); // chains
-  ctx.fillStyle = '#000'; ctx.fillRect(-w / 2 - 1, -3, w + 2, 12); ctx.fillStyle = '#e8c890'; ctx.fillRect(-w / 2, -2, w, 10);
-  ctx.fillStyle = '#c8a46a'; ctx.fillRect(-w / 2, 6, w, 2);
-  ctx.fillStyle = '#3a200c'; ctx.fillText(t, 0, 5);
-  ctx.restore();
 }

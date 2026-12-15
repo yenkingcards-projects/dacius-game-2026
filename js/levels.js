@@ -97,16 +97,17 @@ export function arenaRun() {
   return [kn, guest(1), Math.random() < 0.5 ? gr : amp, guest(3), wr];
 }
 
+// cap: cards you can earn by levelling in that mode (the 4/36 counter). Past it a level-up is an instant heal.
 export const MODES = {
-  hell: { name: 'Hell Run', icon: '🔥', levels: HELL },
-  golden: { name: 'Golden Chase', icon: '👹', levels: GOLDEN },
-  dragons: { name: 'Dragon Gauntlet', icon: '🐉', levels: DRAGONS, headStart: 7 },
-  arena: { name: 'Boss Arena', icon: '⚔️', levels: DUELS, headStart: 8 },
-  endless: { name: 'Endless Depths', icon: '♾️', levels: ENDLESS },
+  hell: { name: 'Hell Run', icon: '🔥', cap: 36, levels: HELL },
+  golden: { name: 'Golden Chase', icon: '👹', cap: 24, levels: GOLDEN },
+  dragons: { name: 'Dragon Gauntlet', icon: '🐉', cap: 20, levels: DRAGONS, headStart: 7 },
+  arena: { name: 'Boss Arena', icon: '⚔️', cap: 18, levels: DUELS, headStart: 8 },
+  endless: { name: 'Endless Depths', icon: '♾️', cap: 50, levels: ENDLESS },
   lanes: { name: 'Lane Siege', icon: '🛡️', levels: [{ name: 'Lane Siege', lanes: true, theme: 0, dur: 1e9, hpm: 1.2,
     look: { floor: ['#4a5a3a', '#526442', '#3e4a2e'], brick: ['#7a6a5a', '#4a3a2a', '#2a2018'], rock: ['#3a4a3a', '#2a3a2a', '#101a10'], bg: '#081008' },
     spawns: () => [['imp', 1]], rate: () => 0 }] },
-  clash: { name: 'Base Clash', icon: '🏰', headStart: 5, levels: [{ name: 'Base Clash', clash: true, theme: 0, dur: 1e9, hpm: 1.2,
+  clash: { name: 'Base Clash', icon: '🏰', cap: 20, headStart: 5, levels: [{ name: 'Base Clash', clash: true, theme: 0, dur: 1e9, hpm: 1.2,
     look: { floor: ['#3a5a3a', '#426442', '#2e4a2e'], brick: ['#8a7a6a', '#5a4a3a', '#2a2018'], rock: ['#5a6a5a', '#3a4a3a', '#1a261a'], bg: '#0a140a' },
     spawns: () => [['imp', 1]], rate: () => 0 }] },
 };

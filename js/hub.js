@@ -1,5 +1,7 @@
 // The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
+import { deckBuilder, activeDeck, deckName } from './deck.js';
+import { warCamp } from './warcamp.js';
 import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P, S, applyHeroSprites } from './sprites.js';
@@ -35,6 +37,28 @@ export const PORTALS = [
 ].map((q, i) => ({ ...q, x: 88 + i * 91 }));
 const PX = (id) => PORTALS.find((q) => q.id === id).x;
 const PY = 350;
+// Thrillhouse's castle: two pairs of slim towers and one big keep in the middle that breaks the top of the frame.
+const CASTLE_UP = 46; // how far above the garden the view may look for it
+function drawCastle(g, t) {
+  const wall = '#eef0f8', hi = '#ffffff', sh = '#c8cce0', dk = '#9aa0c0', roof = '#4a7ad8', rhi = '#7aa4f4', rsh = '#2f56a8', gold = '#ffcf3a';
+  const tower = (x, w, top, rh) => {
+    R(g, x, top, w, 94 - top, wall); R(g, x, top, 2, 94 - top, hi); R(g, x + w - 4, top, 4, 94 - top, sh); R(g, x + w - 1, top, 1, 94 - top, dk);
+    for (let y = top + 10; y < 88; y += 9) { R(g, x + 3 + (y % 2) * 3, y, 4, 1, sh); }
+    R(g, x - 2, top, w + 4, 4, sh); R(g, x - 2, top, w + 4, 1, hi); // collar under the roof
+    const m = x + w / 2; P(g, [x - 3, top, m, top - rh, x + w + 3, top], roof); P(g, [x - 3, top, m, top - rh, m - w * 0.18, top], rhi); P(g, [x + w + 3, top, m, top - rh, m + w * 0.22, top], rsh);
+    R(g, m - 1, top - rh - 6, 2, 8, gold); return m;
+  };
+  const win = (x, y, w = 4, h = 7) => { R(g, x - 1, y - 1, w + 2, h + 2, dk); R(g, x, y, w, h, '#ffcf7a'); R(g, x, y, w, 2, '#4a2a6a'); };
+  const flag = (m, y, c) => { const f = Math.round(Math.sin(t * 4 + m) * 1.5); P(g, [m + 1, y, m + 11, y + 3 + f, m + 1, y + 7], c); };
+  for (const [x, top] of [[302, 40], [424, 40]]) { const m = tower(x, 14, top, 20); win(x + 5, top + 12); flag(m, top - 26, '#e0503c'); }
+  for (const [x, top] of [[328, 26], [398, 26]]) { const m = tower(x, 14, top, 22); win(x + 5, top + 10); win(x + 5, top + 28); flag(m, top - 28, '#ffcf3a'); }
+  const m = tower(348, 44, 8, 30); // the keep: wider than its own door
+  for (let x = 347; x < 394; x += 8) R(g, x, 12, 5, 4, wall); R(g, 346, 16, 48, 1, dk);
+  E(g, m, 34, 10, 10, dk); E(g, m, 34, 8.5, 8.5, '#ffcf7a'); for (const [a, b, w, h] of [[-0.5, -8, 1, 17], [-8, -0.5, 17, 1]]) R(g, m + a, 34 + b, w, h, dk); E(g, m, 34, 3, 3, '#ff7a9a'); // rose window
+  win(353, 52); win(383, 52); flag(m, -28, '#7a4ac8');
+  door(g, 361, 70, 18, 23, '#7a5232', { arch: true, dbl: true, studs: true, frame: '#a8acc4', lamp: 0 });
+  for (const x of [354, 384]) { E(g, x + 1, 78, 6 + Math.sin(t * 8 + x), 6, 'rgba(255,200,120,0.25)'); R(g, x, 74, 3, 7, '#3a3a4a'); R(g, x + 1, 75, 1, 4, '#ffcf6a'); }
+}
 const TP = { x: 180, y: 250 }; // Trading Post stall (skins + weapons for currency)
 function drawStall(ctx, x, y, t) {
   const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
@@ -47,9 +71,20 @@ function drawStall(ctx, x, y, t) {
   r(-6, -21, 10, 7, '#c8a060'); r(-6, -21, 10, 1, '#e8c890'); // crate
   r(7, -24, 2, 10, '#7ae0ff'); r(5, -26, 6, 3, '#24304a'); // zapper on display
   const b = Math.sin(t * 3) * 1;
-  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, 'TRADING POST', x, y - 37 + b);
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeText('TRADING POST', x, y - 37 + b); itext(ctx, 'TRADING POST', x, y - 37 + b);
+}
+// the card table: build a deck before a run (deck.js)
+const DK = { x: 560, y: 250 };
+function drawCardTable(ctx, x, y, t) {
+  const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  r(-24, 2, 48, 4, '#0003'); r(-19, -8, 4, 11, '#5a3a20'); r(15, -8, 4, 11, '#5a3a20');
+  r(-24, -16, 48, 10, '#1e6a3e'); r(-24, -16, 48, 2, '#3a9a5e'); r(-24, -7, 48, 3, '#7a4a26'); r(-24, -7, 48, 1, '#b07a4a');
+  [['#e0503c', -18], ['#4390f2', -8], ['#ac66f2', 2]].forEach(([c, a]) => { r(a, -15, 8, 8, '#f4ead0'); r(a + 1, -14, 6, 6, c); r(a + 3, -12, 2, 2, '#fff6c0'); });
+  r(13, -19, 8, 10, '#3a2444'); r(13, -19, 8, 1, '#ffcf4a'); r(13, -10, 8, 1, '#ffcf4a'); r(16, -15, 2, 2, '#ffcf4a');
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; const b = Math.sin(t * 3); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeText('CARD TABLE', x, y - 25 + b); itext(ctx, 'CARD TABLE', x, y - 25 + b);
 }
 const BLOCK = [
+  { x: DK.x - 24, y: DK.y - 12, w: 48, h: 12 },
   { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
   { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 }, { x: 160, y: 98, w: 46, h: 12 },
   { x: 244, y: 82, w: 18, h: 10 }, { x: 562, y: 82, w: 96, h: 14 }, { x: TP.x - 24, y: TP.y - 14, w: 48, h: 14 },
@@ -199,13 +234,9 @@ function decor(g, rng, st) {
     for (let k = 0; k < 26; k++) { const x = 280 + rng() * 260, y = 98 + rng() * 10; R(g, x, y, 2, 2, rng() < 0.6 ? '#ff8a1a' : '#ffd23a'); R(g, x, y + 2, 1, 2, '#5a7a3a'); } // poppies
     for (let k = 0; k < 6; k++) { const x = 300 + rng() * 220, y = 40 + rng() * 40; R(g, x, y, 2, 2, '#ff8a1a'); R(g, x + 3, y, 2, 2, '#ff8a1a'); R(g, x + 2, y, 1, 3, '#1a1a1a'); } // monarchs
   } else if (st === 'castle') {
-    const wall = '#eef0f8', sh = '#c8cce0', roof = '#4a7ad8', gold = '#ffcf3a';
+    const wall = '#eef0f8', sh = '#c8cce0'; // only the curtain wall is baked; drawCastle paints the towers live, so they can rise past the top hedge
     R(g, 300, 50, 140, 44, wall); for (let x = 300; x < 440; x += 8) R(g, x, 46, 5, 5, wall); R(g, 300, 88, 140, 6, sh);
     ground(g, 370, 95, 74);
-    for (const [x, w, h] of [[302, 14, 60], [424, 14, 60], [336, 14, 74], [390, 14, 74], [362, 16, 90]]) {
-      R(g, x, 94 - h, w, h, wall); R(g, x + w - 3, 94 - h, 3, h, sh); P(g, [x - 2, 94 - h, x + w / 2, 94 - h - 22, x + w + 2, 94 - h], roof); R(g, x + w / 2 - 1, 94 - h - 26, 2, 5, gold); R(g, x + 4, 94 - h + 8, 3, 5, '#4a2a6a');
-    }
-    door(g, 361, 72, 18, 21, '#7a5232', { arch: true, dbl: true, studs: true, frame: '#a8acc4', lamp: 0 }); for (const lx of [350, 388]) { E(g, lx + 1, 78, 6, 6, 'rgba(255,200,120,0.25)'); R(g, lx, 74, 3, 7, '#3a3a4a'); R(g, lx + 1, 75, 1, 4, '#ffcf6a'); } // torches
     for (let k = 0; k < 900; k++) { const x = rng() * PW, y = rng() * PH; R(g, x, y, 1, 1, '#ffffff'); }
   }
 }
@@ -251,6 +282,7 @@ export class Hub {
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
+    this.inter.push({ id: 'deck', x: DK.x, y: DK.y + 8, r: 22, label: () => `🃏 Card Table · ${activeDeck() ? `playing ${deckName()}` : 'build a deck for your runs'}` });
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
   }
   built(id) { return save.bighack || !!save.built[id]; }
@@ -440,6 +472,8 @@ export class Hub {
         await armoury();
       } else if (id === 'garage') {
         await garage();
+      } else if (id === 'deck') {
+        await deckBuilder();
       } else if (id === 'trade') {
         if (await tradingPost()) applyHeroSprites(CH);
       } else if (id === 'fountain') {
@@ -456,9 +490,10 @@ export class Hub {
             HEAT.slice(0, save.maxHeat + 1).map((h, i) => [`${h.name}<br><small>${h.desc}</small>`, String(i)]).reverse(), 'msg heat');
           heat = +v;
         }
+        if (id === 'clash' && !(await warCamp())) return;
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
         const modeSub = id === 'lanes' ? '🛡️ Push lanes · topple their hero' : id === 'endless' ? '♾️ Endless floors · boss every 5th' : id === 'clash' ? '🏰 Smash their core · guard yours' : id === 'arena' ? '⚔️ 4 duels · read the tells' : id === 'golden' ? '👹 One touch and you\'re out' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
-        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
+        const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, activeDeck() && `🃏 ${deckName()}`, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
         save.lastWeapon = wpn; persist();
@@ -470,11 +505,12 @@ export class Hub {
   }
 
   draw(ctx, W, H) {
-    const cx = Math.round(clamp(this.cam.x - W / 2, 0, Math.max(0, PW - W))), cy = Math.round(clamp(this.cam.y - H / 2, 0, Math.max(0, PH - H)));
-    ctx.fillStyle = '#24561c'; ctx.fillRect(0, 0, W, H);
+    const cx = Math.round(clamp(this.cam.x - W / 2, 0, Math.max(0, PW - W))), castle = CH.hub.style === 'castle', cy = Math.round(clamp(this.cam.y - H / 2, castle ? -CASTLE_UP : 0, Math.max(0, PH - H)));
+    ctx.fillStyle = castle ? '#22304e' : '#24561c'; ctx.fillRect(0, 0, W, H);
     ctx.drawImage(this.canvas, -cx, -cy);
     ctx.save(); ctx.translate(-cx, -cy);
     const t = this.time;
+    if (castle) { for (let i = 0; i < 40; i++) R(ctx, (i * 97) % PW, -CASTLE_UP + ((i * 31) % 40), 1, 1, i % 3 ? '#8a9ac8' : '#ffffff'); for (let x = 0; x < PW; x += 46) E(ctx, x + 20, 2, 34, 9 + (x % 5) * 2, '#3a5a4a'); for (let x = 0; x < PW; x += 46) E(ctx, x + 18, -2 - (x % 5), 24, 5, '#e8eef8'); drawCastle(ctx, t); }
     // fountain sparkle
     { const pr = Math.min(10, save.prestige || 0), sc = 1 + pr * 0.04, gold = pr >= 10, top = FOUNT.y - 20 - (pr >= 3 ? 12 : 0) - (pr >= 6 ? 10 : 0);
       for (let i = 0; i < 6 + pr; i++) { const a = t * 1.5 + i; ctx.fillStyle = gold && i % 2 ? '#fff0a0' : '#fff'; ctx.fillRect(FOUNT.x + Math.cos(a) * 18 * sc, FOUNT.y + 2 + Math.sin(a * 1.3) * 7 * sc, 1, 1); }
@@ -522,6 +558,7 @@ export class Hub {
     const actors = [
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
       { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
+      { y: DK.y, d: () => drawCardTable(ctx, DK.x, DK.y, t) },
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),

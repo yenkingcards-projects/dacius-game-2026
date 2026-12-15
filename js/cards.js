@@ -1,6 +1,7 @@
 // Every upgrade, boon, modifier and meal is a card.
 import { weighted, pick, shuffle } from './util.js';
 import { CH } from './characters.js';
+import { HOOK_CARDS, HOOK_MODS } from './perks.js';
 
 export const TREES = {
   lead: { name: 'Lead Hymn', icon: '🔫', color: '#ffb02e', desc: 'Minigun mastery. More bullets. Then more bullets. Ends in a 16-bullet psalm.', start: 'Starts with +15% fire rate.' },
@@ -66,7 +67,7 @@ const SHOES = {
   bbear: { icon: '👢', name: 'Paint-Splattered Dad Shoes', desc: '+10% move speed, +5% XP', flavor: 'Every splat is a happy little accident.', also: (p) => { p.xpMul *= 1.05; } },
 };
 const shoe = () => SHOES[CH.id] || SHOES.dacius;
-export const CARDS = [
+const BASE_CARDS = [
   // ── LEAD HYMN ──
   { id: 'hot_barrels', tree: 'lead', tier: 1, rar: 'common', max: 5, icon: '🌡️', name: 'Hot Barrels', desc: '+18% minigun fire rate', apply: (G, p) => { p.fireRate *= 1.18; } },
   { id: 'hollow', tree: 'lead', tier: 1, rar: 'common', max: 5, icon: '🎯', name: 'Hollow Points', desc: '+15% damage', apply: (G, p) => { p.dmgMul *= 1.15; } },
@@ -247,13 +248,13 @@ export const CARDS = [
   { id: 'deal_patience', rar: 'deal', max: 1, gun: true, icon: '🎯', name: 'Patience', desc: '+20% crit chance and +25% range. −20% move speed.', apply: (G, p) => { p.crit += 0.2; p.range *= 1.25; p.speed *= 0.8; } },
   { id: 'deal_brawl', rar: 'deal', max: 1, melee: true, icon: '🥊', name: 'Brawler\'s Oath', desc: '+45% damage and every swing heals you a little. You take 25% more damage.', apply: (G, p) => { p.dmgMul *= 1.45; p.mLeech += 0.5; G.mod.dmgTaken *= 1.25; } },
   { id: 'deal_lone', rar: 'deal', max: 1, icon: '🐺', name: 'Lone Wolf', desc: '+35% damage. Orbiting buddies never show up in your cards again.', apply: (G, p) => { p.dmgMul *= 1.35; G.lone = true; } },
-  { id: 'm_meteor', rar: 'mod', max: 1, icon: '☄️', name: 'Meteor Shower', desc: 'Meteors rain down on everyone. +25% XP.', apply: (G) => { G.mod.meteor = true; G.mod.xpMul *= 1.25; } },
+  { id: 'm_meteor', rar: 'mod', pay: 10, max: 1, icon: '☄️', name: 'Meteor Shower', desc: 'Meteors rain down on everyone. +25% XP.', apply: (G) => { G.mod.meteor = true; G.mod.xpMul *= 1.25; } },
   { id: 'm_bonanza', rar: 'mod', max: 1, icon: '🐥', name: 'Duck Bonanza', desc: 'Golden ducks appear twice as often.', apply: (G) => { G.mod.duckRate *= 2; } },
-  { id: 'm_glass', rar: 'mod', max: 1, icon: '🥂', name: 'Glass Cannon', desc: '+50% damage dealt. +50% damage taken.', apply: (G) => { G.mod.dmgDealt *= 1.5; G.mod.dmgTaken *= 1.5; } },
-  { id: 'm_swarm', rar: 'mod', max: 1, icon: '🐜', name: 'The Swarm', desc: '+50% demons. +35% XP.', apply: (G) => { G.mod.spawnMul *= 1.5; G.mod.xpMul *= 1.35; } },
-  { id: 'm_blood', rar: 'mod', max: 1, icon: '🌕', name: 'Blood Moon', desc: 'Elite demons 3× as common. Every elite drops a card chest.', apply: (G) => { G.mod.eliteMul *= 3; G.mod.chests = true; } },
-  { id: 'm_haste', rar: 'mod', max: 1, icon: '⏩', name: 'Hasty Hell', desc: 'Everything moves 15% faster. Including you.', apply: (G) => { G.mod.haste *= 1.15; } },
-  { id: 'm_cursed', rar: 'mod', max: 1, icon: '💀', name: 'Cursed Gold', desc: 'Level-ups show +1 card. Max HP −20%.', apply: (G, p) => { p.luck++; p.maxHp *= 0.8; } },
+  { id: 'm_glass', rar: 'mod', pay: 10, max: 1, icon: '🥂', name: 'Glass Cannon', desc: '+50% damage dealt. +50% damage taken.', apply: (G) => { G.mod.dmgDealt *= 1.5; G.mod.dmgTaken *= 1.5; } },
+  { id: 'm_swarm', rar: 'mod', pay: 15, max: 1, icon: '🐜', name: 'The Swarm', desc: '+50% demons. +35% XP.', apply: (G) => { G.mod.spawnMul *= 1.5; G.mod.xpMul *= 1.35; } },
+  { id: 'm_blood', rar: 'mod', pay: 10, max: 1, icon: '🌕', name: 'Blood Moon', desc: 'Elite demons 3× as common. Every elite drops a card chest.', apply: (G) => { G.mod.eliteMul *= 3; G.mod.chests = true; } },
+  { id: 'm_haste', rar: 'mod', pay: 10, max: 1, icon: '⏩', name: 'Hasty Hell', desc: 'Everything moves 15% faster. Including you.', apply: (G) => { G.mod.haste *= 1.15; } },
+  { id: 'm_cursed', rar: 'mod', pay: 10, max: 1, icon: '💀', name: 'Cursed Gold', desc: 'Level-ups show +1 card. Max HP −20%.', apply: (G, p) => { p.luck++; p.maxHp *= 0.8; } },
   { id: 'm_fog', rar: 'mod', max: 1, icon: '🌫️', name: 'Fog of Brimstone', desc: 'Demons have 20% less HP. Pickup range halved.', apply: (G, p) => { G.mod.hpMul *= 0.8; p.pickup *= 0.5; } },
   // ── GARDEN KITCHEN MEALS (one per run) ──
   { id: 'chili', rar: 'meal', max: 1, icon: '🌶️', name: 'Hellfire Chili', desc: '+15% damage this run', apply: (G, p) => { p.dmgMul *= 1.15; } },
@@ -270,6 +271,7 @@ export const CARDS = [
   { id: 'starsundae', rar: 'meal', max: 1, icon: '🍨', name: 'Starlight Sundae', desc: '+40% damage, +20% attack speed, +60 max HP, +10% move speed', apply: (G, p) => { p.dmgMul *= 1.4; p.fireRate *= 1.2; p.maxHp += 60; p.hp += 60; p.speed *= 1.1; } },
   { id: 'royalbanquet', rar: 'meal', max: 1, icon: '🍽️', name: 'Royal Banquet', desc: 'Come back to life once. +50% damage, +50 max HP, full ultimate, golden ducks 50% more often.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.5; p.maxHp += 50; p.hp += 50; G.ult = 100; G.mod.duckRate *= 1.5; } },
 ];
+export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
 export const COMBOS = [
@@ -366,13 +368,13 @@ function avail(G, c) {
   if ((G.owned[c.id] || 0) >= c.max) return false;
   if (c.rar === 'combo' && !combosOpen(G)) return false;
   if (c.boss && !(G.L && G.L.boss)) return false;
-  if (c.tree && c.tier > 1 && treeCount(G, c.tree) < tierNeed(c.tier, G, c.tree)) return false;
+  if (c.tree && c.tier > 1 && (G.deck && G.deck.has(c.id) ? G.picks : treeCount(G, c.tree)) < tierNeed(c.tier, G, c.tree)) return false; // cards from your own deck open with any picks
   return true;
 }
 // ∞ combo pieces only show up on the final boss level of a run unless BROTHER mode is on.
 export const combosOpen = (G) => !!(G.brother || (G.L && G.L.boss && G.levelIdx === G.levels.length - 1));
 // Cards that only make sense for guns (bounce, range, bullets per shot). Melee weapons get the MELEE cards instead.
-const GUN_ONLY = new Set(['hot_barrels', 'hose', 'ap', 'hs_scope', 'collateral', 'ts_bank', 'ts_double', 'print', 'camper', 'montage']);
+export const GUN_ONLY = new Set(['hot_barrels', 'hose', 'ap', 'hs_scope', 'collateral', 'ts_bank', 'ts_double', 'print', 'camper', 'montage']);
 export const isMelee = (G) => !!(G.wpn && G.wpn.kind !== 'gun');
 const RW = { common: 60, rare: 26, epic: 13, legendary: 10, combo: 2, deal: 9 };
 const dealsHeld = (G) => CARDS.reduce((n, c) => n + (c.rar === 'deal' && G.owned[c.id] ? 1 : 0), 0);
@@ -386,6 +388,7 @@ const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'kd_buddy', 'k
 // blue: only rare (blue) or better cards (the prestige head start)
 export function offer(G, n, boost = 0, blue = false) {
   // the snack only shows when you're hurt; at full health it would just clog the offers once cards are maxed
+  if (G.mod.binary) { n = 2; blue = true; } // This or That
   const pool = CARDS.filter((c) => avail(G, c) && (c.id !== 'snack' || G.p.hp < G.p.maxHp * 0.6) && (!blue || (c.rar !== 'common' && c.id !== 'snack')));
   const w = (c) => {
     let x = RW[c.rar];
@@ -393,11 +396,16 @@ export function offer(G, n, boost = 0, blue = false) {
     if (c.tree) x *= c.tree === G.tree ? 2.2 : CH.trees.length > 3 ? 0.45 : 0.7;
     if (boost && c.rar !== 'common') x *= 1 + boost;
     if (ORB.has(c.id) && !(G.w.ducks + G.extraDucks)) x *= 0.12; // the first orbiting buddy is a lucky find
+    if (G.basket && !G.owned[c.id]) x *= 0.5;
     if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.35 ? 30 : 4;
     return x;
   };
   const res = [];
-  for (let i = 0; i < n && pool.length; i++) { const c = weighted(pool, w); res.push(c); pool.splice(pool.indexOf(c), 1); }
+  const mine = G.deck ? pool.filter((c) => G.deck.has(c.id)) : [];
+  for (let i = 0; i < n && pool.length; i++) {
+    const own = mine.length && (i < n - 1 || pool.length === mine.length), c = own ? weighted(mine, (x) => (G.owned[x.id] ? 1.3 : 1)) : weighted(pool, w); // a deck fills every slot but the last (the wild card)
+    if (mine.includes(c)) mine.splice(mine.indexOf(c), 1);
+    res.push(c); pool.splice(pool.indexOf(c), 1); }
   if (res.length < Math.min(n, 3)) res.push(byId.surge); // maxed out: a small stat boost instead of a pile of snacks
   if (G.brother && res.length && !res.some((c) => c.rar === 'combo')) {
     const c = comboPick(G, CARDS);

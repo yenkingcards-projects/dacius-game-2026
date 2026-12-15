@@ -16,6 +16,9 @@ const DEF = {
   bestGolden: 0,        // seconds survived in the Golden Chase
   deepBest: 0,          // deepest Endless Depths floor reached
   clashWins: 0,         // Base Clash wins
+  clash: { gold: 150, own: {}, deck: [], base: {} }, // War Camp: gold, cards { id: { lv, n } }, the 8-card deck, base upgrades (warcamp.js)
+  decks: [],            // pre-built run decks [{ cards: [], mods: [] }] ×3 (deck.js)
+  deckOn: -1,           // deck in use, -1 = none
   lanesWins: 0,         // Lane Siege wins
   trials: {},           // Hero Trials passed { hell: true } (trials.js)
   geraldSeen: false,    // Dacius's rare Hell Run flashback (game.js maybeGerald)
