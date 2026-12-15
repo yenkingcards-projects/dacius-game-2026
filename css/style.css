@@ -684,3 +684,20 @@ body:not(.touch) #clashHand { bottom: 92px; }
 }
 @media (max-width: 560px) { .awrap { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .aico.pop { animation: none; } }
+
+/* shelf(): shared by Kitchen, Armoury, Trading Post and Garage */
+.abtns { margin-top: auto; width: 100%; display: flex; gap: 8px; } .abtns .abuy { margin-top: 0; flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.abuy.alt { font-size: 15px; } .adone.wait { color: var(--text-3); font-size: 15px; }
+.agrid.many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .agrid.many .ati { font-size: 34px; }
+.aneed { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .aneed span { padding: 3px 8px; border-radius: var(--r-sm); border: 2px dashed var(--line); font: 800 14px Rubik, sans-serif; color: var(--text-3); } .aneed .ok { border: 2px solid var(--good); color: var(--text); }
+.aswatch { display: grid; place-items: center; width: 1.1em; height: 1.1em; border-radius: 8px; border: 3px solid #000; background: linear-gradient(135deg, var(--a) 62%, var(--t) 62%); font-style: normal; } .aswatch > * { font-size: .6em; }
+.arelic { width: 1.6em; height: auto; image-rendering: pixelated; display: block; } .aq { font: 400 .9em var(--hd); color: var(--text-3); }
+.aset { margin-top: auto; width: 100%; padding: 8px; border-radius: var(--r-md); background: var(--well); display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text-3); } .aset b { color: var(--text); } .aset.done span { color: var(--good); }
+.atabs.five button { font-size: 13px; padding: 0 4px; }
+.rpane { min-height: 340px; } .rpane.hidden { display: none; }
+@media (max-height: 460px) { .agrid.many { gap: 6px; } .agrid.many .atile { min-height: 60px; padding: 4px 2px; gap: 2px; } .agrid.many .ati { font-size: 24px; } .agrid.many .atc { font-size: 12px; } .abuy { font-size: 14px; } .abuy.alt { font-size: 13px; }
+  .rpane { min-height: 200px; } #panel.recs > .btns { display: none; } .aneed span { font-size: 12px; padding: 1px 6px; } .adet .tg { font-size: 11px; } .aset { padding: 4px 8px; font-size: 12px; } }
+@media (max-width: 560px) { .atabs.five { flex-wrap: wrap; } .atabs.five button { flex: 1 1 30%; } }
+.abtns .abuy[disabled]:not(:only-child) { font-size: 12px; white-space: normal; line-height: 1.2; padding: 4px 6px; }
+.arelic { width: 2.2em; }
+@media (max-height: 460px) { .aico { font-size: 38px; } .aico .arelic { width: 1.7em; } .adet { gap: 3px; } .adet .tags { gap: 3px; } }

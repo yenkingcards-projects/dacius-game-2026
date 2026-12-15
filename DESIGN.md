@@ -49,4 +49,4 @@ An item's own colour (`--tc`) may glow behind its picture. Don't add new colours
 - [ ] Works with touch, mouse, and arrow keys + Enter + Esc.
 - [ ] Try it broke, rich, and with everything owned.
 
-The worked example is `armoury()` in `js/panels.js` (styles: `.arm` in `css/style.css`).
+Shops use `shelf()` in `js/panels.js` (styles: `.arm` in `css/style.css`): Kitchen, Armoury, Trading Post and Garage. Build new shops with it. Records uses the same tabs.
