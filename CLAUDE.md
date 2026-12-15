@@ -59,7 +59,7 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/deck.js` | Deck builder (Card Table in the hub): 3 decks of 6–14 cards within an energy budget, plus up to 3 modifiers. `offer()` deals from the deck, the last slot is a wild card |
 | `js/bossguard.js` | Bosses vs infinite damage: health drains at a fixed pace (`infBite`), shields at 75/50/25% with 3 pips that skills knock off |
 | `js/clash.js` | Base Clash battle: towers (hit troops first; a lone hero dies in 4 shots), energy, hand, troop AI and routes (`ROUTES`), `SPELLS`, `drawTroop` |
-| `js/warcamp.js` | **Data + menu:** Base Clash's own economy: `TROOPS` (22 cards, 8 `CLASSES`), gold, copies, levels, base upgrades `BASE`, War Chest (`settleClash`). Saved in `save.clash` |
+| `js/warcamp.js` | **Data + menu:** Base Clash's own economy: `TROOPS` (23 cards, 8 `CLASSES`), gold, copies, levels, base upgrades `BASE`, War Chest (`settleClash`). Saved in `save.clash` |
 | `js/houses.js` | How buildings look: 7 `STYLES` (roof, front wall, door, floor) tinted from the theme. No names or signs on buildings (Ben's rule) |
 | `sw.js` | Offline copy: after the first visit nothing is downloaded again until a new deploy (compares index.html's Last-Modified). Off on localhost; test with `?sw` |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
