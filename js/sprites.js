@@ -94,16 +94,23 @@ function emblem(g) {
     E(g, 16, 19, 3.6, 3.6, LK.t); E(g, 16, 19, 2.2, 2.2, e === 'gem' ? LK.core : '#ff6a1a'); R(g, 15, 18, 2, 2, LK.tHi);
   }
 }
-function monarchWings(g) { // BBear: orange monarch wings with black veins and white dots, behind the shoulders
+// BBear: big monarch wings behind the shoulders. Black wing, orange cells between the veins, white dots on the rim.
+// Points are [out from the spine, y]; f = 1 (walking) folds them in a little so they flap. Needs the wider WING_W canvas.
+const WING_W = 60;
+const FORE = [5, 16, 9, 8, 16, 2, 23, -1, 27, 0, 28, 4, 26, 10, 22, 16, 17, 19, 8, 19], HIND = [6, 17, 18, 18, 24, 20, 25, 25, 22, 30, 17, 32, 12, 30, 8, 25];
+const CELLS = [['#ffb44a', 10, 9.5, 16, 4, 20, 2.5, 18, 6, 11, 12], ['#ff9a2a', 12, 12.5, 19, 7, 23, 5, 22, 9, 14, 14.5], ['#ff8a1a', 13, 16, 21, 11, 19, 15, 15, 17.5],
+  ['#ff9a2a', 10, 19.5, 17, 20, 21, 22, 12, 22], ['#ff8a1a', 12, 23.5, 21, 23.5, 20, 27, 14, 26], ['#f0740e', 12, 27, 18, 28, 16, 30, 13, 29]];
+const DOTS = [[23, 1], [26, 2], [26, 6], [24, 10], [21, 15], [23, 22], [23, 26], [20, 29], [16, 31]];
+function monarchWings(g, f) {
+  const k = f === 1 ? 0.84 : 1;
   for (const sx of [-1, 1]) {
-    const x = 16 + sx * 11;
-    E(g, x, 9, 5.2, 7.2, '#1a1a1a'); E(g, x, 9, 4.2, 6.2, '#ff8a1a'); E(g, x + sx, 19, 4, 4.4, '#1a1a1a'); E(g, x + sx, 19, 3, 3.4, '#ffa02a');
-    R(g, x - 0.5, 4, 1, 11, '#1a1a1a'); R(g, x - 3.5, 9, 7, 1, '#1a1a1a'); R(g, x + sx - 0.5, 16, 1, 6, '#1a1a1a');
-    for (const [dx, dy] of [[4, 4], [4.5, 9], [3.5, 14], [3, 21]]) R(g, x + sx * dx - 0.5, dy, 1, 1, '#fff');
+    const pts = (a) => a.map((v, i) => (i % 2 ? v : 16 + sx * v * k));
+    P(g, pts(FORE), '#1a1a1a'); P(g, pts(HIND), '#1a1a1a');
+    for (const [c, ...a] of CELLS) P(g, pts(a), c);
+    for (const [x, y] of DOTS) R(g, Math.round(16 + sx * x * k - 0.5), y, 1, 1, '#fff');
   }
 }
 function armourBody(g, arms = true) { // torso, belt, arms (off for the rigged in-run body), pauldrons, gorget
-  if (LK.wings) monarchWings(g);
   if (arms) {
     R(g, 3, 18, 5, 5, LK.aLo); R(g, 3, 20, 5, 1, LK.t); R(g, 2, 22, 6, 3, LK.a); R(g, 2, 22, 6, 1, LK.aHi);
     R(g, 24, 18, 5, 5, LK.aLo); R(g, 24, 20, 5, 1, LK.t); R(g, 24, 22, 6, 3, LK.a); R(g, 24, 22, 6, 1, LK.aHi);
@@ -123,7 +130,7 @@ function legs(g, f, skin) {
     R(g, x - 1, 30 - l, 8, 3, LK.boots || '#2a1a1c'); R(g, x, 30 - l, 6, 1, '#ffffff44');
   }
 }
-function dacius(g, f) { legs(g, f); armourBody(g); head(g, true, true); } // 32x36 (drawn 1px down) armoured
+function dacius(g, f) { if (LK.wings) monarchWings(g, f); legs(g, f); armourBody(g); head(g, true, true); } // 32x36 (drawn 1px down) armoured
 function casual(g, f) { // 32x36, armour off (hub only)
   legs(g, f, true);
   R(g, 9, 23, 14, 5, '#3b5bab');
@@ -132,6 +139,7 @@ function casual(g, f) { // 32x36, armour off (hub only)
   head(g, false, false);
 }
 function armorStand(g) { // 32x36
+  if (LK.wings) monarchWings(g, 0);
   R(g, 15, 10, 2, 24, '#7a5030'); R(g, 9, 33, 14, 2, '#5a3820');
   armourBody(g); E(g, 16, 10, 2.5, 2.5, '#8a6040');
 }
@@ -304,10 +312,11 @@ let BASE = null;
 const HERO_SPR = ['dacius', 'casual', 'armorstand', 'hero', 'caps'];
 function buildHero(look) {
   LK = look;
-  add('dacius', 32, 36, (g, f) => { g.translate(0, 1); dacius(g, f); }, 2, true);
+  const w = look.wings ? WING_W : 32, ox = (w - 32) / 2; // wings need a wider sprite; the body stays centred
+  add('dacius', w, 36, (g, f) => { g.translate(ox, 1); dacius(g, f); }, 2, true);
   add('casual', 32, 36, (g, f) => { g.translate(0, 1); casual(g, f); }, 2, true);
-  add('armorstand', 32, 36, armorStand, 1, true);
-  add('hero', 32, 36, (g, f) => { g.translate(0, 1); legs(g, f); armourBody(g, false); head(g, true, true); }, 2, true); // in-run body, arms are rigged
+  add('armorstand', w, 36, (g) => { g.translate(ox, 0); armorStand(g); }, 1, true);
+  add('hero', w, 36, (g, f) => { g.translate(ox, 1); if (look.wings) monarchWings(g, f); legs(g, f); armourBody(g, false); head(g, true, true); }, 2, true); // in-run body, arms are rigged
   buildCaps();
 }
 // A hero portrait for the select screen (built into a throwaway name, then restored).
@@ -376,8 +385,8 @@ export function heroHand(ctx, x, y, flash) {
   ctx.fillStyle = c(LK.aLo); ctx.fillRect(X - 1, Y + 2, 3, 1); ctx.fillRect(X + 2, Y, 1, 1);
   ctx.fillStyle = c(OL); ctx.fillRect(X - 1, Y, 3, 1);
 }
-function buildCaps() { // pauldrons only, cut from the outlined body (minus the head and gorget that overlap them)
-  const body = S.hero.f[0][0], m = cv(32, 36), g = m.getContext('2d', { willReadFrequently: true });
+function buildCaps() { // pauldrons only, cut from the outlined, wingless body (minus the head and gorget that overlap them)
+  const body = outline(mk(32, 36, (b) => { b.translate(0, 1); legs(b, 0); armourBody(b, false); head(b, true, true); })), m = cv(32, 36), g = m.getContext('2d', { willReadFrequently: true });
   g.translate(0, 1); E(g, 6, 14.5, 6.6, 6.3, '#000'); E(g, 26, 14.5, 6.6, 6.3, '#000');
   g.globalCompositeOperation = 'destination-out'; head(g, true, true); R(g, 10, 13, 12, 3, '#000');
   crisp(m);

@@ -1,5 +1,5 @@
 // DOM overlay: HUD, card picks, dialogs, banners. Crisp text on top of the pixel canvas.
-import { portrait } from './sprites.js';
+import { portrait, S } from './sprites.js';
 import { CARDS, COMBOS, TREE_BONUS, TREE_SKILLS, treeCount, tierNeed, treeInfo, heroTrees } from './cards.js';
 import { CH, tr } from './characters.js';
 import { isTouch, fmtTime } from './util.js';
@@ -148,7 +148,7 @@ export function applyHeroUI() {
   $('#hud .name').textContent = CH.name.toUpperCase();
   promptText = null; // the same label reads differently for the new hero
   $('.rage-title').textContent = CH.power.name;
-  const face = CH.id === 'dacius' ? '' : `#222 url(${portrait('dacius', 4).toDataURL()}) 50% 18% / 150% auto no-repeat`;
+  const face = CH.id === 'dacius' ? '' : `#222 url(${portrait('dacius', 4).toDataURL()}) 50% 18% / ${150 * S.dacius.w / 32}% auto no-repeat`; // winged sprites are wider
   document.querySelectorAll('.face').forEach((el) => { el.style.background = face; });
   document.querySelectorAll('#hud .duck-ico')[0].textContent = CH.words.collect.icon;
   document.querySelectorAll('#hud .duck-ico')[1].textContent = CH.words.currency.icon;

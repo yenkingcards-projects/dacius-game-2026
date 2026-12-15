@@ -532,7 +532,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 .rs-stars i:nth-child(2).on.pop { animation-name: rsStar2; }
 .rs-body { display: flex; align-items: center; justify-content: center; gap: var(--s3); margin: var(--s2) 0; }
 .rs-hero { flex: none; width: 76px; height: 76px; border-radius: 50%; background: radial-gradient(#ffffff22, #0006); border: 3px solid var(--tone); box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 50%, transparent), 0 4px 0 #000; display: grid; place-items: center; overflow: hidden; }
-.rs-hero canvas { width: 64px; height: auto; image-rendering: pixelated; margin-top: 10px; }
+.rs-hero canvas { height: 72px; width: auto; image-rendering: pixelated; margin-top: 10px; }
 .rs-lose .rs-hero canvas { filter: grayscale(.6) brightness(.8); }
 .rs-stats { display: flex; gap: 6px; }
 .rs-stats div { min-width: 68px; padding: 6px 8px; border-radius: 12px; background: #0008; border: 2px solid #ffffff1a; }
@@ -573,7 +573,7 @@ body:not(.touch) #clashHand { bottom: 92px; }
 .rs-b:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @media (max-height: 460px) {
   .rs { padding-top: 26px; } .rs-stars { margin-top: 8px; } .rs-stars i { font-size: 28px; }
-  .rs-hero { width: 58px; height: 58px; } .rs-hero canvas { width: 50px; }
+  .rs-hero { width: 58px; height: 58px; } .rs-hero canvas { height: 56px; }
   .rs-stats b { font-size: 16px; } .rs-cur b { font-size: 19px; } .rs-cur span { font-size: 19px; }
   .rs-b { min-height: 44px; min-width: 130px; font-size: 15px; }
 }
