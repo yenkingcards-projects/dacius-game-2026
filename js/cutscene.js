@@ -37,7 +37,7 @@ export class Cutscene {
   update(dt) {
     const prev = this.t;
     this.t += dt * (this.t > HIT && this.t < POP ? 0.3 : 1); // hitstop after the punch lands
-    if (this.t > 0.8 && this.t < DUR - 0.6 && (consume('act') || consume('dash'))) this.t = DUR - 0.6;
+    if (this.t > 0.8 && this.t < DUR - 0.6 && (consume('skip') || consume('act') || consume('dash'))) this.t = DUR - 0.6;
     const at = (x) => prev < x && this.t >= x;
     if (at(LUNGE - 0.1)) sfx.whoosh();
     if (at(HIT)) { const m = this.st.move; m === 'snipe' ? sfx.shoot() : m === 'clap' ? sfx.smash() : m === 'friend' ? sfx.heart() : sfx.punch(); this.shake = m === 'friend' ? 6 : 14; }
@@ -169,7 +169,6 @@ export class Cutscene {
     ctx.globalAlpha = 1;
     const bh = Math.round(H * 0.12 * K);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (bh > 10 && t > 0.8 && t < DUR - 0.6) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; itext(ctx, 'SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
   }
 }
 // The hero's finishing move, drawn in hero-local space (origin at the feet). k = 0→1 wind-up into the hit.

@@ -28,10 +28,10 @@ export const TREES = {
   kindness: { name: 'Kindness', icon: '💛', color: '#ffd23a', desc: 'Kill them with kindness: big smiles, group hugs, a caterpillar buddy and sing-alongs.', start: 'Starts with +15% XP.', kit: (G, p) => { p.xpMul *= 1.15; }, open: ['kd_smile', 'kd_song'] },
 };
 // Tree skills: the run's leading tree (most picks, ties go to the starting tree) gives an active skill on the
-// tree button (V / the skill arc on mobile) once it has SKILL_AT picks. More picks in that tree make it hit harder.
+// tree button (O / the skill arc on mobile) once it has SKILL_AT picks. More picks in that tree make it hit harder.
 // kind is handled in game.js treeSkill(); aim: true makes it a skill shot (drag to aim on mobile).
 export const SKILL_AT = 2;
-// Jump Slam (C) is not a starting move: a card for it shows up at every level-up from JUMP_AT until you take it.
+// Jump Slam (K) is not a starting move: a card for it shows up at every level-up from JUMP_AT until you take it.
 export const JUMP_AT = 10;
 export const TREE_SKILLS = {
   lead: { kind: 'volley', icon: '🎶', name: 'Psalm Volley', cd: 12, aim: true, desc: 'A tight fan of piercing bullets.' },
@@ -225,7 +225,7 @@ export const CARDS = [
   { id: 'bighack', rar: 'combo', gift: true, max: 1, icon: '💻', name: 'BIGHACK', desc: 'Infinite damage. Every hit, every foe.', apply: (G) => { G.infinite = true; } }, // BIGHACK code only
   // ── ROYAL BOONS (Queen L & Princess A) ──
   // ── JUMP SLAM: offered from level JUMP_AT (doLevelUp in game.js), never from the normal pool ──
-  { id: 'jump_slam', gift: true, rar: 'epic', max: 1, get icon() { return (CH.moves && CH.moves.slam.icon) || '🦘'; }, get name() { return (CH.moves && CH.moves.slam.name) || 'Jump Slam'; }, desc: 'Unlocks <b>C</b>: leap over cliffs and crash down. Huge stomp, wide stun. 30s cooldown.', apply: (G, p) => { p.canJump = true; p.jumpCdT = 0; } },
+  { id: 'jump_slam', gift: true, rar: 'epic', max: 1, get icon() { return (CH.moves && CH.moves.slam.icon) || '🦘'; }, get name() { return (CH.moves && CH.moves.slam.name) || 'Jump Slam'; }, desc: 'Unlocks <b>K</b>: leap over cliffs and crash down. Huge stomp, wide stun. 30s cooldown.', apply: (G, p) => { p.canJump = true; p.jumpCdT = 0; } },
   { id: 'favor', rar: 'royal', max: 1, icon: '👑', name: "Queen's Favor", desc: '+30% damage', apply: (G, p) => { p.dmgMul *= 1.3; } },
   { id: 'ribbon', rar: 'royal', max: 1, icon: '🎀', name: "Princess's Ribbon", desc: '+1 bullet per shot, +10% fire rate', apply: (G, p) => { p.projectiles++; p.fireRate *= 1.1; } },
   { id: 'picnic', rar: 'royal', max: 1, icon: '🧺', name: 'Royal Picnic', desc: '+50 max HP, full heal', apply: (G, p) => { p.maxHp += 50; p.hp = p.maxHp; } },

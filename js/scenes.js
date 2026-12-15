@@ -14,7 +14,7 @@ class Scene {
   constructor(dur) { this.t = 0; this.dur = dur; this.shake = 0; this.parts = []; this.W = 640; this.H = 360; }
   update(dt) {
     const prev = this.t; this.t += dt;
-    if (this.t > 0.6 && this.t < this.dur - 0.5 && (consume('act') || consume('dash'))) { this.t = this.dur - 0.5; this.skipped = true; }
+    if (this.t > 0.6 && this.t < this.dur - 0.5 && (consume('skip') || consume('act') || consume('dash'))) { this.t = this.dur - 0.5; this.skipped = true; }
     this.tick(prev, this.t, dt);
     this.shake = Math.max(0, this.shake - dt * 30);
     for (const q of this.parts) { if (q.life <= 0) continue; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.g || 0) * dt; }
@@ -77,7 +77,6 @@ class Scene {
   end(ctx) {
     const { W, H } = this, K = this.K(); ctx.globalAlpha = 1;
     const bh = Math.round(H * 0.12 * K); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (bh > 10 && this.t > 0.6 && this.t < this.dur - 0.5) { ctx.fillStyle = '#ffffff66'; ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'right'; itext(ctx, 'SPACE / ✋ skip', W - 10, H - bh / 2 + 3); }
   }
   // Dacius with the head drawn separately so it can nod
   dacius(ctx, x, y, sc, { frame = 0, flip = false, nod = 0, phones = false } = {}) {

@@ -6,16 +6,17 @@ export const input = { mx: 0, my: 0, flags: {}, aim: null, castAim: null, aiming
 export const mouse = { x: 0, y: 0, t: -1e9 }; // last mouse position (client px) and when it moved
 addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
 const keys = {};
+// Left hand moves (WASD), right hand attacks (U I O P, with K and L below).
 const MAP = {
   dash: ['Space', 'ShiftLeft', 'ShiftRight'],
-  rage: ['KeyQ'],
-  spec: ['KeyF'],
-  burst: ['KeyE'],
-  jump: ['KeyC'],
-  ult: ['KeyR'],
-  tree: ['KeyV'],
+  rage: ['KeyL'],
+  spec: ['KeyI'],
+  burst: ['KeyU'],
+  jump: ['KeyK'],
+  ult: ['KeyP'],
+  tree: ['KeyO'],
   act: ['KeyE', 'Enter', 'Space'],
-  pause: ['Escape', 'KeyP'],
+  pause: ['Escape'],
   map: ['KeyM'],
 };
 addEventListener('keydown', (e) => {
@@ -97,6 +98,7 @@ export function initTouch() {
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     b.addEventListener('pointerleave', () => { if (pid === null) b.classList.remove('press'); });
   };
+  document.getElementById('btnSkip').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input.flags.skip = true; });
   btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnUlt', 'ult');
   btn('btnBurst', 'burst'); btn('btnSpec', 'spec', true); btn('btnJump', 'jump', true); btn('btnTree', 'tree', true);
   // Attack: hold to fire (when AUTO is off), drag while holding to steer your aim.

@@ -275,7 +275,7 @@ export class Game {
       } else if (o.k === 'altar' && !o.used && d < 14) {
         o.used = true; this.rage = 100; sfx.rage(); this.shake = 4;
         this.ring(o.x, o.y, 60, '#ff5a1a'); this.burst(o.x, o.y - 12, 24, '#ff7a1a', 120, 0.7);
-        UI.banner('RAGE ALTAR', isTouch ? 'Tap your face!' : 'Press Q!', 1800, 'rage');
+        UI.banner('RAGE ALTAR', isTouch ? 'Tap your face!' : 'Press L!', 1800, 'rage');
       } else if (o.k === 'guitar' && d < 13) {
         this.props.splice(i, 1); this.burst(o.x, o.y - 12, 40, '#c08aff', 140, 0.9); this.ring(o.x, o.y, 70, '#c08aff');
         this.giveGuitar(false);
@@ -366,10 +366,10 @@ export class Game {
     UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
-      await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press Q.`);
+      await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
       save.seenRunTip = true;
     }
-    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `F ${WEAPONS[this.weapon].spec.name} · R ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
+    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `I ${WEAPONS[this.weapon].spec.name} · P ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
     if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
     if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
     const mods = modOffer(this, 2), m = save.autoPick ? pick(mods) : await UI.chooseCard({ title: 'Pick Your Poison', cards: mods });
@@ -1303,7 +1303,7 @@ export class Game {
       p.hp = 0; this.endLevel('dead');
     }
   }
-  // what a hit counts as for puzzles.js: an aimed skill just cast (F/V), the ultimate, or a plain hit
+  // what a hit counts as for puzzles.js: an aimed skill just cast (I/O), the ultimate, or a plain hit
   skillTag() { return this.skT > this.time ? 'skill' : this.ultFx ? 'ult' : 'hit'; }
   aoe(x, y, r, dmg, kb) { smash(this, x, y, r, this.skillTag()); this.near(x, y, r + 12, (e) => { if (!e.boss && Math.hypot(e.x - x, e.y - y) < r + e.r) this.hurt(e, dmg, { kb, kbA: Math.atan2(e.y - y, e.x - x) }); }); if (this.boss && Math.hypot(this.boss.x - x, this.boss.y - y) < r + 30) this.hurt(this.boss, dmg); }
   addXp(v) {
@@ -1757,7 +1757,7 @@ export class Game {
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; this.spark(p.x, p.y - 6, 1, c[k % 3], 0, 0.35, 3, true, 0, Math.cos(a) * 160, Math.sin(a) * 110); }
     if (n) this.stop(0.04); this.shake = Math.max(this.shake, 4); sfx.smash();
   }
-  // Q power by hero: rage | clap | hack | prayer | friends
+  // Rage power (L) by hero: rage | clap | hack | prayer | friends
   powerStart() {
     const p = this.p, k = this.power, P = CH.power;
     UI.banner(k === 'rage' ? 'RAAAAAGE!' : `${P.icon} ${P.name}!`, '', 1200, 'rage');
@@ -1795,7 +1795,7 @@ export class Game {
     const k = bn >= SKILL_AT ? best : null;
     if (k === this.tskill) return;
     this.tskill = k; UI.setTreeSkill(k ? TREE_SKILLS[k] : null, k ? treeInfo(k) : null);
-    if (k && !silent) { const S = TREE_SKILLS[k]; sfx.relic(); UI.banner(`${S.icon} NEW SKILL: ${S.name.toUpperCase()}`, `${S.desc} (${isTouch ? 'tree button' : 'V'})`, 2600, 'inf'); }
+    if (k && !silent) { const S = TREE_SKILLS[k]; sfx.relic(); UI.banner(`${S.icon} NEW SKILL: ${S.name.toUpperCase()}`, `${S.desc} (${isTouch ? 'tree button' : 'O'})`, 2600, 'inf'); }
   }
   treeSkill() {
     const p = this.p, k = this.tskill, S = TREE_SKILLS[k], col = treeInfo(k).color, pw = 1 + 0.15 * Math.max(0, treeCount(this, k) - SKILL_AT);
@@ -2334,7 +2334,7 @@ export class Game {
     ctx.fillStyle = '#cfe8ff'; itext(ctx, `${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw, y0 + mh + 9);
   }
   queueCut(make, done = () => {}) { this.cutQ.push({ make, done }); }
-  playCut(c) { return new Promise((res) => { c.onDone = res; this.cut = c; document.body.classList.add('cut'); }); }
+  playCut(c) { return new Promise((res) => { c.onDone = res; this.cut = c; input.flags.skip = input.flags.act = input.flags.dash = false; document.body.classList.add('cut'); }); }
   debugCut() { const k = (this.dbgCut = ((this.dbgCut ?? -1) + 1) % 4); this.queueCut(...[[() => new Cutscene(this), () => this.afterCut()], [() => new HellCut()], [() => new BruteCut()], [() => new CdCut(), () => this.cdDrop()]][k]); }
   cdDrop() {
     const p = this.p; this.shake = 14; sfx.boom();
@@ -2347,7 +2347,7 @@ export class Game {
     const p = this.p;
     this.rage = 100; this.shake = 8; sfx.boom();
     this.aoe(p.x, p.y, 130 * p.area, 60 + this.lvl * 4, 260); this.ring(p.x, p.y, 130 * p.area, '#ffcf4a'); this.burst(p.x, p.y - 10, 40, '#ff7a1a', 180, 0.7);
-    UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Tap your face!' : 'Press Q!', 2200, 'rage');
+    UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Tap your face!' : 'Press L!', 2200, 'rage');
   }
   drawShot(ctx, s) {
     const x = s.x, y = s.y - s.z - 10, a = Math.atan2(s.vy, s.vx), c = s.col, tr = s.trail;

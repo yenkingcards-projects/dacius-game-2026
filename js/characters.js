@@ -1,5 +1,5 @@
 // Playable heroes. Every hero is a full reskin + playstyle: look, family, words, hub, dungeons, enemies,
-// bosses, weapons, skill trees, Q power, passive perk, story and relics. Each hero keeps its own save
+// bosses, weapons, skill trees, rage power (L), passive perk, story and relics. Each hero keeps its own save
 // profile (currency, garden, armoury, mastery), see save.js.
 //
 // To add a hero: copy a block below, change the fields, and add it to ORDER. Fields:

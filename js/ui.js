@@ -117,7 +117,7 @@ export function chooseWeapon(list, last) {
       tiles.forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
       det.style.setProperty('--tc', w.color);
       det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div>${w.tags ? `<div class="tags wtags">${w.tags.map(([ic, l]) => `<span class="tg">${ic} ${l}</span>`).join('')}</div>` : ''}<p>${w.desc}</p>
-        <div class="wdm"><span>${w.spec.icon} <b>F</b> ${w.spec.name}</span><span>${w.ult.icon} <b>R</b> ${w.ult.name}</span></div>`);
+        <div class="wdm"><span>${w.spec.icon} <b>I</b> ${w.spec.name}</span><span>${w.ult.icon} <b>P</b> ${w.ult.name}</span></div>`);
       go.textContent = `PICK ${w.name}`.toUpperCase();
       tiles.find((t) => +t.dataset.i === i).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
@@ -155,18 +155,19 @@ export function applyHeroUI() {
   document.documentElement.style.setProperty('--hero', CH.color);
 }
 const XBTN = '<button class="dx" aria-label="Close">✕</button>';
-// x: show a close button; pressing it (or Esc) resolves 'x' so a dialogue tree can stop at once
+const SKIPBTN = '<button class="dskip">Skip ▶▶</button>';
+// x: show a close button ('skip': a Skip button instead); pressing it (or Esc) resolves 'x' so a dialogue tree can stop at once
 export function say(who, text, x) {
   if (who === 'princess' && !CH.royals.princesses.length) who = 'queen';
   return new Promise((res) => {
-    const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody">${x ? XBTN : ''}<div class="dname">${NAMES[who] || who}</div>
+    const pn = openPanel(`<div class="dlg"><div class="dport"></div><div class="dbody">${x === 'skip' ? SKIPBTN : x ? XBTN : ''}<div class="dname">${NAMES[who] || who}</div>
       <div class="dtext">${text}</div><div class="dnext">▶</div></div></div>`, 'dialog');
     pn.querySelector('.dport').appendChild(portrait(who, 6));
     let armed = false; setTimeout(() => (armed = true), 300);
     const ov = $('#overlay'), mine = panelSeq;
     const done = (e) => {
       const gone = mine !== panelSeq; // another menu (pause, a card pick) opened over this line: let go quietly
-      const quit = x && !gone && e && (e.key === 'Escape' || (e.target && e.target.closest && e.target.closest('.dx')));
+      const quit = x && !gone && e && (e.key === 'Escape' || (e.target && e.target.closest && e.target.closest('.dx, .dskip')));
       if (!armed && !gone && !quit) return; removeEventListener('keydown', done); ov.removeEventListener('click', done);
       if (!gone) { closePanel(); res(quit ? 'x' : undefined); return; }
       const wait = setInterval(() => { if (!panelOpen) { clearInterval(wait); res(); } }, 200); // carry on once that menu is shut
@@ -190,7 +191,8 @@ export function ask(who, text, opts) {
     pn.querySelectorAll('.dopt').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); done(b.dataset.v); }));
   });
 }
-export async function sayAll(lines) { for (const [w, t] of lines) await say(w, t); }
+// a whole scene of lines; Skip (or Esc) jumps past the rest
+export async function sayAll(lines) { for (const [w, t] of lines) if (await say(w, t, lines.length > 1 && 'skip') === 'x') return; }
 
 export function message(html, buttons = [['OK', 'ok']], cls = 'msg') {
   return new Promise((res) => {
@@ -274,12 +276,12 @@ export function setAbilities(W) {
   $('#btnSpec').textContent = W.spec.icon; $('#btnUlt').textContent = W.ult.icon;
   $('#abSpec').title = `${W.spec.name}: ${W.spec.desc}`; $('#abUlt').title = `${W.ult.name}: ${W.ult.desc}`;
   const M = CH.moves || {}, B = M.burst || { name: 'Burst', icon: '💫', desc: 'knock everything back' };
-  $('#abBurst span').textContent = B.icon; $('#btnBurst').textContent = B.icon; $('#abBurst').title = `${B.name} (E): ${B.desc}`;
-  $('#abBurst').parentElement.querySelector('small').innerHTML = `<kbd>E</kbd>${B.name}`;
-  $('#abJump').parentElement.querySelector('small').innerHTML = `<kbd>C</kbd>${(M.slam || { name: 'Slam' }).name}`;
+  $('#abBurst span').textContent = B.icon; $('#btnBurst').textContent = B.icon; $('#abBurst').title = `${B.name} (U): ${B.desc}`;
+  $('#abBurst').parentElement.querySelector('small').innerHTML = `<kbd>U</kbd>${B.name}`;
+  $('#abJump').parentElement.querySelector('small').innerHTML = `<kbd>K</kbd>${(M.slam || { name: 'Slam' }).name}`;
   hc.jl = undefined; // re-draw the slam dial with this hero's icon
 }
-// Tree skill button (mobile arc) and HUD dial (V). S = TREE_SKILLS entry or null (locked), T = treeInfo.
+// Tree skill button (mobile arc) and HUD dial (O). S = TREE_SKILLS entry or null (locked), T = treeInfo.
 export function setTreeSkill(S, T) {
   const b = $('#btnTree'), ab = $('#abTree');
   b.textContent = S ? S.icon : '🔒'; b.classList.toggle('locked', !S); $('#abTreeI').textContent = S ? S.icon : '🔒'; ab.classList.toggle('locked', !S);
@@ -316,7 +318,7 @@ export function hud(G) {
     hc.jl = jl; $('#abJump').classList.toggle('locked', jl); $('#btnJump').classList.toggle('locked', jl);
     const S = (CH.moves && CH.moves.slam) || { name: 'Jump Slam', icon: '🦘' };
     $('#btnJump').textContent = jl ? '🔒' : S.icon; $('#abJump span').textContent = jl ? '🔒' : S.icon;
-    $('#abJump').title = jl ? `${S.name}: a card for it shows up at level 10` : `${S.name} (C): leap over cliffs and crash down. 30s cooldown`;
+    $('#abJump').title = jl ? `${S.name}: a card for it shows up at level 10` : `${S.name} (K): leap over cliffs and crash down. 30s cooldown`;
   }
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
   const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;
@@ -420,9 +422,9 @@ export function results(o) {
       ${o.xp ? `<div class="rs-xp"><span class="rs-xpi">${o.xp.icon}</span><div class="rs-xpw"><small>${o.xp.name || 'Mastery'} <em>+${o.xp.gain || 0} XP</em></small><div class="rs-bar"><i style="width:${o.xp.from * 100}%"></i></div></div><b>${o.xp.up ? `🎓 Level ${o.xp.lv}!` : `Lv ${o.xp.lv}`}</b></div>` : ''}
       <div class="rs-loot">${o.loot.map((h) => `<div class="rs-tile">${h}</div>`).join('')}</div>
       ${o.unlocks.map((u) => `<div class="rs-unlock">🔓 ${u}</div>`).join('')}
-      ${(o.next || []).length ? `<div class="rs-tip rs-next"><div class="rs-lbl">Next up</div>${o.next.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}</div></div>
+      ${(o.next || []).length ? `<div class="rs-tip rs-next"><div class="rs-lbl">Next up</div>${o.next.map((l) => `<div>${l}</div>`).join('')}</div>` : ''}</div></div></div>
       <div class="rs-btns"><button class="rs-b home" id="rsHome">🏠 Home</button>${o.again ? '<button class="rs-b go" id="rsAgain">▶ Play Again</button>' : ''}</div>
-    </div></div>`, 'res2');
+    </div>`, 'res2');
     if (o.hero) pn.querySelector('.rs-hero').appendChild(o.hero);
     let done = false;
     const end = (v) => { if (done) return; done = true; closePanel(); res(v); };
@@ -430,9 +432,9 @@ export function results(o) {
     if (o.again) pn.querySelector('#rsAgain').onclick = () => { sfx.portal(); end('again'); };
     // the reveal: stars, stats count up, currencies, XP bar, then each reward tile; a tap skips straight to the end
     let skip = false; pn.addEventListener('pointerdown', () => { skip = true; }, { once: true });
-    const show = () => pn.querySelectorAll('.rs-tile, .rs-unlock, .rs-tip, .rs-btns').forEach((el) => el.classList.add('in'));
+    const show = () => pn.querySelectorAll('.rs-tile, .rs-unlock, .rs-tip').forEach((el) => el.classList.add('in'));
     (async () => {
-      await wait(250);
+      await wait(250); pn.querySelector('.rs-btns')?.classList.add('in'); // the buttons never wait for the reveal
       for (const s of pn.querySelectorAll('.rs-stars i.on')) { if (skip) break; s.classList.add('pop'); sfx.tick(); await wait(220); }
       pn.querySelectorAll('.rs-stars i.on').forEach((s) => s.classList.add('pop'));
       await Promise.all([...pn.querySelectorAll('[data-v]')].filter((el) => el.dataset.v !== '').map((el) => countUp(el, +el.dataset.v, skip ? 1 : 700)));

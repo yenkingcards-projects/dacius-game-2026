@@ -6,7 +6,7 @@ Rescue the golden ducks from Hell, bring them home to Princess A, and watch the 
 
 ## Play
 
-- **Desktop (Mac):** WASD / arrows to move, the minigun aims itself. `Space` dash, `Q` rage, `E` interact, `M` minimap, `R` reroll a card, `Esc` pause, `1–4` pick a card.
+- **Desktop (Mac):** WASD / arrows to move, the minigun aims itself. `Space` dash, `U` burst, `I` special, `O` tree skill, `P` ultimate, `K` jump slam, `L` rage, `E` interact, `M` minimap, `R` reroll a card, `Esc` pause, `1–4` pick a card.
 - **Mobile (landscape):** left thumb anywhere on the left half = joystick. Buttons on the right: Dacius face = RAGE, runner = dash, hand = interact (garden).
 - Secret code: enter it at the **Secret Recipe Box** in the garden kitchen, or *Enter Code* on the title screen.
 

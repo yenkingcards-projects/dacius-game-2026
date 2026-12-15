@@ -28,7 +28,7 @@ Debug keys (only with `?debug`, during a run):
 | `X` | +10 scales |
 | `P` | teleport to the nearest unopened secret |
 
-Player keys: WASD move, Space dash, E burst (AOE shockwave), C jump slam, F special, V tree skill, R ultimate, Q rage, M map. Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
+Player keys (left hand moves, right hand attacks): WASD move, Space dash, U burst (AOE shockwave), I special, O tree skill, P ultimate, K jump slam, L rage, M map, Esc pause, E interact (garden). Debug keys are capitals (Shift). Dash, jump and burst cooldowns show as dials in the HUD and under the hero.
 | `G` / `D` | teleport to the guitar / CD |
 
 Other debug tools:
@@ -67,7 +67,7 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
-| `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (F), ultimate (R), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
+| `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (I), ultimate (P), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
 | `js/shop.js` | **Data:** Trading Post armour `SKINS` (colour overrides of the hero's `look`), bought with the hero's currency at the hub stall |
 | `js/kitchen.js` | **Data:** kitchen `INGREDIENTS` (rarity tiers), `RECIPES`, `rollIngredient()`. Ingredients persist in `save.pantry` |
 | `js/hub.js` | The garden: NPCs, kitchen, portal plaza, armour stand, fountain, garage, sedan |
@@ -75,7 +75,7 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/ui.js` | DOM overlays: HUD, card picker, banners, toasts, dialogue, pause |
 | `js/scenes.js`, `js/cutscene.js` | Story scenes |
 | `js/story.js` | **Data:** Story Mode. `STORY[hero]`: six chapters (one per Hell Run stage: `title`, `open` lines on first entry, `done` lines after its boss), `finale`, `epilogue` (Gauntlet win) and a story skin. Chapter rewards and the Legend bonus are paid in `meta.js` `settleRun`/`applyMeta`; replay from Records |
-| `js/characters.js` | **Data:** the 6 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, Q power, perk, story, relics. A new hero is one entry here |
+| `js/characters.js` | **Data:** the 6 heroes (`CHARACTERS`, `ORDER`): look, family, words, hub, themes, foes, bosses, weapons, trees, rage power (L), perk, story, relics. A new hero is one entry here |
 | `js/foes.js` | Hand-drawn pixel art for each hero's enemies and bosses (`FOES[name] = [w, h, draw]`). Point a hero's `foes`/`bosses` at them with `art: 'name'` |
 | `js/sprites.js` | Procedural pixel sprites; `tint()` makes recolours; `applyHeroSprites()` swaps in a hero's art. **Rigged arms:** the in-run body (`hero`) has no arms; `heroArm()` (2-bone IK, crisp pixel stamps), `heroHand()` and the `caps` pauldron overlay draw them. Weapons in `drawWeapon` only pick hand targets |
 | `js/audio.js` | WebAudio sfx and music (synthesised; no files) |
@@ -123,7 +123,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add an arena boss.** Add it to `ARENA` in `arena.js` (moves, `mech`, `tip`), a `case` per move in `updateArena`, a rigged draw function in `bossart.js` (add its poses to `docs/bosses.html`), a `stage` in `updateStage`/`drawStage`, and a duel to `DUELS` in `levels.js`. Every move needs a readable telegraph (a hazard or `e.tele`) and the boss needs a way to earn a damage window.
 
-**Add a puzzle piece.** In `puzzles.js`: a `BREAKS` entry (which skill tags open it), placement in `setupPuzzles`, a `drawPuzzles` case and a `HINTS` line. Skills report hits through `smash()`: `burst` (E), `slam` (C), `skill` (F/V, skill shots, and bullets fired in the 0.8s after), `ult` (R), `boom` (barrels), `hit` (everything else).
+**Add a puzzle piece.** In `puzzles.js`: a `BREAKS` entry (which skill tags open it), placement in `setupPuzzles`, a `drawPuzzles` case and a `HINTS` line. Skills report hits through `smash()`: `burst` (U), `slam` (K), `skill` (I/O, skill shots, and bullets fired in the 0.8s after), `ult` (P), `boom` (barrels), `hit` (everything else).
 
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
 
@@ -141,7 +141,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - Relics are things Dacius loves: guitar pedals, BBQ tools, coffee, silver sedans. Keep new easter eggs in that spirit.
 - **Combat feel** (`game.js`): melee is a 3-hit string (`p.combo`); the finisher gets `stop()` hitstop, big knockback and stagger. Enemies with `lunge` telegraph, then leap; dashing through one triggers `checkPerfect()`. Knockback ≥150 interrupts a lunge. Elites take 40% knockback (poise). On desktop the mouse steers aim (`mouseAim()`).
 - **Orbiting buddies:** at most ONE ever orbits (`nd = Math.min(1, …)` in `game.js`). Extra copies add power, not more orbiters. The first orbit card is weighted ×0.12 in `offer()` so it's a lucky find. Don't give orbiters from relics or starting kits.
-- **Jump slam** (C, every hero, `startJump`/`updateJump` in `game.js`): not a starting move. The `jump_slam` card (`gift: true`, `cards.js`) replaces one offer at every level-up from `JUMP_AT` (10) until taken. 30s cooldown, so it hits hard: leaps ~5 tiles over cliffs onto higher ground, stops at walls, big slam + wide stun where it lands; landing on a foe stomps it.
+- **Jump slam** (K, every hero, `startJump`/`updateJump` in `game.js`): not a starting move. The `jump_slam` card (`gift: true`, `cards.js`) replaces one offer at every level-up from `JUMP_AT` (10) until taken. 30s cooldown, so it hits hard: leaps ~5 tiles over cliffs onto higher ground, stops at walls, big slam + wide stun where it lands; landing on a foe stomps it.
 - **Skill shots** (`skillShot`/`updateShots`/`skillReward` in `game.js`): travelling aimed projectiles for hero-power specials (`spec.kind: 'shot'`) and the Headshot tree skill. Landing one gives hitstop, a SKILL SHOT callout, ult + rage and up to half the cooldown back. Keep their cooldowns long (10–14s). Aim: drag on mobile, mouse on desktop (`shotAngle()`).
 - **Hub home:** each hub's main building (`LANDMARK` in `hub.js`) has its door at `DOOR`; walking in is how you get back to hero select. Dacius's is a hobbit hole.
 - **150-kill cutscene** is per hero: `STYLES` in `cutscene.js` (punch, clap, snipe, slash, befriend; BBear hugs). A new hero needs a style.

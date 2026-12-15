@@ -1,5 +1,5 @@
-// Main weapons. Picked at the portal after the skill tree. Each has an auto attack, a special (F)
-// and an ultimate (R) that charges from kills. Each hero lists which weapons they can use (characters.js).
+// Main weapons. Picked at the portal after the skill tree. Each has an auto attack, a special (I)
+// and an ultimate (P) that charges from kills. Each hero lists which weapons they can use (characters.js).
 // Fields: name, icon, desc, color, base(p) stat changes, unlock: { desc, cost, auto(save) },
 //   kind: gun | fists | hammer | saber  (the auto attack in game.js)
 //   draw: gun | gun2 | fists | scissors | hammer | saber | toss | bow | staff  (how it's held, drawPlayer)

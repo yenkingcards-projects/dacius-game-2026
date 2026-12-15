@@ -2,10 +2,10 @@
 // seals them, scatters boom barrels, and decides which skill breaks what.
 //
 // Kinds (G.puz.list):
-//   crack   cracked wall sealing a grotto. Broken by a blast: Burst (E), Jump Slam (C), Ultimate (R) or a barrel.
+//   crack   cracked wall sealing a grotto. Broken by a blast: Burst (U), Jump Slam (K), Ultimate (P) or a barrel.
 //   boulder gold-veined boulder sealing a big grotto. Only Jump Slam or Ultimate.
 //   bars    rune bars sealing a vault. Open when every crystal of its set is lit within VAULT_T seconds.
-//   crystal rune crystal. Lit by aimed skills: Special (F), tree skill (V), skill shots, Ultimate.
+//   crystal rune crystal. Lit by aimed skills: Special (I), tree skill (O), skill shots, Ultimate.
 //   barrel  boom barrel. Anything sets it off; the blast breaks cracks and chains to other barrels.
 //
 // Skills report what they hit with smash(G, x, y, r, tag); tag is burst | slam | skill | ult | boom | hit.
@@ -26,9 +26,9 @@ const BREAKS = {
 };
 const key = (k, t) => (isTouch ? t : k);
 const HINTS = {
-  crack: () => `🪨 Cracked wall! Blast it with Burst ${key('(E)', '💥')} or Jump Slam`,
-  boulder: () => `🗿 A huge boulder… only Jump Slam ${key('(C)', '')} or your Ultimate ${key('(R)', '')} can shift it`,
-  crystal: () => `💎 Rune crystal! Hit it with your Special ${key('(F)', '')} or tree skill ${key('(V)', '')}`,
+  crack: () => `🪨 Cracked wall! Blast it with Burst ${key('(U)', '💥')} or Jump Slam`,
+  boulder: () => `🗿 A huge boulder… only Jump Slam ${key('(K)', '')} or your Ultimate ${key('(P)', '')} can shift it`,
+  crystal: () => `💎 Rune crystal! Hit it with your Special ${key('(I)', '')} or tree skill ${key('(O)', '')}`,
   bars: () => '🔒 Rune bars. Light every crystal nearby before they fade',
   barrel: () => '🛢️ Boom barrel! Shoot it next to cracked walls',
 };
@@ -92,8 +92,8 @@ function nudge(G, o, tag) {
   if (o.nudgeT > G.time) return;
   o.nudgeT = G.time + 2.5;
   G.zHint = o.h * LH; G.burst(o.x, o.y - 6, 6, '#d8d0c0', 70, 0.3); G.zHint = null; sfx.hit();
-  if (o.k === 'crack' && tag !== 'hit') UI.toast(`🪨 Needs a blast: Burst ${key('(E)', '💥')}, Jump Slam or a barrel`);
-  else if (o.k === 'boulder') UI.toast(`🗿 Too tough! Jump Slam ${key('(C)', '')} or Ultimate ${key('(R)', '')}`);
+  if (o.k === 'crack' && tag !== 'hit') UI.toast(`🪨 Needs a blast: Burst ${key('(U)', '💥')}, Jump Slam or a barrel`);
+  else if (o.k === 'boulder') UI.toast(`🗿 Too tough! Jump Slam ${key('(K)', '')} or Ultimate ${key('(P)', '')}`);
   else if (o.k === 'bars') UI.toast(`🔒 Light the ${o.set.length} rune crystals nearby`);
 }
 

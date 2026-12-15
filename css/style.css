@@ -260,6 +260,11 @@ html.turnme #rotate { display: flex; } /* set by main.js from the measured size,
 /* cursive royal initials: Queen L, Princess A */
 .scr { font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive; font-weight: 400; font-size: 1.7em; line-height: 0; letter-spacing: 0; text-transform: none; color: #ffe08a; text-shadow: 0 0 6px #ff9a2a88; padding: 0 .08em; vertical-align: -0.08em; }
 .kills { color: #ffd0c0; }
+#btnSkip { display: none; position: absolute; z-index: 15; right: max(14px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); min-width: 110px; min-height: 48px; padding: 0 18px; touch-action: manipulation; }
+body.cut #btnSkip { display: block; }
+#btnSkip, .dskip { border: 3px solid #000; border-radius: 14px; background: linear-gradient(#6a6a8a, #3a3a54); color: #fff; font: 400 16px var(--hd); text-shadow: 0 2px 0 #000; box-shadow: 0 4px 0 #000; cursor: pointer; }
+.dskip { position: absolute; top: 8px; right: 8px; z-index: 2; min-height: 40px; padding: 0 12px; font-size: 13px; }
+.dbody:has(.dskip) { padding-right: 112px; }
 body.cut #hud, body.cut #controls, body.cut #toasts { opacity: 0; transition: opacity .25s; }
 
 /* ── weapons: ability HUD + touch buttons ── */
@@ -507,7 +512,9 @@ body:not(.touch) #clashHand { bottom: 92px; }
 /* ───────── Results screen (res2): ribbon, stars, count-ups, reward reveal ───────── */
 #panel.res2 { max-width: 640px; overflow: visible; background: none; border: 0; padding: 0; }
 .rs { --tone: #ffcf4a; --tone-d: #b8740a; position: relative; margin-top: 26px; padding: 34px var(--s4) var(--s3); border-radius: 22px; background: radial-gradient(120% 70% at 50% 0%, #3d2116, #1a0b07 70%); border: 3px solid #000; box-shadow: 0 0 0 3px var(--tone-d) inset, 0 0 0 6px #00000080 inset, 0 12px 0 #000a, 0 0 60px #000; text-align: center; color: #fff; }
-.rs-in { max-height: calc(var(--app-h, 100vh) - 110px); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* only .rs-cols (narrow) or .rs-r (landscape) scrolls; the buttons always stay on screen */
+.rs-in { max-height: calc(var(--app-h, 100vh) - 190px); display: flex; flex-direction: column; }
+.rs-cols { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff40 #0000; }
 .rs-lose { --tone: #ff6a5a; --tone-d: #7a2218; }
 .rs-quit { --tone: #9ac0e8; --tone-d: #33506e; }
 .rs-top { position: absolute; left: 0; right: 0; top: -30px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
@@ -576,17 +583,18 @@ body:not(.touch) #clashHand { bottom: 92px; }
 @keyframes rsStar2 { 0% { transform: translateY(-8px) scale(0) rotate(-40deg); } 70% { transform: translateY(-8px) scale(1.5); } 100% { transform: translateY(-8px) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .rs *, .rs-ribbon { animation: none !important; transition: none !important; } }
 
-.rs-btns { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(#1a0b0700, #1a0b07 40%); }
 @media (min-width: 820px), (max-height: 460px) and (min-width: 600px) { /* landscape: what happened on the left, what you got + what's next on the right */
   #panel.res2 { max-width: 880px; }
-  .rs-cols { display: flex; gap: var(--s3); align-items: center; }
+  .rs-cols { display: flex; gap: var(--s3); overflow: hidden; }
+  .rs-l { align-self: center; }
+  .rs-r { max-height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff40 #0000; padding: 0 6px 10px; }
   .rs-l, .rs-r { flex: 1; min-width: 0; }
   .rs-r { border-left: 2px solid #ffffff14; padding-left: var(--s3); }
   .rs-r > .rs-lbl:first-child { margin-top: 0; }
 }
 @media (max-height: 460px) and (min-width: 600px) {
-  .rs-body { flex-direction: column; gap: 6px; }
-  .rs-in { max-height: calc(var(--app-h, 100vh) - 70px); }
+  .rs-body { gap: 8px; margin-bottom: 0; } .rs-stats { gap: 4px; } .rs-stats div { min-width: 56px; padding: 5px 4px; }
+  .rs-in { max-height: calc(var(--app-h, 100vh) - 142px); }
   .rs-btns { margin-top: 6px; }
 }
 
