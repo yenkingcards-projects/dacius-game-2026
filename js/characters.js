@@ -46,7 +46,7 @@ export const CHARACTERS = {
     blurb: 'Clap Cannon, double knuckles, a giant beard trimmer. Every dash claps and stuns.',
     name: 'Twobeard', short: 'Twobeard', icon: '👏', color: '#3a7aff',
     tagline: 'Blue plate, two beards, his own Clap Cannon. Faster on his feet and every dash is a clap.',
-    look: { a: '#2a5ac8', aHi: '#5a9aff', aLo: '#183a8a', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3418', hairHi: '#8a5a2a', hairStyle: 'short', beard: 'two', stub: '#6a4020', emblem: 'gem', core: '#4ac8ff', shirt: '#3aa05a', shirt2: '#e8f0e0', boots: '#1a2a3a' },
+    look: { a: '#2a5ac8', aHi: '#5a9aff', aLo: '#183a8a', t: '#e3a83a', tHi: '#ffe08a', tLo: '#8a5418', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3418', hairHi: '#8a5a2a', hairStyle: 'short', beard: 'two', stub: '#b8401a', emblem: 'gem', core: '#4ac8ff', shirt: '#3aa05a', shirt2: '#e8f0e0', boots: '#1a2a3a' },
     royals: { queen: { name: 'Dr. M', title: 'Dr. M', hair: '#f4d35e', dress: '#3a9a7a', glasses: true }, princesses: [], keeper: '🐠' },
     words: { currency: { one: 'sealed box', many: 'sealed boxes', icon: '📦' }, collect: { one: 'fish', many: 'fish', icon: '🐟' }, foe: { one: 'swamp beast', many: 'swamp beasts' }, hub: 'swamp', hell: 'the Bog', chaser: 'Golden Gator',
       extra: { 'Golden Duck Fountain': 'Fish Fountain', 'Princess': 'Dr. M', 'the princess': 'Dr. M' } },
