@@ -4,7 +4,7 @@
 //
 // HOLIDAYS[id]: name, icon, from/to [month, day] (both days included; may run over New Year), theme col,
 //   xp / cash { name, icon } (pass XP and the merchant's money), mode (the event portal's MODES key), modeName,
-//   pass: one reward per tier, shop: what the merchant sells, lines: what he mutters.
+//   pass: one reward per tier, shop: what the merchant sells, lines: what he mutters. lair: the event mode's name in a sentence.
 // Rewards: { cash: n } { scales: n } { ducks: n } { ing: [id, n] } { weapon: id } { skin: id }
 // Progress is shared by every hero (save.js `meta.hol`). What you unlock is yours for good (`meta.holOwn`), event or not.
 // The rest of an event is tagged with its id: cards (holidaycards.js `holiday`), weapons (weapons.js), skins (shop.js).
@@ -14,7 +14,7 @@ export const HOLIDAYS = {
   christmas: {
     name: 'Merry Duckmas', icon: '🎄', from: [12, 10], to: [12, 31], col: '#e03c32', col2: '#2c9a4a',
     xp: { name: 'Cheer', icon: '🌟' }, cash: { name: 'Candy Canes', icon: '🍬' },
-    mode: 'yule', modeName: 'CHRISTMAS LAIR',
+    mode: 'yule', modeName: 'CHRISTMAS LAIR', lair: 'Christmas Lair',
     merchant: 'Zhür, Agent of the North',
     pass: [
       { cash: 25 }, { ducks: 5 }, { weapon: 'snowcannon' }, { scales: 15 }, { skin: 'santa' },
@@ -41,6 +41,12 @@ export const HOLIDAYS = {
     ],
   },
 };
+
+// ── holiday gear: the event's weapons (weapons.js `holiday`) and its gear outfit (shop.js `gear: true`) ──
+// While their event is on, each piece you carry adds GEAR_BONUS damage to every foe in the event's lair and to bosses in any mode.
+// Worn together that is +50%. Worked out once per run in game.js (`G.gear`, `G.gearLair`) and used in hurt().
+export const GEAR_BONUS = 0.25;
+export const gearLine = (id) => `Event bonus: +${Math.round(GEAR_BONUS * 100)}% damage in the ${HOLIDAYS[id].lair} and to every boss while ${HOLIDAYS[id].name} is on.`;
 
 // ── the calendar ──
 const DAY = 864e5, q = new URLSearchParams(location.search), force = q.has('debug') ? q.get('holiday') : null;
