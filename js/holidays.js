@@ -42,11 +42,15 @@ export const HOLIDAYS = {
   },
 };
 
-// ── holiday gear: the event's weapons (weapons.js `holiday`) and its gear outfit (shop.js `gear: true`) ──
-// While their event is on, each piece you carry adds GEAR_BONUS damage to every foe in the event's lair and to bosses in any mode.
-// Worn together that is +50%. Worked out once per run in game.js (`G.gear`, `G.gearLair`) and used in hurt().
+// ── holiday gear: the event's weapons (weapons.js `holiday`) and its outfits (shop.js `gear`) ──
+// While their event is on, each 'hit' piece (event weapons, the Santa Suit) adds GEAR_BONUS damage to every foe in the event's lair
+// and to bosses in any mode (+50% for suit + weapon). A 'hustle' outfit (the Elf Uniform) instead gives HUSTLE: quicker feet,
+// dash and special. Worked out once per run in game.js (`G.gear`, `G.gearLair`, `G.hustle`).
 export const GEAR_BONUS = 0.25;
-export const gearLine = (id) => `Event bonus: +${Math.round(GEAR_BONUS * 100)}% damage in the ${HOLIDAYS[id].lair} and to every boss while ${HOLIDAYS[id].name} is on.`;
+export const HUSTLE = { speed: 0.15, cd: 0.2 };
+export const gearLine = (id, kind = 'hit') => kind === 'hustle'
+  ? `Event bonus: +${Math.round(HUSTLE.speed * 100)}% move speed, and dash and special recharge ${Math.round(HUSTLE.cd * 100)}% faster while ${HOLIDAYS[id].name} is on.`
+  : `Event bonus: +${Math.round(GEAR_BONUS * 100)}% damage in the ${HOLIDAYS[id].lair} and to every boss while ${HOLIDAYS[id].name} is on.`;
 
 // ── the calendar ──
 const DAY = 864e5, q = new URLSearchParams(location.search), force = q.has('debug') ? q.get('holiday') : null;

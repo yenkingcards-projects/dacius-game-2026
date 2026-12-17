@@ -25,7 +25,7 @@ import { updateLair, drawLair } from './lair.js';
 import { SPEC as HSPEC, ULT as HULT, GAD as HGAD } from './holidayfx.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { SKINS } from './shop.js';
-import { HOLIDAYS, activeHoliday, GEAR_BONUS } from './holidays.js';
+import { HOLIDAYS, activeHoliday, GEAR_BONUS, HUSTLE } from './holidays.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { setupLanes, updateLanes, laneGoal, laneHit, lanesTake, lanesShield, lanesProp, updateChamp, champDown, lanesRespawn, drawLanesGround, drawLaneProp, drawChamp, drawLanesHud } from './lanes.js';
@@ -172,10 +172,12 @@ export class Game {
       mArc: 1, mDmg: 1, mLeech: 0, mLunge: 0, mWave: 0, comboN: 3, // melee cards (cards.js MELEE)
     };
     this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
-    { // 🎄 holiday gear (holidays.js GEAR_BONUS): while its event is on, the outfit and the weapon each hit harder in its lair and against bosses
-      const hol = activeHoliday(), sk = SKINS[save.skin];
-      this.gear = hol ? GEAR_BONUS * ((sk && sk.gear && sk.holiday === hol ? 1 : 0) + (this.wpn.holiday === hol ? 1 : 0)) : 0;
+    { // 🎄 holiday gear (holidays.js): while its event is on, the Santa Suit and the event weapons each hit harder in its lair and against bosses; the Elf Uniform hustles
+      const hol = activeHoliday(), sk = SKINS[save.skin], suit = hol && sk && sk.holiday === hol ? sk.gear : null;
+      this.gear = hol ? GEAR_BONUS * ((suit === 'hit' ? 1 : 0) + (this.wpn.holiday === hol ? 1 : 0)) : 0;
       this.gearLair = !!hol && this.mode === HOLIDAYS[hol].mode;
+      this.hustle = suit === 'hustle';
+      if (this.hustle) { this.p.speed *= 1 + HUSTLE.speed; this.p.dashCd *= 1 - HUSTLE.cd; this.p.specMul *= 1 - HUSTLE.cd; }
     }
     this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
     this.lvl = 1; this.xp = 0; this.xpNeed = need(1); this.rage = 0; this.rageOn = false; this.rageT = 0;
@@ -418,6 +420,7 @@ export class Game {
     if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
     if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
     if (i === 0 && this.gear) setTimeout(() => UI.toast(`🎅 Holiday gear: +${Math.round(this.gear * 100)}% damage ${this.gearLair ? 'here' : 'to bosses'}`), 5500);
+    if (i === 0 && this.hustle) setTimeout(() => UI.toast('🧝 Elf hustle: faster feet, dash and special'), this.gear ? 8000 : 5500);
     const mods = modOffer(this, 2), m = save.autoPick ? pick(mods) : await UI.chooseCard({ title: 'Pick Your Poison', cards: mods });
     if (m) { await this.take(m); if (save.autoPick) UI.toast(`🃏 ${m.icon} ${m.name}`); }
     this.busy = false;
