@@ -29,7 +29,8 @@ import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateC
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { guarded, infBite, bossTake, updateGuard, drawGuard } from './bossguard.js';
 import { warpSprite } from './rig.js';
-import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine } from './shrines.js';
+import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine, calmOn, drawCalm, openChest } from './shrines.js';
+import { blessOffer } from './perks.js';
 import { setupExplore, updateExplore, drawExplore, miniExplore } from './explore.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
@@ -146,7 +147,7 @@ export class Game {
       lavaImmune: false, thorns: 0, rageDur: 7, baseDmg: 6, inv: 0, dashT: 0, dashCdT: 0, dvx: 0, dvy: 0, face: 1, aim: 0, fireT: 0, volleys: 0,
       walk: 0, muzzle: 0, lavaT: 0, psalm: false, unending: false, lv: 0, zs: 0, car: 0, burnBonus: 0, dragonDmg: 1, shots: 0,
       combo: 0, lastHit: -9, fin: false, punchT0: 0.07, swingT0: 0.18, windT: 0, pend: null, perfectT: 0, perfDash: 0,
-      specMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
+      specMul: 1, treeMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
       mArc: 1, mDmg: 1, mLeech: 0, mLunge: 0, mWave: 0, comboN: 3, // melee cards (cards.js MELEE)
     };
     this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
@@ -155,7 +156,7 @@ export class Game {
     this.kills = 0; this.ducksRun = 0; this.levelDucks = 0; this.levelIdx = 0; this.infinite = false;
     this.particles = []; for (let i = 0; i < PCAP; i++) this.particles.push({ life: 0 }); this.pi = 0;
     this.texts = []; for (let i = 0; i < 40; i++) this.texts.push({ life: 0 }); this.ti = 0;
-    this.pendingLv = 0; this.pendingChest = 0; this.busy = true; this.paused = false; this.time = 0; this.eid = 1;
+    this.pendingLv = 0; this.pendingChest = 0; this.pendingBless = 0; this.busy = true; this.paused = false; this.time = 0; this.eid = 1;
     this.cam = { x: 0, y: 0 }; this.shake = 0; this.hurtFlash = 0; this.viewR = 400; this.dl = [];
     // starting kit by skill tree
     if (this.tree === 'lead') this.p.fireRate *= 1.15;
@@ -247,7 +248,7 @@ export class Game {
     const spot = (r, used) => {
       for (let k = 0; k < 40; k++) {
         const tx = r.x + 2 + ((Math.random() * (r.w - 4)) | 0), ty = r.y + 2 + ((Math.random() * (r.h - 4)) | 0);
-        const key = tx + ',' + ty; if (used.has(key)) continue; used.add(key);
+        const key = tx + ',' + ty; if (used.has(key) || W.tile(tx, ty) !== 3) continue; // not inside the furniture used.add(key);
         return [tx * TS + 8, ty * TS + 12];
       }
       return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
@@ -293,7 +294,7 @@ export class Game {
       } else if (o.k === 'altar' && !o.used && d < 14) {
         o.used = true; this.rage = 100; sfx.rage(); this.shake = 4;
         this.ring(o.x, o.y, 60, '#ff5a1a'); this.burst(o.x, o.y - 12, 24, '#ff7a1a', 120, 0.7);
-        UI.banner('RAGE ALTAR', isTouch ? 'Tap your face!' : 'Press L!', 1800, 'rage');
+        UI.banner('RAGE ALTAR', isTouch ? 'Hit the big button!' : 'Press L!', 1800, 'rage');
       } else if (o.k === 'guitar' && d < 13) {
         this.props.splice(i, 1); this.burst(o.x, o.y - 12, 40, '#c08aff', 140, 0.9); this.ring(o.x, o.y, 70, '#c08aff');
         this.giveGuitar(false);
@@ -384,7 +385,7 @@ export class Game {
     UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
-      await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Tap my face.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
+      await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Hit the big button.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
       save.seenRunTip = true;
     }
     if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `I ${WEAPONS[this.weapon].spec.name} · P ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
@@ -531,6 +532,7 @@ export class Game {
       if (dull(cards)) { this.feast(); continue; }
       if (c) { await this.take(c, true); got.push([c, `Lv ${lv}`]); }
     }
+    for (; this.pendingBless > 0; this.pendingBless--) { const c = blessOffer(this)[0]; await this.take(c, true); got.push([c, '🕯️']); }
     while (this.pendingChest > 0) {
       const cards = offer(this, 3 + p.luck, 2), c = best(cards); this.pendingChest--;
       if (dull(cards)) { this.feast(); continue; }
@@ -544,6 +546,15 @@ export class Game {
     await UI.message(`<h2 class="ptitle">Level ${this.levelIdx + 1} rewards</h2><p class="psub">Best cards picked for you</p>
       <div class="sumlist">${rows}</div>${mods ? `<div class="rlabel">Modifiers</div><div class="sumstats">${mods}</div>` : ''}`, [['Next level ▶', 'ok']], 'msg lvsum');
     clearFlags();
+  }
+  // the shrine chest: pick one of three run-long blessings
+  async doBless() {
+    this.busy = true; const cards = blessOffer(this);
+    if (!save.autoPick) await new Promise((r) => setTimeout(r, 650)); // let the chest burst open first
+    const c = save.autoPick ? cards[0] : await UI.chooseCard({ title: '🕯️ Shrine Blessing', sub: 'Yours for the whole run', cards, levels: cards.map((x) => this.owned[x.id] || 0) });
+    await this.take(c, save.autoPick); this.ring(this.p.x, this.p.y, 80, '#9af0ff'); sfx.chord();
+    UI.banner(`${c.icon} ${c.name.toUpperCase()}`, 'Blessed for the rest of the run', 2000, 'inf');
+    clearFlags(); this.pendingBless--; this.busy = false;
   }
   async doChest() {
     this.busy = true;
@@ -579,6 +590,7 @@ export class Game {
       this.hz = this.hz && []; this.arenaS && (this.arenaS.pedals = null);
       UI.banner(this.L.arena ? `${ARENA[this.L.arena].short} DEFEATED!` : this.L.boss ? `${BOSSES[this.L.boss].short} SLAIN!` : this.levelKills >= this.L.quota ? 'QUOTA SMASHED!' : 'LEVEL CLEAR!', this.L.boss ? '' : this.levelKills >= this.L.quota ? `${this.L.quota} ☠` : '', 2200, 'win');
       this.run('clear');
+      if (this.shrine && this.shrine.done && !this.shrine.open) openChest(this, this.shrine); // solved but not claimed: it is still yours
       for (const e of this.enemies) { e.dead = true; this.burst(e.x, e.y - 6, 4, '#ffcf4a', 60, 0.5); }
       this.enemies.length = 0; this.ebullets.length = 0;
       const d0 = this.ducksRun;
@@ -609,16 +621,18 @@ export class Game {
     }
     if (this.cutQ.length) { const q = this.cutQ.shift(); this.playCut(q.make()).then(q.done); return; }
     if (this.pendingLv > 0) { this.doLevelUp(); return; }
+    if (this.pendingBless > 0) { this.doBless(); return; }
     if (this.pendingChest > 0) { this.doChest(); return; }
     const p = this.p;
     if (this.hitstop > 0) { this.hitstop -= dt; return; } // freeze frame on heavy hits
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; } // perfect-dodge slow motion
-    this.t += dt;
+    const calm = calmOn(this); // inside a shrine: no foes, and the stage clock waits
+    if (!calm) this.t += dt;
     this.updatePlayer(dt);
     this.run('tick', dt);
     this.world.flow(p.x, p.y);
     this.buildGrid();
-    this.updateSpawns(dt);
+    if (!calm) this.updateSpawns(dt);
     this.updateEnemies(dt);
     if (this.L.arena) updateArenaFx(this, dt);
     this.updateWeapons(dt);
@@ -630,7 +644,7 @@ export class Game {
     this.updatePickups(dt);
     this.updateRooms(dt);
     updatePuzzles(this, dt); updateShrine(this, dt); updateExplore(this);
-    updateEvents(this, dt);
+    if (!calm) updateEvents(this, dt);
     this.updateParticles(dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
     if (!this.L.boss && !this.L.golden && (this.t >= this.L.dur || this.levelKills >= this.L.quota)) this.endLevel('clear');
@@ -1306,7 +1320,8 @@ export class Game {
   }
   heal(a, silent) {
     if (a <= 0 || this.endTimer > 0) return;
-    const p = this.p; p.hp = Math.min(p.maxHp, p.hp + a);
+    const p = this.p; if (this.hk.over && p.hp + a > p.maxHp) this.run('over', Math.min(a, p.hp + a - p.maxHp));
+    p.hp = Math.min(p.maxHp, p.hp + a);
     if (!silent && this.has('decree') && !this._smite) {
       this._smite = true;
       let best = null, bd = 1e9;
@@ -1848,7 +1863,7 @@ export class Game {
   treeSkill() {
     const p = this.p, k = this.tskill, S = TREE_SKILLS[k], col = treeInfo(k).color, pw = 1 + 0.15 * Math.max(0, treeCount(this, k) - SKILL_AT);
     const a = S.aim ? this.shotAngle() : this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a), D = p.baseDmg * pw;
-    p.treeCdT = S.cd; if (S.aim) p.aim = a; this.skT = this.time + 0.8;
+    p.treeCdT = S.cd * p.treeMul; if (S.aim) p.aim = a; this.skT = this.time + 0.8;
     this.text(p.x, p.y - 34, 0, col, true, S.icon + ' ' + S.name);
     const sk = S.kind;
     if (sk === 'volley') { for (let i = 0; i < 18; i++) this.bullet(p.x, p.y - 11, a + (i - 8.5) * 0.04, 2.2 * pw, p.zs, false, { pierce: p.pierce + 5 }); p.muzzle = 0.2; this.shake = 5; sfx.boom(); }
@@ -2129,6 +2144,7 @@ export class Game {
   }
   collect(k, quiet) {
     const p = this.p;
+    if (this.hk.grab) this.run('grab', k);
     if (k.k === 'xp') { this.addXp(k.v * p.xpMul * this.mod.xpMul); this.nXp--; }
     else if (k.k === 'scale') { this.scales++; if (!quiet) sfx.relic(); this.text(k.x, k.y - 8, 0, '#7affd8', true, '+1 🐲'); }
     else if (k.k === 'duck') { if (k.run && this.ev && this.ev.type === 'stampede') this.ev.caught++; this.ducksRun++; this.levelDucks++; if (!quiet) { sfx.quack(); UI.toast(`🐤 +1 (${this.ducksRun})`); } this.burst(k.x, k.y, 10, '#ffcc2a', 70, 0.5); }
@@ -2383,6 +2399,7 @@ export class Game {
     if (this.cut) this.cut.draw(ctx, W, H);
   }
   drawMinimap(ctx, W, H) {
+    if (this.hideMap && !this.cut) drawCalm(this, ctx, W - 30, isTouch ? 64 : 54);
     if (this.hideMap || this.cut || this.L.arena || this.L.clash || this.L.duel || this.L.lanes) return;
     const Wd = this.world, m = Wd.mini, s = isTouch ? 0.45 : 0.65, mw = Math.round(m.width * s), mh = Math.round(m.height * s), x0 = W - mw - 8, y0 = isTouch ? 44 : 34;
     ctx.globalAlpha = 0.88; ctx.fillStyle = '#000'; ctx.fillRect(x0 - 2, y0 - 2, mw + 4, mh + 4);
@@ -2403,6 +2420,7 @@ export class Game {
     dot(this.p.x, this.p.y, Math.sin(t * 8) > -0.3 ? '#fff' : '#6aff5a', 1.5);
     ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#000'; itext(ctx, `${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw + 1, y0 + mh + 10);
     ctx.fillStyle = '#cfe8ff'; itext(ctx, `${Math.round(Wd.explored * 100)}% explored · M`, x0 + mw, y0 + mh + 9);
+    drawCalm(this, ctx, x0 + mw / 2, y0 + mh + 30);
   }
   queueCut(make, done = () => {}) { this.cutQ.push({ make, done }); }
   playCut(c) { return new Promise((res) => { c.onDone = res; this.cut = c; input.flags.skip = input.flags.act = input.flags.dash = false; document.body.classList.add('cut'); }); }
@@ -2418,7 +2436,7 @@ export class Game {
     const p = this.p;
     this.rage = 100; this.shake = 8; sfx.boom();
     this.aoe(p.x, p.y, 130 * p.area, 60 + this.lvl * 4, 260); this.ring(p.x, p.y, 130 * p.area, '#ffcf4a'); this.burst(p.x, p.y - 10, 40, '#ff7a1a', 180, 0.7);
-    UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Tap your face!' : 'Press L!', 2200, 'rage');
+    UI.banner(`${CUT_AT} DEMONS SLAIN`, isTouch ? 'Hit the big button!' : 'Press L!', 2200, 'rage');
   }
   drawShot(ctx, s) {
     const x = s.x, y = s.y - s.z - 10, a = Math.atan2(s.vy, s.vx), c = s.col, tr = s.trail;

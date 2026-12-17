@@ -5,6 +5,7 @@
 // Add a style: a row in STYLES, a case in floorOf, houseRoof and leaf.
 import { cv, clamp } from './util.js';
 import { R, E, P } from './sprites.js';
+import { lifeIn } from './interiors.js';
 
 const T = 16, FH = 22; // tile size, front wall height
 export const STYLES = [
@@ -155,6 +156,7 @@ export function drawFronts(ctx, world, px, py, dt, vx, vy, vw, vh) {
   for (const r of world.rooms) {
     const x = r.x * T, y = r.y * T, w = r.w * T, h = r.h * T;
     if (x - 30 > vx + vw || y - 40 > vy + vh || x + w + 30 < vx || y + h + 30 < vy) continue;
+    if (r.a < 0.98) lifeIn(ctx, r, t);
     if (r.a > 0.01) { ctx.globalAlpha = r.a; ctx.drawImage(r.front ||= front(r, world.th), x, y + h - FH); ctx.globalAlpha = 1; }
     const c = pal(r, world.th); for (const d of r.doors) door(ctx, r, d, c, px, py, me, t, dt);
   }

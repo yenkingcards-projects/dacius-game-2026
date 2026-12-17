@@ -99,12 +99,12 @@ export function initTouch() {
     b.addEventListener('pointerleave', () => { if (pid === null) b.classList.remove('press'); });
   };
   document.getElementById('btnSkip').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input.flags.skip = true; });
-  btn('btnDash', 'dash'); btn('btnRage', 'rage'); btn('btnAct', 'act'); btn('btnUlt', 'ult');
+  btn('btnDash', 'dash'); btn('btnAct', 'act'); btn('btnUlt', 'ult');
   btn('btnBurst', 'burst'); btn('btnSpec', 'spec', true); btn('btnJump', 'jump', true); btn('btnTree', 'tree', true);
-  // Attack: hold to fire (when AUTO is off), drag while holding to steer your aim.
+  // Attack: hold to fire (when AUTO is off), drag while holding to steer your aim. Pressing it with a full rage bar also sets off rage.
   const atk = document.getElementById('btnAtk'); let apid = null, ax = 0, ay = 0;
   atk.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); e.stopPropagation(); apid = e.pointerId; ax = e.clientX; ay = e.clientY; input.atk = true; atk.classList.add('press');
+    e.preventDefault(); e.stopPropagation(); apid = e.pointerId; ax = e.clientX; ay = e.clientY; input.atk = true; input.flags.rage = true; atk.classList.add('press');
     try { atk.setPointerCapture(apid); } catch (err) { /* ignore */ }
   });
   atk.addEventListener('pointermove', (e) => { if (e.pointerId === apid && Math.hypot(e.clientX - ax, e.clientY - ay) > 14) input.aim = Math.atan2(e.clientY - ay, e.clientX - ax); });

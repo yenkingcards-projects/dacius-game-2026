@@ -55,12 +55,14 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/world.js` | Procedural level (150×100 tiles, 7 buildings): tiles, **secret chambers** (`carveSecrets`: a 5×4 grotto in a rock block behind a 3-tile seal), **heights (0–2) and 3-wide, 2-deep railed stairs**, rooms with doors, flow field, collision (`step()` is the one walk rule for both pathing and collision; `move()` substeps fast movers), minimap fog |
 | `js/levels.js` | **Data:** enemy types `ET`, enemy `VARIANTS` (big/swift/armoured/huge, own tint + health-bar colour), `BOSSES` (dragons + the six swamp bosses), game `MODES` (Hell Run = 6 levels, each with a swamp boss) |
 | `js/cards.js` | **Data:** skill trees `TREES`, all `CARDS`, tree bonuses `TREE_BONUS`, combo gating |
-| `js/perks.js` | **Data:** cards and run modifiers that *do* something (`HOOK_CARDS`, `HOOK_MODS`): each has `hooks` (`tick`, `dmg`, `hit`, `hurt`, `kill`, `dash`, `burst`, `spec`, `ult`, `spawn`, `level`, `clear`, `draw`) called by `run()`/`fold()` in `game.js`; per-run state in `G.pk`. A mod's `pay` is the % more currency when picked in a deck |
+| `js/perks.js` | **Data:** cards and run modifiers that *do* something (`HOOK_CARDS`, `HOOK_MODS`): each has `hooks` (`tick`, `dmg`, `hit`, `hurt`, `kill`, `dash`, `burst`, `spec`, `ult`, `spawn`, `level`, `clear`, `draw`, `grab` = pickup taken, `over` = healing past full) called by `run()`/`fold()` in `game.js`; per-run state in `G.pk`. A mod's `pay` is the % more currency when picked in a deck |
 | `js/deck.js` | Deck builder (Card Table in the hub): 3 decks of 6–14 cards within an energy budget, plus up to 3 modifiers. `offer()` deals from the deck, the last slot is a wild card |
 | `js/bossguard.js` | Bosses vs infinite damage: health drains at a fixed pace (`infBite`), shields at 75/50/25% with 3 pips that skills knock off |
 | `js/clash.js` | Base Clash battle: towers (hit troops first; a lone hero dies in 4 shots), energy, hand, troop AI and routes (`ROUTES`), `SPELLS`, `drawTroop` |
 | `js/warcamp.js` | **Data + menu:** Base Clash's own economy: `TROOPS` (23 cards, 8 `CLASSES`), gold, copies, levels, base upgrades `BASE`, War Chest (`settleClash`). Saved in `save.clash` |
 | `js/houses.js` | How buildings look: 7 `STYLES` (roof, front wall, door, floor) tinted from the theme. No names or signs on buildings (Ben's rule) |
+| `js/interiors.js` | Building insides: `PIECES` (furniture), `WALLS` (back walls), `PLANS` (which pieces go where per building style), `furnish()` (baked into the map; returns the solid tiles and never cuts a room in two), `lifeIn()` (live fire, gears, lights). `rooms[3]` is always the shrine `temple` |
+| `js/shrines.js` | Shrine puzzle rooms (Hell Run, Endless). First visit: `CALM` (30s) with every foe and the boss put away (`hush`/`endCalm`) and the stage clock stopped; the wheel under the minimap (`drawCalm`) only runs while you are inside. Solving opens the chest: full heal, ducks, scales, a top ingredient and a pick of 3 run-long `BLESSINGS` (in `perks.js`) |
 | `sw.js` | Offline copy: after the first visit nothing is downloaded again until a new deploy (compares index.html's Last-Modified). Off on localhost; test with `?sw` |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/arena.js` | **Data + logic:** Boss Arena (portal far left, swirls the other way). `ARENA` bosses (knight, grill, amp, wraith): 1v1 in a walled oval with 4 brick pillars (`World` `buildArena`). Armour soaks damage outside **windows** (pillar crash → DIZZY, backstab, overheat after the beam, dash-through COUNTER). At 66%/33% the boss shields until its mechanic is solved (pylons, pedal solo, counter) → BREAK ×3 for 6s. Telegraphed hazards in `G.hz` (circle, line, ring with gap, cone, stripe, beam stopped by pillars). **Stages** (`updateStage`/`drawStage`, phase 2+): ponies, grease, spotlight, coffee flood. Each hurts you *and* opens a window if you turn it on the boss |
@@ -105,6 +107,10 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a hook card or modifier.** Push to `HOOK_CARDS` / `HOOK_MODS` in `perks.js` with a `hooks` object; give a modifier a `pay`.
 
+**Add a shrine blessing.** Push to `BLESSINGS` in `perks.js` (`rar: 'shrine'`). They never show up in normal offers.
+
+**Add furniture.** A draw function in `PIECES` and a `put()` in that style's `PLANS` entry in `interiors.js`.
+
 **Add a clash troop.** Add it to `TROOPS` in `warcamp.js` (fields at the top of the file) and a case in `drawTroop` in `clash.js`; a spell needs a function in `SPELLS`.
 
 **Level pacing.** `need()` (XP curve) and `pace()` in `game.js` steer levels to a steady beat; `cap` per mode in `levels.js` is how many cards a run gives. Past the cap a level is an instant heal (`feast()`), never a menu.
@@ -130,7 +136,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a skin or shop weapon.** Add a skin to `SKINS` in `shop.js`. A shop weapon is a `WEAPONS` entry with `shop: { cost }`; any hero can take it once bought. `power: true` lists it under Hero Powers (superhero-style weapons with skill-shot specials; new `fx` go in `shotHit`/`shotEnd`/`drawShot`).
 
-**Mobile controls** are MOBA style (`index.html` `#controls`, CSS under "Touch layout", `input.js` `initTouch`): a big attack button (hold to fire when AUTO is off, drag to steer), four skills on a tight arc ~100px from its centre (special, burst, tree skill, ult on top); a locked skill shrinks to a small grey circle (`.locked`), dash + jump as a spell row. Special, jump and tree skill are drag-to-aim skill shots (`input.castAim`, preview in `drawAim`); release on ✖ cancels. Place a button with `--x/--y/--s` (centre from the right/bottom, size).
+**Mobile controls** are MOBA style (`index.html` `#controls`, CSS under "Touch layout", `input.js` `initTouch`): a big attack button that is also the rage button (`#btnAtk`: its ring fills with rage, then it shows the hero's face and RAGE!; a press sets it off. Hold to fire when AUTO is off, drag to steer), four skills on a tight arc ~100px from its centre (special, burst, tree skill, ult on top); a locked skill shrinks to a small grey circle (`.locked`), dash + jump as a spell row. Special, jump and tree skill are drag-to-aim skill shots (`input.castAim`, preview in `drawAim`); release on ✖ cancels. Place a button with `--x/--y/--s` (centre from the right/bottom, size).
 
 **Add a tree skill.** Add an entry to `TREE_SKILLS` in `cards.js` (keyed by tree). The run's leading tree gives its skill once it has `SKILL_AT` picks; new `kind`s go in `treeSkill()` in `game.js`.
 

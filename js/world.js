@@ -11,6 +11,7 @@
 import { mulberry32, cv, clamp, TAU } from './util.js';
 import { R, E, P } from './sprites.js';
 import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
+import { furnish } from './interiors.js';
 
 export const TS = 16;
 export const LH = 10; // pixels per height level
@@ -35,7 +36,7 @@ function noise(rng, w, h, cell) {
   };
 }
 // Raised ground gets a lighter, warmer wash per height level, so plateaus read as a different floor from the low ground.
-const RAISE = [null, 'rgba(255,214,160,0.2)', 'rgba(255,236,200,0.34)'];
+const RAISE = [null, 'rgba(255,214,160,0.24)', 'rgba(255,238,205,0.44)'];
 const quant = (arr, q) => { const s = Float32Array.from(arr).sort(); return s[Math.floor(clamp(q, 0, 0.999) * s.length)]; };
 
 export class World {
@@ -101,11 +102,14 @@ export class World {
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) this.rw[y * W + x] = 0;
       return false;
     });
+    if (this.rooms.length >= 4) this.rooms[3].temple = true; // the one shrines.js uses
     this.spawnX = cx * TS + 8; this.spawnY = cy * TS + 8;
     this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = q;
     this.ftx = -1; this.fty = -1;
     this.bub = [];
     this.render(mulberry32(seed + 99));
+    { const c = this.canvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, this.oy); // furniture goes on last and turns solid
+      for (const r of this.rooms) for (const [x, y] of furnish(c, r, th, seed)) { g[y * W + x] = 2; this.walkable--; } }
     for (const s of this.secrets) for (const i of s.seal) g[i] = 2; // seals are baked as floor, drawn and broken by puzzles.js
     this.buildMini();
   }
@@ -472,18 +476,12 @@ export class World {
         // decorations
         if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
       }
-      // shadow cast by the cliff just north of this tile
-      if (ty > 0 && zOf(tx, ty - 1) > z && !st[i - W] && !this.solid(tx, ty - 1)) { R(g, x, y, TS, 5, '#00000045'); R(g, x, y, TS, 2, '#00000040'); }
-      // soft side shadows where higher ground stands beside this tile, so the low floor reads as low
-      if (t !== 1) {
-        if (tx > 0 && zOf(tx - 1, ty) > z && !st[i - 1] && !this.solid(tx - 1, ty)) R(g, x, y, 3, TS, '#00000038');
-        if (tx < W - 1 && zOf(tx + 1, ty) > z && !st[i + 1] && !this.solid(tx + 1, ty)) R(g, x + TS - 3, y, 3, TS, '#00000038');
-      }
-      // ledge edges on plateaus
+      if (t !== 1) this.castShadow(g, tx, ty, x, y, z);
+      // ledge edges on plateaus: lit on the sunny sides (north, west), dark on the far one
       if (hgt[i]) {
-        if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) R(g, x, y, TS, 1, '#ffffff40');
-        if (zOf(tx - 1, ty) < z && !st[i - 1]) R(g, x, y, 1, TS, '#00000070');
-        if (zOf(tx + 1, ty) < z && !st[i + 1]) R(g, x + TS - 1, y, 1, TS, '#00000070');
+        if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) { R(g, x, y, TS, 1, '#fff2d0aa'); R(g, x, y + 1, TS, 1, '#fff2d030'); }
+        if (zOf(tx - 1, ty) < z && !st[i - 1]) { R(g, x, y, 1, TS, '#00000080'); R(g, x + 1, y, 1, TS, '#fff2d066'); }
+        if (zOf(tx + 1, ty) < z && !st[i + 1]) { R(g, x + TS - 1, y, 1, TS, '#000000a0'); R(g, x + TS - 3, y, 2, TS, '#00000030'); }
       }
       // cliff face below a raised tile
       if (zFront < z && !st[i + W]) {
@@ -491,10 +489,28 @@ export class World {
         R(g, x, y + TS, TS, fh, th.rock[1]);
         for (let k = 3; k < fh; k += 4) R(g, x, y + TS + k, TS, 1, th.rock[2]);
         R(g, x + ((tx * 7) % 13), y + TS, 1, fh, th.rock[2]);
-        R(g, x, y + TS, TS, 1, '#00000080');
+        for (let k = 0; k < fh; k += 2) R(g, x, y + TS + k, TS, Math.min(2, fh - k), `rgba(0,0,0,${(0.1 + 0.45 * k / fh).toFixed(2)})`); // darker towards its foot
+        R(g, x, y + TS - 2, TS, 2, '#fff2d09a'); R(g, x, y + TS, TS, 1, '#000000a0'); // sunlit lip, then the drop
       }
     }
     for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
+  }
+  // Sun from the top left: everything taller (cliffs, rocks, walls) throws a stepped shadow south and east onto
+  // this tile, longer the taller it is. Faint contact shade on the other sides. Shadows can cross two tiles.
+  castShadow(g, tx, ty, x, y, z) {
+    const W = this.w, st = this.st;
+    const top = (a, b) => { if (a < 0 || b < 0 || a >= W || b >= this.h) return 0; const j = b * W + a; return st[j] ? 0 : this.hgt[j] * LH + (this.g[j] === 2 ? 6 : 0); };
+    const len = (d) => (d > 0 ? Math.round(d * 1.1) + 2 : 0), dark = (k, l) => 0.5 * (1 - k / l) + 0.08;
+    const n1 = len(top(tx, ty - 1) - z), n2 = len(top(tx, ty - 2) - z) - TS, w1 = len(top(tx - 1, ty) - z), w2 = len(top(tx - 2, ty) - z) - TS, c = len(top(tx - 1, ty - 1) - z);
+    const south = n1 >= n2 ? [n1, n1] : [n2, n2 + TS], east = w1 >= w2 ? [w1, w1] : [w2, w2 + TS]; // [reach on this tile, full length]
+    for (let v = 0; v < TS; v += 2) for (let u = 0; u < TS; u += 2) { // 2px steps keep it in the pixel look
+      let a = 0;
+      if (v < south[0]) a = dark(v + south[1] - south[0], south[1]);
+      if (u < east[0]) a = Math.max(a, dark(u + east[1] - east[0], east[1]));
+      if (!a && !south[0] && !east[0] && u + v < c) a = dark(u + v, c);
+      if (a > 0) R(g, x + u, y + v, 2, 2, `rgba(8,2,14,${Math.min(0.56, a).toFixed(2)})`);
+    }
+    if (top(tx + 1, ty) > z) { R(g, x + TS - 2, y, 2, TS, '#0000004a'); R(g, x + TS - 5, y, 3, TS, '#00000026'); }
   }
   // One stair tile. Head-on stairs (st 1) show light treads, bright nosings and dark risers; stairs
   // going down away from the camera (st 2) show treads stepping darker. Gold handrails on posts mark

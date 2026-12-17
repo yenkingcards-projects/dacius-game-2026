@@ -18,6 +18,7 @@ export const FOILS = {
   legendary: { kind: 'shatter', frame: ['#5a3608', '#c48a20', '#ffd860', '#fffbe0'], hue: ['#8a4a10', '#e09a28', '#ffe06a', '#fffdf0'], k: 0.9 },
   combo: { kind: 'prism', frame: ['#1a1030', '#4a3a78', '#d0c8ff', '#ffffff'], k: 1 },
   royal: { kind: 'rays', frame: ['#6a1e50', '#d05a9c', '#ffb0d8', '#fff0f8'], hue: ['#a83a7a', '#ff80bc', '#ffd0a0', '#fffbe8'], k: 0.85 },
+  shrine: { kind: 'rays', frame: ['#123a5a', '#2a8ab0', '#9af0ff', '#fffbe0'], hue: ['#1c5a86', '#4ac8e8', '#ffe9a0', '#ffffff'], k: 1 },
   mod: { kind: 'cracks', frame: ['#1e0a0a', '#5a1a14', '#a83a20', '#ffb050'], hue: ['#5a0e08', '#d03010', '#ff8a20', '#fff0a0'], k: 0.9 },
   meal: { kind: 'glitter', frame: ['#2c3a14', '#6a7a2c', '#b4cc5c', '#f4ffc8'], hue: ['#5a8a2a', '#a8d850', '#f0f090', '#ffffff'], k: 0.8 },
   tree: { kind: 'etched', frame: null, k: 0.75 },

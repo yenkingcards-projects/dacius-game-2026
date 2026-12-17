@@ -84,8 +84,16 @@ body.touch .keys { display: none; }
 #btnUlt.full { filter: none; box-shadow: 0 0 0 3px #ffcf4a, 0 0 20px #ffcf4a; animation: pulse .5s infinite alternate; }
 #btnDash { --x: 252; --y: 38; --s: 52; background: linear-gradient(#6a6a7a, #2a2a34); }
 #btnJump { --x: 310; --y: 36; --s: 48; background: linear-gradient(#4aaa3a, #14401a); }
-#btnRage { --x: 252; --y: 124; --s: 58; border-color: #7a2a00; filter: grayscale(.7) brightness(.7); }
-#btnRage.full { filter: none; border-color: var(--gold); box-shadow: 0 0 0 3px #ff6a1a, 0 0 24px #ff6a1a; animation: pulse .5s infinite alternate; }
+/* attack and rage share the big button: a ring fills with rage, then your face lights up and a press sets it off */
+#btnAtk { --rage: 0; }
+#btnAtk::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(#ffcf3a, #ff5a1a calc(var(--rage) * 360deg), #1a0a06cc 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(closest-side, #0000 calc(100% - 8px), #000 calc(100% - 7px)); }
+#btnAtk > * { grid-area: 1 / 1; pointer-events: none; }
+#btnAtk .face { position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity .2s; }
+#btnAtk b { position: absolute; bottom: -4px; font: 400 calc(var(--s) * var(--k) * .19px)/1 var(--hd); color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 3px #000, 0 0 3px #000; opacity: 0; }
+#btnAtk.full .face, #btnAtk.full b, #btnAtk.raging .face { opacity: 1; }
+#btnAtk.full span, #btnAtk.raging span { opacity: 0; }
+#btnAtk.full { border-color: var(--gold); box-shadow: 0 0 0 3px #ff6a1a, 0 0 28px 6px #ff6a1a; animation: pulse .5s infinite alternate; }
+#btnAtk.raging { border-color: #ff3a1a; box-shadow: 0 0 22px 4px #ff3a1a; }
 .tbtn.sk.dial::after { inset: -4px; }
 .tbtn.sk.dial:not(.cool):not(.locked) { border-color: var(--dc); }
 /* locked skill: just a small grey circle with a tiny lock */
@@ -94,11 +102,12 @@ body.touch .keys { display: none; }
   border: 3px solid #fff8; background: #0008; color: #fff; font-size: calc(24px * var(--k)); place-items: center; pointer-events: none; }
 #aimCancel.on { display: grid; }
 #aimCancel.hot { background: #c0202a; border-color: #fff; transform: scale(1.15); }
-body.in-run #btnRage { display: grid; }
+body.in-run #btnAtk { display: grid; }
 body.touch.in-run #joyzone, body.touch.in-run #joy, body.touch.in-run #controls .tbtn.sk, body.touch.in-run #btnAtk, body.touch.in-run #btnAuto,
 body.touch.in-hub #joyzone, body.touch.in-hub #joy, body.touch.in-hub #btnAct { display: grid; }
 body.touch.in-run #joyzone, body.touch.in-hub #joyzone, body.touch.in-run #joy, body.touch.in-hub #joy { display: block; }
-body:not(.touch) #btnRage { --x: 53; --y: 55; --s: 62; }
+body:not(.touch) #btnAtk { --x: 55; --y: 57; --s: 62; }
+body:not(.touch) #btnAtk .face { opacity: .55; } body:not(.touch) #btnAtk.full .face, body:not(.touch) #btnAtk.raging .face { opacity: 1; } body:not(.touch) #btnAtk span { opacity: 0; }
 
 /* ── prompt / banner / toast ── */
 #prompt { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: #000c; border: 2px solid var(--gold); border-radius: 12px; padding: 7px 16px; font-weight: 700; font-size: 15px; white-space: nowrap; pointer-events: none; }
@@ -154,7 +163,7 @@ kbd { position: absolute; top: 6px; left: 6px; z-index: 2; font: 900 11px/18px R
 .crar { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 11px; font-weight: 700; color: var(--tc, var(--rc)); }
 .crar > span:only-child { margin: 0 auto; }
 .crar b { color: var(--rc); font-weight: 700; }
-.r-common { --rc: #c8b8a8; } .r-rare { --rc: #7cc4f4; } .r-epic { --rc: #d09aff; } .r-legendary { --rc: #ffd860; } .r-royal { --rc: #ffb0d8; } .r-mythic { --rc: #ff8ab8; }
+.r-common { --rc: #c8b8a8; } .r-rare { --rc: #7cc4f4; } .r-epic { --rc: #d09aff; } .r-legendary { --rc: #ffd860; } .r-royal { --rc: #ffb0d8; } .r-shrine { --rc: #9af0ff; } .r-mythic { --rc: #ff8ab8; }
 .r-mod { --rc: #ff8a5a; } .r-deal { --rc: #3ae0b8; } .r-road { --rc: #8ae08a; } .r-meal { --rc: #c4e06a; } .r-tree, .r-weapon { --rc: var(--tc); } .r-combo { --rc: #e8e0ff; }
 .dlg { display: flex; align-items: flex-end; gap: 14px; max-width: 760px; margin: 0 auto; text-align: left; }
 .dbody { position: relative; } .dbody:has(.dx) { padding-right: 52px; }

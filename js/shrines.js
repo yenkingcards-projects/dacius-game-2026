@@ -3,7 +3,10 @@
 //             (it bounces off blocks, so a block can pen it in), and a reset rune puts the blocks back.
 //   sequence  step on the start rune, watch the floor runes flash, then step on them in that order
 //             while a fire arm sweeps round the room. Dash through the arm to dodge it.
-// Solving one opens the shrine chest: a chest, golden ducks, scales and a rare ingredient.
+// The first time you step in, every foe is held outside for CALM seconds and the stage clock stops (the wheel under
+// the minimap counts down). The timer only runs while you are inside.
+// Solving one opens the shrine chest. Walk up to it: a full heal and a pick of 3 Shrine Blessings (BLESSINGS in perks.js),
+// run-long powers you can't get any other way, plus ducks, currency and a top ingredient.
 import { TAU, rand, angDiff } from './util.js';
 import { TS } from './world.js';
 import { R } from './sprites.js';
@@ -12,6 +15,7 @@ import { input } from './input.js';
 import { sfx } from './audio.js';
 import * as UI from './ui.js';
 
+export const CALM = 30;
 const C = (t) => t * TS + 8; // tile centre
 const COLS = ['#ff5a4a', '#4aa8ff', '#5ae07a', '#ffcf3a'];
 
@@ -20,7 +24,7 @@ export const shrineOk = (G) => G.mode === 'hell' || G.mode === 'endless';
 export function placeShrine(G, r) {
   const cx = r.x + (r.w >> 1), cy = r.y + (r.h >> 1), ry0 = r.y + 1, ry1 = r.y + r.h - 2;
   const kind = (G.levelIdx + (G.shrineFlip || 0)) % 2 ? 'sequence' : 'blocks';
-  const S = (G.shrine = { kind, room: r, cx, cy, chest: [cx, ry0 + 1], done: false, seen: false, rx0: r.x + 1, rx1: r.x + r.w - 2, ry0, ry1 });
+  const S = (G.shrine = { kind, room: r, cx, cy, chest: [cx, ry0 + 1], done: false, seen: false, open: false, calm: CALM, away: null, rx0: r.x + 1, rx1: r.x + r.w - 2, ry0, ry1 });
   if (kind === 'blocks') {
     S.plates = [[cx - 3, ry0 + 2], [cx + 3, ry0 + 2]];
     S.start = [[cx - 1, cy + 2], [cx + 1, cy + 2]];
@@ -48,15 +52,56 @@ function boxOut(o, bx, by, h = 8) {
   const d = Math.sqrt(d2); o.x += dx / d * (r - d); o.y += dy / d * (r - d); return true;
 }
 
+// ── the calm: foes are put away whole (elites keep their loot, a boss keeps its health) and come back later ──
+export const calmOn = (G) => !!(G.shrine && G.shrine.away);
+function hush(G, S) {
+  for (const e of G.enemies) if (Math.hypot(e.x - G.p.x, e.y - G.p.y) < 260) G.spark(e.x, e.y - 8, 5, '#ffe9a0', 40, 0.5, 2, true, -40);
+  S.away = { foes: G.enemies, boss: G.boss }; G.enemies = []; G.boss = null; G.target = null;
+  G.ebullets.length = 0; G.meteors.length = 0; UI.bossBar(false); G.buildGrid();
+}
+export function endCalm(G) {
+  const S = G.shrine; if (!S || !S.away) return;
+  const p = G.p, { foes, boss } = S.away; S.away = null;
+  for (const e of foes) {
+    if (e.dead) continue;
+    if (!e.boss && !e.prop && (G.world.roomAt(e.x, e.y) === S.room || Math.hypot(e.x - p.x, e.y - p.y) < 130)) { // nobody waits right on the doorstep
+      const s = G.spawnPos(!!e.fly); if (s) { e.x = s[0]; e.y = s[1]; e.ti = undefined; e.lv = G.world.hAt(e.x, e.y); }
+    }
+    G.enemies.push(e);
+  }
+  if (boss && !boss.dead) { G.boss = boss; UI.bossBar(true); }
+  G.buildGrid();
+}
+function updateCalm(G, S, dt, inside) {
+  if (!inside || S.calm <= 0) return endCalm(G);
+  if (!S.away) hush(G, S);
+  const was = Math.ceil(S.calm); S.calm -= dt;
+  if (S.calm <= 0) { S.calm = 0; endCalm(G); sfx.roar(); UI.banner('👹 THEY FOUND YOU', S.done ? '' : 'The puzzle still works', 1600, 'rage'); } else if (S.calm < 5 && Math.ceil(S.calm) !== was) sfx.tick();
+}
+// the countdown wheel, drawn by game.js under the minimap (cx, cy = its centre)
+export function drawCalm(G, ctx, cx, cy) {
+  const S = G.shrine; if (!S || !S.away) return;
+  const k = S.calm / CALM, low = S.calm < 8, col = low ? '#ff6a4a' : k < 0.5 ? '#ffd24a' : '#7aff9a', r = low ? 13 + Math.abs(Math.sin(G.time * 5)) : 13;
+  ctx.fillStyle = '#000000c0'; ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#2a2030'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#16101c'; ctx.beginPath(); ctx.arc(cx, cy, r - 4, 0, TAU); ctx.fill();
+  ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(Math.ceil(S.calm), cx, cy + 3.5);
+}
+
 export function updateShrine(G, dt) {
   const S = G.shrine; if (!S) return;
+  if (S.away && G.world.roomAt(G.p.x, G.p.y) !== S.room) endCalm(G);
   const p = G.p, near = Math.abs(p.x - C(S.cx)) < S.room.w * 8 + 40 && Math.abs(p.y - C(S.cy)) < S.room.h * 8 + 40;
   if (!near) return;
   const inside = G.world.roomAt(p.x, p.y) === S.room;
   if (inside && !S.seen) {
     S.seen = true; sfx.chord();
     UI.banner('🕯️ SHRINE', S.kind === 'blocks' ? 'Push both stone blocks onto the glowing plates' : 'Step on the bottom rune, watch the order, then repeat it', 2600, 'win');
+    UI.toast(`🕯️ ${CALM}s of calm: no foes in here`);
   }
+  updateCalm(G, S, dt, inside);
+  if (S.done && !S.open && Math.hypot(p.x - C(S.chest[0]), p.y - C(S.chest[1])) < 20) openChest(G, S);
   if (S.kind === 'blocks') updateBlocks(G, S, dt, inside); else updateSeq(G, S, dt, inside);
   if (!S.done) for (const [x, y] of [S.chest]) boxOut(p, C(x), C(y));
 }
@@ -141,13 +186,19 @@ function solve(G, S) {
   G.shrines = (G.shrines || 0) + 1;
   sfx.chord(); setTimeout(() => sfx.relic(), 300); G.shake = Math.max(G.shake, 5);
   G.ring(x, y - 14, 60, '#ffe07a'); G.burst(x, y - 14, 30, '#ffe07a', 140, 0.8);
-  UI.banner('🕯️ SHRINE CLEARED!', 'The shrine chest is open', 2200, 'win');
+  UI.banner('🕯️ SHRINE CLEARED!', 'Claim the shrine chest', 2200, 'win');
+}
+// The blessing itself is picked in Game.doBless (or auto-picked if the level ends first).
+export function openChest(G, S) {
+  S.open = true; G.pendingBless++;
+  const [tx, ty] = S.chest, x = C(tx), y = C(ty) + 20;
+  sfx.infinite(); G.heal(G.p.maxHp, true); G.shake = Math.max(G.shake, 6);
+  for (const [r, c] of [[40, '#ffffff'], [70, '#ffe07a'], [110, '#9af0ff']]) G.ring(x, y - 14, r, c);
+  G.burst(x, y - 18, 50, '#ffe07a', 190, 1.1);
   const put = (k, v, dx, dy) => G.pickups.push({ k, x: x + dx, y: y + dy, v, mag: false, t: 0 });
-  put('chest', 1, 0, 0);
-  for (let k = 0; k < 3; k++) put('duck', 1, -18 + k * 18, 16);
-  for (let k = 0; k < 2; k++) put('scale', 1, -26 + k * 52, 4);
-  G.dropIng(x, y + 26, 2);
-  G.dropXp(x, y + 8, 10 + G.levelIdx * 4);
+  for (let k = 0; k < 5; k++) put('duck', 1, -32 + k * 16, 14);
+  for (let k = 0; k < 4; k++) put('scale', 1, -39 + k * 26, 2);
+  G.dropIng(x, y + 24, 4);
 }
 
 // floor art (plates, runes, roller, arm) goes under everyone; blocks and pillars too, they are low
@@ -155,9 +206,17 @@ export function drawShrine(G, ctx, vis) {
   const S = G.shrine; if (!S || !vis(C(S.cx), C(S.cy), S.room.w * 8 + 20)) return;
   const t = G.time;
   // shrine chest with a cage until solved
-  { const [tx, ty] = S.chest, x = C(tx), y = C(ty) + 6;
-    R(ctx, x - 9, y - 10, 18, 10, '#6a3a1a'); R(ctx, x - 9, y - 14, 18, 5, '#8a5a2a'); R(ctx, x - 2, y - 9, 4, 4, '#ffcf3a');
-    if (!S.done) { for (let k = 0; k < 5; k++) R(ctx, x - 11 + k * 5, y - 22, 2, 22, '#a8b4c4'); R(ctx, x - 12, y - 23, 24, 3, '#5a6676'); }
+  { const [tx, ty] = S.chest, x = C(tx), y = C(ty) + 6, hot = S.done && !S.open;
+    R(ctx, x - 14, y - 2, 28, 5, '#4a4458'); R(ctx, x - 14, y - 2, 28, 1, '#8a849a'); // a stone step
+    if (hot) { // unlocked: a column of light calls you over
+      ctx.globalCompositeOperation = 'lighter'; const a = 0.2 + Math.sin(t * 5) * 0.07;
+      for (const [w, f] of [[26, 0.5], [16, 0.8], [7, 1]]) { ctx.fillStyle = `rgba(255,224,122,${(a * f).toFixed(3)})`; ctx.fillRect(x - w / 2, y - 70, w, 70); }
+      ctx.globalCompositeOperation = 'source-over'; if (Math.random() < 0.3) G.spark(x + rand(-10, 10), y - 6, 1, '#fff2a0', 10, 0.8, 2, true, -40);
+    }
+    R(ctx, x - 11, y - 12, 22, 12, '#1d1420'); R(ctx, x - 10, y - 11, 20, 10, '#3a4a9a'); R(ctx, x - 10, y - 4, 20, 3, '#26326e');
+    if (S.open) { R(ctx, x - 11, y - 22, 22, 9, '#1d1420'); R(ctx, x - 10, y - 21, 20, 7, '#26326e'); R(ctx, x - 9, y - 12, 18, 4, '#120a1a'); } else { R(ctx, x - 11, y - 17, 22, 7, '#1d1420'); R(ctx, x - 10, y - 16, 20, 6, '#5a6ed0'); R(ctx, x - 10, y - 16, 20, 1, '#a8b8ff'); }
+    for (const q of [-10, 7]) R(ctx, x + q, y - (S.open ? 11 : 16), 3, S.open ? 10 : 15, '#e0a83a'); if (!S.open) { R(ctx, x - 3, y - 12, 6, 6, '#ffd24c'); R(ctx, x - 1, y - 10, 2, 3, '#1d1420'); }
+    if (!S.done) { for (let k = 0; k < 6; k++) R(ctx, x - 14 + k * 5, y - 24, 2, 25, k ? '#a8b4c4' : '#dfe8f4'); R(ctx, x - 15, y - 26, 30, 3, '#5a6676'); R(ctx, x - 15, y - 26, 30, 1, '#a8b4c4'); }
   }
   if (S.kind === 'blocks') {
     for (const [px, py] of S.plates) { const x = C(px), y = C(py), on = S.blocks.some((b) => b.tx === px && b.ty === py); R(ctx, x - 7, y - 7, 14, 14, on ? '#ffe07a' : '#5a5040'); R(ctx, x - 5, y - 5, 10, 10, on ? '#fff0a0' : `rgba(255,224,122,${0.3 + Math.sin(t * 4) * 0.15})`); }

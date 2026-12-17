@@ -1,7 +1,7 @@
 // Every upgrade, boon, modifier and meal is a card.
 import { weighted, pick, shuffle } from './util.js';
 import { CH } from './characters.js';
-import { HOOK_CARDS, HOOK_MODS } from './perks.js';
+import { HOOK_CARDS, HOOK_MODS, BLESSINGS } from './perks.js';
 
 export const TREES = {
   lead: { name: 'Lead Hymn', icon: '🔫', color: '#ffb02e', desc: 'Minigun mastery. More bullets. Then more bullets. Ends in a 16-bullet psalm.', start: 'Starts with +15% fire rate.' },
@@ -271,7 +271,7 @@ const BASE_CARDS = [
   { id: 'starsundae', rar: 'meal', max: 1, icon: '🍨', name: 'Starlight Sundae', desc: '+40% damage, +20% attack speed, +60 max HP, +10% move speed', apply: (G, p) => { p.dmgMul *= 1.4; p.fireRate *= 1.2; p.maxHp += 60; p.hp += 60; p.speed *= 1.1; } },
   { id: 'royalbanquet', rar: 'meal', max: 1, icon: '🍽️', name: 'Royal Banquet', desc: 'Come back to life once. +50% damage, +50 max HP, full ultimate, golden ducks 50% more often.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.5; p.maxHp += 50; p.hp += 50; G.ult = 100; G.mod.duckRate *= 1.5; } },
 ];
-export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS];
+export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS, ...BLESSINGS];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
 export const COMBOS = [
@@ -364,7 +364,7 @@ function avail(G, c) {
   if (GUN_ONLY.has(c.id) && isMelee(G)) return false;
   if (c.tree && !CH.trees.includes(c.tree)) return false;
   if (c.char && c.char !== CH.id) return false;
-  if (c.gift || c.filler || c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
+  if (c.gift || c.filler || c.rar === 'shrine' || c.rar === 'royal' || c.rar === 'mod' || c.rar === 'meal') return false;
   if ((G.owned[c.id] || 0) >= c.max) return false;
   if (c.rar === 'combo' && !combosOpen(G)) return false;
   if (c.boss && !(G.L && G.L.boss)) return false;

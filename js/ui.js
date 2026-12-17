@@ -53,9 +53,9 @@ export const head = (title, right = '') => `<div class="phead"><h2 class="ptitle
 export const chip = (body, cls = '') => `<span class="chip ${cls}">${body}</span>`;
 export function closePanel() { $('#overlay').classList.add('hidden'); $('#panel').innerHTML = ''; panelOpen = false; }
 
-const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', deal: '🃏 Trade-off', road: '🛤️ Crossroads', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
+const RL = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', combo: '∞ Combo Piece', royal: 'Royal Boon', mod: 'Hell Modifier', deal: '🃏 Trade-off', road: '🛤️ Crossroads', shrine: '🕯️ Shrine Blessing', meal: 'Garden Kitchen', tree: 'Skill Tree', weapon: 'Weapon' };
 // the colour of the sky behind a card's picture when no skill tree sets it
-const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', deal: '#18a088', road: '#3a9a5a', meal: '#7ab040' };
+const RC = { common: '#b08060', rare: '#3a8ae0', epic: '#a050e8', legendary: '#e8a030', combo: '#6a5aff', royal: '#ff70b0', mod: '#e03a1a', deal: '#18a088', road: '#3a9a5a', shrine: '#3ab0d8', meal: '#7ab040' };
 // Card text read at a glance: one effect per line, the numbers bold, "bigger per level" as a small ▲ tag at the bottom.
 const LVL = /\s*(?:(?:Bigger|More|Each level)[^.]*per level|Each level [^.]*)\.?\s*$/i;
 export function cardText(d) {
@@ -310,7 +310,8 @@ export function hud(G) {
   const rv = G.rageOn ? G.rageT / p.rageDur * 100 : G.rage;
   set('hRage', 'w', rv.toFixed(1) + '%');
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
-  set('btnRage', 'c', G.rage >= 100 && !G.rageOn);
+  set('btnAtk', 'c', G.rage >= 100 && !G.rageOn); // the attack button is the rage button too: its ring fills, then it lights up
+  { const a = rv.toFixed(0); if (hc.rr !== a || hc.ro !== G.rageOn) { hc.rr = a; hc.ro = G.rageOn; const b = $('#btnAtk'); b.style.setProperty('--rage', a / 100); b.classList.toggle('raging', G.rageOn); } }
   set('hTime', 't', G.lanes ? G.lanes.status : G.clash ? G.clash.status : G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
@@ -325,7 +326,7 @@ export function hud(G) {
     $('#abJump').title = jl ? `${S.name}: a card for it shows up at level 10` : `${S.name} (K): leap over cliffs and crash down. 30s cooldown`;
   }
   const dd = Math.max(0, G.p.dashCdT / G.p.dashCd), bd = Math.max(0, G.p.burstCdT / G.burstCdMax()), jd = jl ? 0 : Math.max(0, G.p.jumpCdT / G.p.jumpCd);
-  const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / TREE_SKILLS[G.tskill].cd) : 0;
+  const sp = G.p.specCdT > 0 ? G.p.specCdT / (G.wpn.spec.cd * G.p.specMul) : 0, td = G.tskill ? Math.max(0, G.p.treeCdT / (TREE_SKILLS[G.tskill].cd * G.p.treeMul)) : 0;
   for (const [id, f, t] of [['abDash', dd, G.p.dashCdT], ['abBurst', bd, G.p.burstCdT], ['abJump', jd, G.p.jumpCdT], ['abTree', td, G.p.treeCdT], ['btnDash', dd], ['btnBurst', bd], ['btnJump', jd], ['btnTree', td], ['btnSpec', sp]]) {
     const cd = Math.min(1, f).toFixed(2); if (hc[id + 'cd'] === cd) { if (t !== undefined) set(id + 'T', 't', f > 0 ? t.toFixed(1) : ''); continue; } // unchanged: skip the style work
     const el = hc[id + 'el'] || (hc[id + 'el'] = document.getElementById(id)); if (!el) continue;

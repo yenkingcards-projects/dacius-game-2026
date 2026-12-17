@@ -62,7 +62,7 @@ export function placeRelics(G) {
   const pool = RELICS.filter((r) => r.cat !== 'car');
   for (let k = 0; k < n; k++) {
     let pos = take(spots[2]) || take(spots[1]);
-    if (!pos && W.rooms.length) { const r = W.rooms[(Math.random() * W.rooms.length) | 0]; pos = [(r.x + 2) * TS, (r.y + 2) * TS + 4]; }
+    if (!pos && W.rooms.length) { const r = W.rooms[(Math.random() * W.rooms.length) | 0]; let x = r.x + 2, y = r.y + 2; for (let q = 0; q < 60 && (W.tile(x, y) !== 3 || W.tile(x - 1, y) !== 3 || W.tile(x, y - 1) !== 3); q++) { x = r.x + 2 + ((Math.random() * (r.w - 4)) | 0); y = r.y + 2 + ((Math.random() * (r.h - 4)) | 0); } pos = [x * TS + 8, y * TS + 8]; }
     if (!pos) break;
     const cand = pool.filter((r) => !G.props.some((o) => o.id === r.id));
     let tot = 0; for (const r of cand) tot += save.relics[r.id] ? 1 : 6;
