@@ -6,6 +6,7 @@ import { treasureShelf } from './treasures.js';
 import { heroUpgrades, up, buyUpgrade, buyWeapon, MASTERY, MASTERY_XP, masteryLevel, DECREES, completion, canPrestige, prestige, PRESTIGE_DESC, MAX_PRESTIGE, MAX_HOARD, hoardCost, canHoard, meltHoard, scaleMul, GOLD_COST, buyGold } from './meta.js';
 import { WEAPONS, weaponOpen, heroWeapons, SHOP_WEAPONS, traits } from './weapons.js';
 import { SKINS } from './shop.js';
+import { ownsHoliday } from './holidays.js';
 import { CH, CHARACTERS, tr } from './characters.js';
 import { INGREDIENTS, RECIPES, RARITY, recipeRar, canCook, cook, TRADE, canTrade, trade, PRICE, sellIng, buyIng } from './kitchen.js';
 import { byId } from './cards.js';
@@ -17,7 +18,7 @@ import { STORY, STORY_LEN, storyOf, storyCount } from './story.js';
 import { sayAll } from './ui.js';
 
 // Shop rows read at a glance: a name, two or three icon chips, a price. The full text waits behind a tap (and a hover title).
-const tags = (list) => `<span class="tags">${list.map(([i, l]) => `<span class="tg">${i} ${l}</span>`).join('')}</span>`;
+export const tags = (list) => `<span class="tags">${list.map(([i, l]) => `<span class="tg">${i} ${l}</span>`).join('')}</span>`;
 const more = (d) => d ? `<small class="more">${d}</small>` : '';
 // "+30 max HP this run, +10% speed. Start with a full ultimate." -> chips, one effect each
 export const effects = (d) => d.replace(/ this run/g, '').split(/,\s+|\.\s+/).map((x) => x.replace(/\.$/, '').trim()).filter(Boolean);
@@ -76,7 +77,7 @@ export function shelf({ title, chipText, tabs, back = 'Back', onClose, go = null
   const pick = {}, keys = Object.keys(tabs); let tab = keys[0];
   const pn = openPanel(`${head(title, `<span class="chip gold" id="aCash"></span>${go ? '<button class="btn ago" id="aGo"></button>' : ''}`)}
     ${keys.length > 1 ? `<div class="atabs" role="tablist">${keys.map((k) => `<button data-tab="${k}" role="tab">${tabs[k].label}</button>`).join('')}</div>` : ''}
-    <div class="awrap"><div class="agrid"></div><div class="adet" aria-live="polite"></div></div>
+    <div class="atop"></div><div class="awrap"><div class="agrid"></div><div class="adet" aria-live="polite"></div></div>
     <div class="btns"><button class="btn" id="pClose">${back}</button></div>`, 'menu arm');
   const $p = (q) => pn.querySelector(q), grid = $p('.agrid'), det = $p('.adet');
   const can = (it) => (it.btns || []).some((b) => !b.off && !b.alt);
@@ -95,7 +96,7 @@ export function shelf({ title, chipText, tabs, back = 'Back', onClose, go = null
     }; });
   };
   const draw = (bought) => {
-    const list = tabs[tab].list();
+    const list = tabs[tab].list(); $p('.atop').innerHTML = tabs[tab].top ? tabs[tab].top() : ''; // a strip above the tiles (the season pass bar)
     if (!list.some((x) => x.id === pick[tab])) pick[tab] = (list.find(can) || list.find((x) => !x.own) || list[0]).id;
     $p('#aCash').innerHTML = tr(chipText()); if (go) { $p('#aGo').textContent = go.label(); $p('#aGo').disabled = go.off(); }
     pn.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
@@ -174,8 +175,8 @@ export function tradingPost() {
       return { id, icon: w.icon, name: w.name, col: w.color, own, foot: `🐲 ${cost}`, state: 'Owned', full: w.desc, body: tags(traits(w)),
         btns: own ? [] : [{ label: `Buy 🐲 ${cost}`, off: need(cost), big: true, go: () => { if (save.scales < cost) return false; save.scales -= cost; save.weapons[id] = true; persist(); return true; } }] };
     });
-    const looks = () => Object.entries(SKINS).filter(([, k]) => (k.from ? k.from !== CH.id : !k.hero || k.hero === CH.id)).map(([id, k]) => {
-      const own = id === 'default' || !!save.skins[id], on = (save.skin || 'default') === id, L = k.look || CH.look, lend = k.from && WEAPONS[CHARACTERS[k.from].weapons[0]];
+    const looks = () => Object.entries(SKINS).filter(([id, k]) => (k.holiday ? ownsHoliday('skins', id) : k.from ? k.from !== CH.id : !k.hero || k.hero === CH.id)).map(([id, k]) => {
+      const own = id === 'default' || !!k.holiday || !!save.skins[id], on = (save.skin || 'default') === id, L = k.look || CH.look, lend = k.from && WEAPONS[CHARACTERS[k.from].weapons[0]];
       const wear = () => { save.skin = id; changed = true; persist(); return true; };
       const it = { id, icon: `<i class="aswatch" style="--a:${L.a};--t:${L.t}">${k.icon}</i>`, name: k.name, col: L.a, own: on, full: k.desc, body: lend ? tags([[lend.icon, `Lends ${lend.name}`]]) : '', foot: own ? 'Wear' : k.story ? '🔒' : `🐲 ${k.cost}` };
       if (on) return { ...it, state: 'Wearing' };

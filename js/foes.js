@@ -747,7 +747,43 @@ const emperor = person({ // The Dark Throne: Emperor Palpatax, back from somewhe
   },
 });
 
+// ───────── holidays: the Christmas Lair ─────────
+function xelf(g, f) { // 14x18 naughty elf with a candy cane club
+  const a = f ? 1 : 0;
+  R(g, 4, 15, 2, 3 - a, '#e03c32'); R(g, 8, 15, 2, 2 + a, '#e03c32'); R(g, 3, 17, 3, 1, '#ffd24c'); R(g, 8, 17, 3, 1, '#ffd24c');
+  P(g, [3, 15, 5, 9, 9, 9, 11, 15], '#2c9a4a'); R(g, 4, 12, 6, 1, K); R(g, 6, 12, 2, 1, '#ffd24c');
+  P(g, [3, 7, 0, 5, 3, 9], '#f3c596'); P(g, [11, 7, 14, 5, 11, 9], '#f3c596'); E(g, 7, 7.5, 4, 3, '#f3c596');
+  P(g, [3, 6, 6, 1, 11, 0, 9, 3, 11, 6], '#2c9a4a'); R(g, 3, 5, 8, 1, '#e03c32'); R(g, 10, 0, 2, 2, '#ffd24c');
+  R(g, 5, 7, 1, 2, K); R(g, 8, 7, 1, 2, K); R(g, 4, 6, 2, 1, '#5a3420'); R(g, 8, 6, 2, 1, '#5a3420'); R(g, 6, 9, 3, 1, '#93202c');
+  for (let i = 0; i < 4; i++) R(g, 12, 6 + a + i * 2, 1.6, 2, i % 2 ? '#e03c32' : '#fbf6ea'); R(g, 11, 5 + a, 2, 1, '#e03c32');
+}
+function xginger(g, f) { // 16x18 gingerbread man, one bite missing
+  const a = f ? 1 : 0, c = '#c8783a', d = '#8a4a20';
+  R(g, 4, 13, 3, 5 - a, c); R(g, 9, 13, 3, 4 + a, c); E(g, 8, 11, 4, 4, c); L(g, 4, 10, 1, 8 + a * 3, c, 3); L(g, 12, 10, 15, 11 - a * 3, c, 3); E(g, 8, 5, 5, 4.6, c);
+  E(g, 12.6, 1.6, 2, 2, K); R(g, 4, 2, 4, 1, '#e8a060'); R(g, 4, 16 - a, 3, 1, '#fff'); R(g, 9, 16, 3, 1, '#fff');
+  R(g, 5, 4, 2, 2, '#fff'); R(g, 9, 4, 2, 2, '#fff'); R(g, 6, 5, 1, 1, K); R(g, 9, 5, 1, 1, K); R(g, 5, 7, 6, 1, '#fff'); R(g, 6, 8, 4, 1, d);
+  R(g, 7, 10, 2, 1.4, '#e03c32'); R(g, 7, 13, 2, 1.4, '#5cc44c');
+}
+function xsnow(g, f) { // 18x22 grumpy snowman
+  const a = f ? 1 : 0;
+  E(g, 9, 17 + a * 0.4, 7, 5 - a * 0.4, '#e4eef8'); E(g, 9, 18.6, 6, 3, '#b8cce0'); E(g, 9, 10 + a, 5, 4.4, '#fbf6ea');
+  L(g, 4, 15, 0, 11 - a, '#5a3420', 1.4); L(g, 14, 15, 18, 10 + a, '#5a3420', 1.4);
+  R(g, 5, 4 + a, 8, 2, K); R(g, 6, 0 + a, 6, 5, '#3c3446'); R(g, 6, 3 + a, 6, 1, '#e03c32');
+  R(g, 6, 8 + a, 2, 2, K); R(g, 10, 8 + a, 2, 2, K); R(g, 5, 7 + a, 3, 1, K); R(g, 10, 7 + a, 3, 1, K); P(g, [9, 10 + a, 14, 11 + a, 9, 12 + a], '#f5852a');
+  R(g, 5, 13 + a, 8, 2, '#e03c32'); R(g, 11, 14 + a, 2, 4, '#93202c'); R(g, 8, 16, 1, 1, K); R(g, 8, 19, 1, 1, K);
+}
+function xbear(g, f) { // 28x28 giant toy bear, stitched up and cross
+  const a = f ? 1 : 0, c = '#a8703c', d = '#6a4020', h = '#d09a5a';
+  E(g, 9, 25, 4, 3 - a * 0.5, d); E(g, 19, 25, 4, 2.5 + a * 0.5, d); E(g, 14, 18, 9, 8, c); E(g, 14, 19, 5.6, 5.6, h);
+  E(g, 4, 17 - a * 2, 3.4, 4.6, c); E(g, 24, 15 + a * 2, 3.4, 4.6, c);
+  E(g, 7, 3, 3, 3, c); E(g, 21, 3, 3, 3, c); E(g, 7, 3, 1.5, 1.5, h); E(g, 21, 3, 1.5, 1.5, h); E(g, 14, 8, 8.4, 7, c); E(g, 14, 10.6, 4, 3, h);
+  R(g, 12.6, 8.6, 3, 2, K); R(g, 9, 6, 3, 3, K); R(g, 10, 6, 1, 1, '#fff'); L(g, 16, 5, 19, 9, K, 1.2); L(g, 19, 5, 16, 9, K, 1.2); L(g, 11, 12.6, 17, 12, K, 1);
+  R(g, 7, 14, 14, 2.4, '#e03c32'); P(g, [14, 15, 9, 12.6, 9, 18], '#e03c32'); P(g, [14, 15, 19, 12.6, 19, 18], '#e03c32'); R(g, 13, 14, 2, 2, '#ffd24c');
+  for (let i = 0; i < 4; i++) R(g, 18 + (i % 2), 18 + i * 2, 2, 1, K);
+}
+
 export const FOES = {
+  xelf: [14, 18, xelf], xginger: [16, 18, xginger], xsnow: [18, 22, xsnow], xbear: [28, 28, xbear],
   bogling: [14, 16, bogling], gator: [22, 12, gator], skeeter: [16, 12, skeeter], ogre: [16, 20, ogre], bigogre: [32, 32, bigogre], bogdrake: [22, 17, bogdrake],
   bogmaw: [112, 84, bogmaw], mudjaw: [112, 84, mudjaw], emeraldwyrm: [112, 84, emeraldWyrm],
   bot: [14, 16, bot], laundry: [18, 13, laundry], drone: [18, 10, drone], owner: [14, 20, owner], mech: [32, 32, mech], sock: [20, 16, sock], heel: [20, 16, heel], note: [18, 16, note], banecat: [26, 22, banecat],

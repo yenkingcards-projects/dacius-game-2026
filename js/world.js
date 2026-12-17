@@ -44,7 +44,7 @@ export class World {
     const th = (this.th = typeof themeIdx === 'object' ? themeIdx : THEMES[themeIdx]);
     if (arena === 'clash') { this.buildClash(seed); return; }
     if (arena === 'lanes') { this.buildLanes(seed); return; }
-    if (arena) { this.buildArena(seed); return; }
+    if (arena) { this.buildArena(seed, arena === 'lair'); return; }
     const W = (this.w = 150), H = (this.h = 100); // big maps: more to explore
     this.pw = W * TS; this.ph = H * TS; this.seed = seed;
     const rng = mulberry32(seed);
@@ -114,12 +114,19 @@ export class World {
     this.buildMini();
   }
   // Boss Arena: a walled oval of flagstones with four brick pillars (cover from beams, things to crash bosses into).
-  buildArena(seed) {
-    const W = (this.w = 46), H = (this.h = 34); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
+  // lair: the same ring at the end of a long hall, with a gate between (lair.js opens and shuts it)
+  buildArena(seed, lair) {
+    const W = (this.w = lair ? 88 : 46), H = (this.h = 34); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
     const g = (this.g = new Uint8Array(W * H).fill(2)); this.hgt = new Uint8Array(W * H);
     this.rw = new Uint8Array(W * H); this.st = new Uint8Array(W * H); this.sk = new Uint8Array(W * H); this.cham = new Uint8Array(W * H);
     this.rooms = []; this.secrets = []; this.stairs = []; this.lava = []; this.bub = [];
-    const cx = W / 2, cy = H / 2;
+    const cx = lair ? 65 : W / 2, cy = H / 2; this.cx = cx * TS; this.cy = cy * TS;
+    if (lair) {
+      this.gate = [40, 14, 20];
+      for (let y = 8; y < 26; y++) for (let x = 3; x < 38; x++) g[y * W + x] = 3;
+      for (let y = 14; y < 20; y++) for (let x = 38; x < 48; x++) g[y * W + x] = 3;
+      for (const [a, b] of [[12, 11], [12, 21], [22, 11], [22, 21], [32, 11], [32, 21]]) for (let k = 0; k < 4; k++) { const i = (b + (k >> 1)) * W + a + (k & 1); g[i] = 2; this.rw[i] = 1; }
+    }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (((x + 0.5 - cx) / 20) ** 2 + ((y + 0.5 - cy) / 14.5) ** 2 < 1) g[y * W + x] = 3;
     this.pillars = [];
     for (const [ox, oy] of [[-9, -5], [7, -5], [-9, 3], [7, 3]]) {
@@ -128,11 +135,11 @@ export class World {
     }
     this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
     this.walkable = 0; for (let i = 0; i < W * H; i++) if (g[i] !== 2) this.walkable++;
-    this.spawnX = cx * TS; this.spawnY = (cy + 9) * TS;
+    this.spawnX = (lair ? 6 : cx) * TS; this.spawnY = (cy + (lair ? 0 : 9)) * TS;
     this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
     this.ftx = -1; this.fty = -1;
     this.render(mulberry32(seed + 99));
-    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // a painted duel ring in the middle
+    const c = this.canvas.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, this.oy); if (lair && this.th.paint) this.th.paint(c, this); // a painted duel ring in the middle
     c.strokeStyle = this.th.ring || '#ffffff22'; c.lineWidth = 2; c.beginPath(); c.ellipse(cx * TS, cy * TS, 7 * TS, 5 * TS, 0, 0, TAU); c.stroke();
     c.beginPath(); c.ellipse(cx * TS, cy * TS, 1.5 * TS, 1.1 * TS, 0, 0, TAU); c.stroke(); c.restore();
     this.buildMini();

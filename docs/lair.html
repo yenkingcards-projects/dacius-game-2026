@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Christmas sheet</title>
+<!-- Lair bosses in each phase and pose, lair foes, the merchant, and event costumes on every hero. Open /docs/lair.html after changing lair.js or a costume. -->
+<style>body{background:#3a2a30;margin:0}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="c" width="960" height="1000" style="width:1280px"></canvas>
+<script type="module">
+import { EXTRA } from '../js/arena.js';
+import '../js/lair.js';
+import { Puppet } from '../js/rig.js';
+import { S, buildSprites, heroPortrait } from '../js/sprites.js';
+import { CHARACTERS } from '../js/characters.js';
+import { SKINS } from '../js/shop.js';
+import { HOLIDAYS } from '../js/holidays.js';
+buildSprites();
+const ctx = document.getElementById('c').getContext('2d'); ctx.imageSmoothingEnabled = false;
+const POSES = {
+  ginger: [['idle', 1], ['charge', 1, { tele: {}, st: 0.5 }], ['charge', 2, { lt: 1 }], ['icing', 2], ['slam', 3, { done: true, st: 1.2 }], ['dizzy', 3]],
+  nut: [['idle', 1], ['crunch', 1, { st: 0.2 }], ['crunch', 2, { st: 0.7 }], ['walnuts', 2], ['idle', 3], ['dizzy', 3]],
+  frost: [['idle', 1], ['charge', 1, { tele: {}, st: 0.5 }], ['charge', 2, { lt: 1 }], ['breath', 2, { st: 1.5 }], ['icicles', 3], ['dizzy', 3]],
+  tree: [['idle', 1], ['baubles', 1], ['beam', 2, { st: 2 }], ['waves', 2], ['idle', 3], ['dizzy', 3]],
+  krumpus: [['idle', 1], ['rush', 1, { tele: {} }], ['rush', 2, { lt: 1 }], ['chains', 2], ['idle', 3], ['dizzy', 3]],
+};
+const list = []; Object.entries(POSES).forEach(([k, ps], r) => ps.forEach(([state, phase, o], c) => list.push({ k, p: new Puppet(200, 150), X: 80 + c * 160, Y: 130 + r * 140, e: { akey: k, state, phase, guard: 'armor', face: 0.35, st: 1, x: 0, y: 0, z: 0, lt: 0, tele: null, ...o } })));
+const looks = []; for (const id of Object.keys(CHARACTERS)) for (const s of Object.keys(SKINS).filter((x) => SKINS[x].holiday)) { looks.push(heroPortrait({ ...CHARACTERS[id].look, ...SKINS[s].look }, 2)); }
+const art = ['xelf', 'xginger', 'xsnow', 'xbear', ...Object.keys(HOLIDAYS).map((h) => 'vendor_' + h)];
+const tick = (now) => { const t = now / 1000; ctx.fillStyle = '#5a4a50'; ctx.fillRect(0, 0, 960, 1000);
+  for (const q of list) { const g = q.p.begin(q.e, t), s = EXTRA.art[q.k](q.p, g, t, q.e, 1) || {}; q.p.finish(ctx, q.X, q.Y, s); }
+  looks.forEach((c, i) => ctx.drawImage(c, 4 + i * 79, 720, c.width, c.height));
+  art.forEach((k, i) => { const s = S[k]; if (s) ctx.drawImage(s.f[(t * 4 | 0) % s.f.length][0], 20 + i * 120, 860, s.w * 3, s.h * 3); });
+  requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+</script>

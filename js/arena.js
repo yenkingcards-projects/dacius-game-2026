@@ -45,33 +45,37 @@ export const ARENA = {
     tip: 'Dash THROUGH its rush at the last moment to COUNTER. Too slow? It crashes after a few rushes anyway.',
     moves: { 1: ['rush', 'beans', 'steam'], 2: ['rush', 'beans'], 3: ['rush', 'steam', 'beans'] }, shield: ['rush'] },
 };
-const MECH_TIP = { pylons: (c) => `Smash the ${c.pylon === 'tank' ? 'three propane tanks' : 'three rally banners'} to break it!`, pedals: () => 'Watch the pedals light up, then STOMP them in the same order!', counter: () => 'Dash THROUGH its rush to break the shield!' };
+const MECH_TIP = { pylons: (c) => `Smash the ${c.pylons ? c.pylons : c.pylon === 'tank' ? 'three propane tanks' : 'three rally banners'} to break it!`, pedals: () => 'Watch the pedals light up, then STOMP them in the same order!', counter: () => 'Dash THROUGH its rush to break the shield!' };
 
 // ── arena helpers ──
+// Other files can add bosses (lair.js): stats go in ARENA, the rest here. ai in ARENA picks whose footwork they use.
+export const EXTRA = { moves: {}, art: {}, top: {}, look: null, pylon: null };
+const mid = (G) => [G.world.cx ?? G.world.pw / 2, G.world.cy ?? G.world.ph / 2]; // the ring's centre
 const floorAt = (G, x, y) => { const i = G.world.idx(x, y); return i >= 0 && G.world.g[i] !== 2; };
-function ray(G, x, y, a, max) { // how far you can go from x,y at angle a before a wall or pillar
+export function ray(G, x, y, a, max) { // how far you can go from x,y at angle a before a wall or pillar
   const dx = Math.cos(a) * 4, dy = Math.sin(a) * 4;
   let d = 0; while (d < max && floorAt(G, x + dx * (d / 4), y + dy * (d / 4))) d += 4;
   return d;
 }
-function spot(G, x, y, minD, maxD, from) { // an open floor spot minD..maxD from x,y (clear of pillars by a margin)
+export function spot(G, x, y, minD, maxD, from) { // an open floor spot minD..maxD from x,y (clear of pillars by a margin)
+  const [cx, cy] = mid(G);
   for (let k = 0; k < 60; k++) {
     const a = from ?? rand(TAU), d = rand(minD, maxD), sx = x + Math.cos(a + (from !== undefined ? rand(-1.2, 1.2) : 0)) * d, sy = y + Math.sin(a + (from !== undefined ? rand(-1.2, 1.2) : 0)) * d;
-    if ([[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([ox, oy]) => floorAt(G, sx + ox, sy + oy))) return [sx, sy];
+    if (Math.hypot((sx - cx) / (20 * TS), (sy - cy) / (14.5 * TS)) < 1 && [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([ox, oy]) => floorAt(G, sx + ox, sy + oy))) return [sx, sy];
   }
-  return [G.world.pw / 2, G.world.ph / 2];
+  return [cx, cy];
 }
-const hz = (G, o) => { G.hz.push({ t: 0, warn: 0.8, act: 0.12, dmg: 10, hit: false, ...o }); return G.hz[G.hz.length - 1]; };
+export const hz = (G, o) => { G.hz.push({ t: 0, warn: 0.8, act: 0.12, dmg: 10, hit: false, ...o }); return G.hz[G.hz.length - 1]; };
 const label = (G, e) => UI.bossBar(true, `${e.cfg.short}${e.guard === 'shield' ? '  🛡️ SHIELDED' : e.guard === 'break' ? '  💥 BROKEN ×3' : e.guard === 'open' ? '  ✨ OPEN' : ''}  ${'◆'.repeat(4 - e.phase)}${'◇'.repeat(e.phase - 1)}`);
 
 export function arenaTheme(base, L) { return { ...base, ...(L.look || {}) }; }
 
 export function spawnArenaBoss(G) {
-  const k = G.L.arena, c = ARENA[k], W = G.world;
+  const k = G.L.arena, c = ARENA[k], [cx, cy] = mid(G);
   const hp = c.hp * G.mod.hpMul;
-  const e = G.spawnEnemy('brute', W.pw / 2, W.ph / 2 - 6 * TS);
-  Object.assign(e, { type: 'arena', akey: k, arena: true, boss: true, cfg: c, r: c.r, hy: c.hy, hp, maxHp: hp, dmg: c.dmg * G.heatDmg * 1.25,
-    fly: k === 'wraith' ? 12 : 0, elite: false, scale: 1, shoot: 0, xp: 0, lunge: 0, poise: 0, state: 'enter', st: 0, pst: 0, cool: 1.4,
+  const e = G.spawnEnemy('brute', cx, cy - 6 * TS);
+  Object.assign(e, { type: 'arena', akey: k, ai: c.ai || k, arena: true, boss: true, cfg: c, r: c.r, hy: c.hy, hp, maxHp: hp, dmg: c.dmg * G.heatDmg * 1.25,
+    fly: c.fly || (k === 'wraith' ? 12 : 0), elite: false, scale: 1, shoot: 0, xp: 0, lunge: 0, poise: 0, state: 'enter', st: 0, pst: 0, cool: 1.4,
     phase: 1, guard: 'armor', winT: 0, face: Math.PI / 2, n: 0, z: 0, tele: null, behindT: 0, spatCd: 0, ghosts: [] });
   G.boss = e; G.hz = []; G.arenaS = { pylons: [], pedals: null, immT: 0, stT: 4, ponies: [], grease: [], spot: null, flood: null, told: false };
   e.pup = new Puppet(200, 150); e.debris = [];
@@ -99,15 +103,15 @@ export function arenaTake(G, e, d) {
 }
 
 function setState(e, s, cool) { e.state = s; e.st = 0; e.pst = -1; e.n = 0; e.done = false; e.tele = null; if (cool !== undefined) e.cool = cool; }
-function openWindow(G, e, t, mul, txt, col = '#ffe07a') {
+export function openWindow(G, e, t, mul, txt, col = '#ffe07a') {
   e.guard = 'open'; e.winMul = mul; e.winT = t; setState(e, 'dizzy'); e.lt = 0;
   G.text(e.x, e.y - e.hy - 22, 0, col, true, txt); G.ring(e.x, e.y, 40, col); sfx.level(); label(G, e);
 }
 function startShield(G, e) {
-  const c = e.cfg, S = G.arenaS, W = G.world, cx = W.pw / 2, cy = W.ph / 2;
+  const c = e.cfg, S = G.arenaS, [cx, cy] = mid(G);
   e.phase++; shed(G, e); S.ponies = []; S.flood = null; S.spot = null; S.stT = 3; e.guard = 'shield'; e.winT = 0; setState(e, 'idle', 1.6); e.lt = 0; e.rushes = 0;
   G.hz.length = 0; G.ebullets.length = 0; sfx.roar(); G.shake = 10; G.slowT = 0.4;
-  UI.banner('🛡️ SHIELDS UP', MECH_TIP[c.mech](c), 3200, 'dragon');
+  UI.banner('🛡️ SHIELDS UP', c.mechTip || MECH_TIP[c.mech](c), 3200, 'dragon');
   if (c.mech === 'pylons') {
     S.pylons = [];
     const a0 = rand(TAU);
@@ -135,7 +139,7 @@ function breakShield(G, e) {
 
 // a phase change knocks pieces off him
 function shed(G, e) {
-  const col = { knight: ['#c9d0e0', '#8690a8', '#d0443a'], grill: ['#37323f', '#4e4858', '#b8b2c2'], amp: ['#4a3c34', '#c9a14a', '#2a2632'], wraith: ['#f6f0e6', '#dcd2c6', '#6f3d20'] }[e.akey];
+  const col = e.cfg.shed || { knight: ['#c9d0e0', '#8690a8', '#d0443a'], grill: ['#37323f', '#4e4858', '#b8b2c2'], amp: ['#4a3c34', '#c9a14a', '#2a2632'], wraith: ['#f6f0e6', '#dcd2c6', '#6f3d20'] }[e.akey];
   for (let i = 0; i < 14; i++) { const a = rand(TAU), v = rand(40, 130); e.debris.push({ x: e.x, y: e.y, z: rand(20, 60), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(60, 190), r: rand(TAU), w: rand(3, 8), h: rand(2, 5), c: pick(col), t: 9 }); }
 }
 
@@ -143,7 +147,7 @@ function shed(G, e) {
 export function arenaProp(G, e) {
   G.burst(e.x, e.y - 10, 26, e.pylon === 'tank' ? '#ff8a2a' : '#7ac8ff', 140, 0.7); G.ring(e.x, e.y, 36, '#ffcf4a'); sfx.boom(); G.shake = Math.max(G.shake, 5);
   const S = G.arenaS, left = S.pylons.filter((p) => !p.dead).length;
-  if (left) UI.toast(`${e.pylon === 'tank' ? '🛢️' : '🚩'} ${left} left`);
+  if (left) UI.toast(`${e.pylon === 'tank' ? '🛢️' : e.pylon === 'banner' ? '🚩' : '💥'} ${left} left`);
   else if (G.boss && G.boss.guard === 'shield') breakShield(G, G.boss);
 }
 
@@ -158,7 +162,7 @@ export function updateArena(G, e, dt) {
   const turn = (a, rate) => { e.face += clamp(angDiff(a, e.face), -rate * dt, rate * dt); };
   const walk = (a, s) => { e.x += Math.cos(a) * s * dt; e.y += Math.sin(a) * s * dt; if (!e.fly) W.collide(e); };
   const ell = () => { // keep fliers inside the ring
-    const cx = W.pw / 2, cy = W.ph / 2, rx = 18 * TS, ry = 12.5 * TS, k = Math.hypot((e.x - cx) / rx, (e.y - cy) / ry);
+    const [cx, cy] = mid(G), rx = 18 * TS, ry = 12.5 * TS, k = Math.hypot((e.x - cx) / rx, (e.y - cy) / ry);
     if (k > 1) { e.x = cx + (e.x - cx) / k; e.y = cy + (e.y - cy) / k; }
   };
   if (e.winT > 0) {
@@ -175,16 +179,16 @@ export function updateArena(G, e, dt) {
   if (e.state === 'enter') { if (e.st > 2) setState(e, 'idle', 0.6); return; }
   if (e.state === 'dizzy') { if (Math.random() < 0.2) G.spark(e.x + rand(-10, 10), e.y - e.hy - 14, 1, e.guard === 'break' ? '#7ac8ff' : '#ffe07a', 20, 0.5, 2, true, -20); return; }
   if (e.state === 'idle') {
-    if (e.akey === 'knight') { turn(toP, 6); if (d > 70) walk(toP, c.spd * sp); else walk(toP + Math.PI / 2, c.spd * 0.5 * sp); }
-    else if (e.akey === 'grill') {
+    if (e.ai === 'knight') { turn(toP, 6); if (d > 70) walk(toP, c.spd * sp); else walk(toP + Math.PI / 2, c.spd * 0.5 * sp); }
+    else if (e.ai === 'grill') {
       turn(toP, 1.4 * sp); if (d > 90) walk(e.face, c.spd * sp);
       const behind = Math.abs(angDiff(toP, e.face)) > 1.85 && d < 90;
       e.behindT = behind ? e.behindT + dt : 0;
       if (e.behindT > 1.1 && e.spatCd <= 0) { setState(e, 'spatula'); return; }
-    } else if (e.akey === 'amp') {
-      turn(toP, 3); const hx = W.pw / 2 + Math.sin(G.t * 0.5) * 5 * TS, hy = W.ph / 2 - 5 * TS;
+    } else if (e.ai === 'amp') {
+      turn(toP, 3); const [mx, my] = mid(G), hx = mx + Math.sin(G.t * 0.5) * 5 * TS, hy = my - 5 * TS;
       walk(Math.atan2(hy - e.y, hx - e.x), Math.min(c.spd, Math.hypot(hx - e.x, hy - e.y) * 2));
-    } else if (e.akey === 'wraith') {
+    } else if (e.ai === 'wraith') {
       turn(toP, 8); e.orb = (e.orb || 0) + dt * 0.9;
       const tx = p.x + Math.cos(e.orb) * 120, ty = p.y + Math.sin(e.orb) * 80, a = Math.atan2(ty - e.y, tx - e.x);
       walk(a, Math.min(c.spd * sp, Math.hypot(tx - e.x, ty - e.y) * 3)); ell();
@@ -198,6 +202,7 @@ export function updateArena(G, e, dt) {
   }
   const done = (cool = 1.2) => setState(e, 'idle', cool);
   const dmg = e.dmg;
+  if (EXTRA.moves[e.state]) { EXTRA.moves[e.state](G, e, dt, { once, toP, sp, dmg, done, walk, turn, d }); e.z = 0; return; }
   switch (e.state) {
     // ───── SIR CLANKS-A-LOT ─────
     case 'charge': {
@@ -332,7 +337,7 @@ export function updateArena(G, e, dt) {
         break;
       }
       e.n++; e.blink = false; e.countered = false;
-      if (e.n >= n) { openWindow(G, e, 2.2, 1.5, '😵 CAFFEINE CRASH', '#ffcf8a'); }
+      if (e.n >= n) { openWindow(G, e, 2.2, 1.5, c.crash || '😵 CAFFEINE CRASH', '#ffcf8a'); }
       break;
     }
     case 'beans': {
@@ -386,7 +391,7 @@ export function updateArenaFx(G, dt) {
       pd.show -= dt;
       if (pd.show <= 0) {
         if (pd.at < pd.seq.length) { const q = pd.list[pd.seq[pd.at]]; q.lit = 0.5; sfx.card(); G.note(q.x, q.y - 20); pd.at++; pd.show = 0.68; }
-        else { pd.mode = 'input'; pd.at = 0; UI.toast('🎸 Your turn! Stomp the pedals'); }
+        else { pd.mode = 'input'; pd.at = 0; UI.toast(e.cfg.mechTip ? '🔔 Your turn! Stomp the bells' : '🎸 Your turn! Stomp the pedals'); }
       }
     } else {
       const on = pd.list.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) < 12);
@@ -411,8 +416,8 @@ function updateStage(G, e, dt) {
     if (due) {
       S.stT = e.phase > 2 ? 5.5 : 7.5; tell();
       for (let k = 0; k < e.phase - 1; k++) {
-        const y = clamp(p.y + (k ? (p.y > W.ph / 2 ? -1 : 1) * 56 : 0), 5 * TS, W.ph - 5 * TS), dir = Math.random() < 0.5 ? 1 : -1; // lane 1 is yours, lane 2 the way you would dodge
-        let x0 = W.pw / 2, x1 = W.pw / 2; while (x0 > 0 && W.idx(x0 - 8, y) >= 0 && (floorAt(G, x0 - 8, y) || x0 > W.pw * 0.25)) x0 -= 8; while (x1 < W.pw && W.idx(x1 + 8, y) >= 0 && (floorAt(G, x1 + 8, y) || x1 < W.pw * 0.75)) x1 += 8;
+        const y = clamp(p.y + (k ? (p.y > mid(G)[1] ? -1 : 1) * 56 : 0), mid(G)[1] - 12 * TS, mid(G)[1] + 12 * TS), dir = Math.random() < 0.5 ? 1 : -1; // lane 1 is yours, lane 2 the way you would dodge
+        const cx = mid(G)[0]; let x0 = cx, x1 = cx; while (x0 > 0 && W.idx(x0 - 8, y) >= 0 && (floorAt(G, x0 - 8, y) || x0 > cx - 11.5 * TS)) x0 -= 8; while (x1 < W.pw && W.idx(x1 + 8, y) >= 0 && (floorAt(G, x1 + 8, y) || x1 < W.pw * 0.75)) x1 += 8;
         hz(G, { k: 'stripe', x0, x1, y0: y - 9, y1: y + 9, warn: 1.25 + k * 0.35, act: 0.02, dmg: 0, col: '#ffd24c' });
         S.ponies.push({ x: dir > 0 ? x0 : x1, y, dir, end: dir > 0 ? x1 : x0, wait: 1.25 + k * 0.35, z: 0 });
       }
@@ -455,7 +460,7 @@ function updateStage(G, e, dt) {
     }
     const q = S.flood; if (!q) return;
     q.t += dt; const dry = p.jump || q.safe.some(([x, y]) => Math.hypot(p.x - x, (p.y - y) * 1.4) < 27);
-    if (q.t > q.warn && !dry) { if (!q.wet) { q.wet = true; G.text(p.x, p.y - 30, 0, '#ffb07a', true, 'HOT HOT HOT!'); } G.damagePlayer(e.dmg * 0.4); }
+    if (q.t > q.warn && !dry) { if (!q.wet) { q.wet = true; G.text(p.x, p.y - 30, 0, '#ffb07a', true, c.floodTxt || 'HOT HOT HOT!'); } G.damagePlayer(e.dmg * 0.4); }
     if (q.t > q.warn + q.act) { S.flood = null; if (!q.wet && e.guard === 'armor') openWindow(G, e, 3.2, 1.8, 'DRAINED!', '#ffcf8a'); }
   }
 }
@@ -466,12 +471,12 @@ function drawStage(G, ctx, t) {
   if (q) {
     const k = clamp(q.t / q.warn, 0, 1), on = q.t > q.warn, out = on ? clamp((q.warn + q.act - q.t) / 0.4, 0, 1) : 1;
     ctx.globalAlpha = (on ? 0.92 : 0.2 + 0.25 * k) * out;
-    const x0 = Math.max(0, Math.floor((G.p.x - 440) / CELL) * CELL), x1 = Math.min(W.pw, G.p.x + 440), y0 = Math.max(0, Math.floor((G.p.y - 260) / CELL) * CELL), y1 = Math.min(W.ph, G.p.y + 260);
+    const [cx, cy] = mid(G), x0 = Math.max(0, Math.floor((cx - 20 * TS) / CELL) * CELL, Math.floor((G.p.x - 440) / CELL) * CELL), x1 = Math.min(W.pw, G.p.x + 440), y0 = Math.max(0, Math.floor((G.p.y - 260) / CELL) * CELL), y1 = Math.min(W.ph, G.p.y + 260);
     for (let y = y0; y < y1; y += CELL) for (let x = x0; x < x1; x += CELL) { // it seeps in from the walls, then covers everything
       if (!floorAt(G, x + 4, y + 4)) continue;
-      const edge = Math.hypot((x - W.pw / 2) / (W.pw / 2), (y - W.ph / 2) / (W.ph / 2)), wv = Math.sin(x * 0.04 + y * 0.025 + t * 3) + Math.sin(y * 0.09 - x * 0.017 - t * 2.4);
+      const edge = Math.hypot((x - cx) / (23 * TS), (y - cy) / (17 * TS)), wv = Math.sin(x * 0.04 + y * 0.025 + t * 3) + Math.sin(y * 0.09 - x * 0.017 - t * 2.4);
       if (!on && edge < 1.02 - k * 1.1 + wv * 0.03) continue;
-      ctx.fillStyle = wv > 1.2 ? '#c8905a' : wv > 0.3 ? '#7a4424' : '#5a2f18'; ctx.fillRect(x, y, CELL, CELL);
+      const fc = e.cfg.floodCols || ['#c8905a', '#7a4424', '#5a2f18']; ctx.fillStyle = wv > 1.2 ? fc[0] : wv > 0.3 ? fc[1] : fc[2]; ctx.fillRect(x, y, CELL, CELL);
     }
     ctx.globalAlpha = 1;
     for (const [x, y] of q.safe) { E(ctx, x, y + 3, 30, 19, '#1d1420'); E(ctx, x, y + 1, 29, 18, '#cfc4b8'); E(ctx, x, y, 28, 17, '#f6f0e6'); E(ctx, x, y, 22, 12.5, '#4390f2'); E(ctx, x, y, 20, 11, '#fffaf2'); E(ctx, x, y + 1, 11, 6, '#dcd2c6'); if (!on && Math.sin(t * 10) > 0) { ctx.strokeStyle = '#7affa0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 32, 20, 0, 0, TAU); ctx.stroke(); } }
@@ -528,6 +533,7 @@ export function drawArenaGround(G, ctx) {
   if (S.pedals) for (const [i, q] of S.pedals.list.entries()) {
     const lit = q.lit > 0, y = q.y;
     if (lit) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q.col + '66'; ctx.beginPath(); ctx.arc(q.x, y - 2, 18, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+    if (e && e.cfg.mechTip) { E(ctx, q.x, y + 2, 11, 5, '#0005'); R(ctx, q.x - 9, y - 2, 18, 4, '#1d1420'); P(ctx, [q.x - 8, y, q.x - 6, y - 12, q.x, y - 16, q.x + 6, y - 12, q.x + 8, y], lit ? '#fff' : q.col); R(ctx, q.x - 4, y - 11, 2, 7, '#ffffff88'); E(ctx, q.x, y + 2, 3, 2.5, '#ffd24c'); if (S.pedals.mode === 'input') { ctx.fillStyle = '#fff'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, String(i + 1), q.x, y + 14); } continue; }
     R(ctx, q.x - 9, y - 7, 18, 13, '#111'); R(ctx, q.x - 8, y - 8, 16, 12, lit ? '#fff' : q.col); R(ctx, q.x - 8, y - 8, 16, 2, '#ffffff66');
     R(ctx, q.x - 5, y - 3, 10, 5, '#222'); R(ctx, q.x - 4, y - 2, 8, 3, '#555'); E(ctx, q.x, y - 6, 1.5, 1.5, lit ? '#fff' : '#300');
     R(ctx, q.x - 7, y - 10, 2, 2, '#ddd'); R(ctx, q.x + 5, y - 10, 2, 2, '#ddd');
@@ -567,8 +573,8 @@ export function drawArenaGround(G, ctx) {
     ctx.globalAlpha = 1;
     if (h.lob) { // a burger flying in on an arc
       const sx = h.lob[0], sy = h.lob[1], x = lerp(sx, h.x, k), y = lerp(sy, h.y, k) - Math.sin(k * Math.PI) * 60;
-      drawBurger(ctx, x, y, t * 10);
-    }
+      if (h.look === 'burger') drawBurger(ctx, x, y, t * 10); else EXTRA.look(G, ctx, h, k, x, y, t);
+    } else if (h.look && h.look !== 'burger') EXTRA.look(G, ctx, h, k, h.x, h.y, t);
   }
 }
 function drawBurger(ctx, x, y, a) {
@@ -577,7 +583,7 @@ function drawBurger(ctx, x, y, a) {
 }
 
 export function drawArenaBoss(G, ctx, e, t) {
-  const k = e.akey, x = e.x, y = e.y - e.z - (e.fly ? e.fly + Math.sin(t * 4) * 2 : 0), top = ART.TOP[k], mid = y - top / 2, f = Math.cos(e.face) < 0 ? -1 : 1;
+  const k = e.akey, x = e.x, y = e.y - e.z - (e.fly ? e.fly + Math.sin(t * 4) * 2 : 0), top = EXTRA.top[k] || ART.TOP[k], mid = y - top / 2, f = Math.cos(e.face) < 0 ? -1 : 1;
   const open = e.guard === 'open' || e.guard === 'break', hot = e.guard === 'break' ? '#7ac8ff' : '#ffe07a';
   const glow = (c, r) => { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, mid, r, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; };
   if (open) glow(e.guard === 'break' ? `rgba(120,200,255,${0.16 + Math.sin(t * 10) * 0.06})` : `rgba(255,220,90,${0.14 + Math.sin(t * 10) * 0.05})`, top * 0.62);
@@ -586,7 +592,7 @@ export function drawArenaBoss(G, ctx, e, t) {
   ctx.globalAlpha = 1;
   const g = e.pup.begin(e, t);
   if (e.flash > 0.05 && !e.hitP) { e.pup.kick('lean', 1.2); e.pup.kick('tilt', 0.8); e.pup.kick('head', 2.5); e.pup.kick('hat', 2.5); e.pup.kick('slosh', 26); } e.hitP = e.flash > 0.05; // parts rattle on every hit
-  const sq = ART[k](e.pup, g, t, e, f) || {};
+  const sq = (EXTRA.art[k] || ART[k])(e.pup, g, t, e, f) || {};
   const rim = e.guard === 'shield' ? ['#7ac8ff', 0.9] : open ? [hot, 0.55 + Math.sin(t * 12) * 0.35] : e.tele || (e.state === 'spin' && e.st < 0.75) ? ['#ff5a3a', 0.5 + Math.sin(t * 24) * 0.4] : null;
   e.pup.finish(ctx, x, y, { flash: e.flash > 0.05, rim, ...sq });
   if (e.state === 'dizzy' && e.guard !== 'shield') for (let i = 0; i < 3; i++) { const a = t * 5 + (i * TAU) / 3; drawIcon(ctx, '⭐', x + Math.cos(a) * 20, y - top + 8 + Math.sin(a) * 5, 10); }
@@ -601,7 +607,8 @@ export function drawArenaBoss(G, ctx, e, t) {
 export function drawPylon(G, ctx, e, t) {
   const x = e.x, y = e.y, fl = e.flash > 0;
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${0.2 + Math.sin(t * 5 + e.id) * 0.08})`; ctx.beginPath(); ctx.ellipse(x, y, 14, 6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-  if (e.pylon === 'tank') {
+  if (e.pylon !== 'tank' && e.pylon !== 'banner') EXTRA.pylon(ctx, e, x, y, t);
+  else if (e.pylon === 'tank') {
     R(ctx, x - 6, y - 20, 12, 20, fl ? '#fff' : '#d83a2a'); E(ctx, x, y - 20, 6, 3, fl ? '#fff' : '#e85a4a'); R(ctx, x - 6, y - 12, 12, 2, '#fff'); R(ctx, x - 2, y - 26, 4, 4, '#888'); R(ctx, x - 6, y - 20, 2, 20, '#ffffff33');
     ctx.fillStyle = '#fff'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; itext(ctx, 'GAS', x, y - 5);
   } else {

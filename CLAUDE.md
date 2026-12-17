@@ -66,6 +66,10 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `sw.js` | Offline copy: after the first visit nothing is downloaded again until a new deploy (compares index.html's Last-Modified). Off on localhost; test with `?sw` |
 | `js/relics.js` | **Data:** easter-egg `RELICS` (pedals, BBQ, coffee, sedan), `RELIC_SETS`, placement and pixel art |
 | `js/arena.js` | **Data + logic:** Boss Arena (portal far left, swirls the other way). `ARENA` bosses (knight, grill, amp, wraith): 1v1 in a walled oval with 4 brick pillars (`World` `buildArena`). Armour soaks damage outside **windows** (pillar crash → DIZZY, backstab, overheat after the beam, dash-through COUNTER). At 66%/33% the boss shields until its mechanic is solved (pylons, pedal solo, counter) → BREAK ×3 for 6s. Telegraphed hazards in `G.hz` (circle, line, ring with gap, cone, stripe, beam stopped by pillars). **Stages** (`updateStage`/`drawStage`, phase 2+): ponies, grease, spotlight, coffee flood. Each hurts you *and* opens a window if you turn it on the boss |
+| `js/holidays.js` | **Data + logic:** yearly events (`HOLIDAYS`): dates, 20-tier pass, merchant wares and lines, which mode its portal opens. Turns itself on and off by the player's device date. Progress is shared by all heroes in `meta.hol` (resets each year); unlocks in `meta.holOwn` are kept for good. Every mode pays Cheer and Candy Canes (`settleHoliday`) |
+| `js/holidaycards.js`, `js/holidayfx.js` | The event's cards (`holiday: 'christmas'`, only dealt while it is on) and the event weapons' moves (`SPEC`, `ULT`, `GAD`) |
+| `js/merchant.js` | Zhür's cart and the event portal in every hub, and his menu (Pass + Wares) |
+| `js/lair.js` | Christmas Lair (mode `yule`): 5 rooms in a row (3 waves, gate, boss). Its bosses run on `arena.js` through `ARENA` + `EXTRA`. Art sheet: `docs/lair.html` |
 | `js/icons.js` | **Data:** our own pixel icons. `ICONS` maps an emoji to a tiny drawing program on a 16×16 grid; nothing on screen uses system emoji. Data files keep emoji as the icon's *key*. `watchIcons()` swaps them in the DOM; canvas code must call `text()` from here (imported as `itext`), not `ctx.fillText`. Sheet: `docs/icons.html` |
 | `js/foil.js` | Card art: `FOILS[rarity]` frames and foil patterns, drawn as layered low-res canvases that lean to the pointer (`liveCards`) |
 | `js/rig.js` | Boss rigging: `Puppet` (springs, planted feet, 2-bone limbs, rope chains, outline + light pass) and `warpSprite`, which makes any flat boss sprite breathe, lean and squash |
@@ -106,6 +110,8 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 - Useful player stats: `fireRate`, `dmgMul`, `projectiles`, `pierce`, `speed`, `maxHp`, `armor`, `burn`, `area`, `rageGain`, `xpMul`, `pickup`, `killHeal`, `dashCd`.
 
 **Add a hook card or modifier.** Push to `HOOK_CARDS` / `HOOK_MODS` in `perks.js` with a `hooks` object; give a modifier a `pay`.
+
+**Add a holiday.** Add an entry to `HOLIDAYS` in `holidays.js` (dates, pass, shop, lines, `mode`). Tag its cards, weapons and skins with `holiday: '<id>'`, add a `vendor_<id>` sprite in `sprites.js` and cart/portal colours in `merchant.js`, and copy `lair.js` for its dungeon. No GitHub Action is needed: the dates do it. Test any date with `?debug&holiday=<id>` or `?debug&holiday=off`.
 
 **Add a shrine blessing.** Push to `BLESSINGS` in `perks.js` (`rar: 'shrine'`). They never show up in normal offers.
 

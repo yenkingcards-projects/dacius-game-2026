@@ -14,6 +14,10 @@ export const ET = {
   bat: { hp: 7, spd: 70, dmg: 5, r: 5, xp: 1, spr: 'bat', fly: 7 },
   skel: { hp: 34, spd: 38, dmg: 11, r: 6, xp: 3, spr: 'skel', lunge: 1 },
   brute: { hp: 240, spd: 30, dmg: 20, r: 11, xp: 18, spr: 'brute', lunge: 1 },
+  xelf: { hp: 14, spd: 50, dmg: 8, r: 5, xp: 1.5, spr: 'xelf' },             // the Christmas Lair (lair.js): naughty elf,
+  xginger: { hp: 30, spd: 36, dmg: 11, r: 6, xp: 3, spr: 'xginger', lunge: 1 }, // gingerbread man,
+  xsnow: { hp: 42, spd: 24, dmg: 10, r: 7, xp: 4, spr: 'xsnow', shoot: 3.2 },  // snowman that throws,
+  xbear: { hp: 240, spd: 30, dmg: 19, r: 11, xp: 18, spr: 'xbear', lunge: 1 },  // and a giant toy bear
   whelp: { hp: 48, spd: 52, dmg: 11, r: 8, xp: 4, spr: 'whelp', fly: 12, shoot: 3.4, scale: 0.06 },
   whelp_frost: { hp: 60, spd: 56, dmg: 12, r: 8, xp: 5, spr: 'whelp_frost', fly: 12, shoot: 2.6, scale: 0.07 },
   whelp_gold: { hp: 80, spd: 60, dmg: 14, r: 8, xp: 6, spr: 'whelp_gold', fly: 12, shoot: 3, scale: 0.08 },

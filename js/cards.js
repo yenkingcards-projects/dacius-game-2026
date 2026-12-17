@@ -2,6 +2,8 @@
 import { weighted, pick, shuffle } from './util.js';
 import { CH } from './characters.js';
 import { HOOK_CARDS, HOOK_MODS, BLESSINGS } from './perks.js';
+import { HOLIDAY_CARDS } from './holidaycards.js';
+import { holidayOn, HOLIDAYS } from './holidays.js';
 
 export const TREES = {
   lead: { name: 'Lead Hymn', icon: '🔫', color: '#ffb02e', desc: 'Minigun mastery. More bullets. Then more bullets. Ends in a 16-bullet psalm.', start: 'Starts with +15% fire rate.' },
@@ -271,7 +273,7 @@ const BASE_CARDS = [
   { id: 'starsundae', rar: 'meal', max: 1, icon: '🍨', name: 'Starlight Sundae', desc: '+40% damage, +20% attack speed, +60 max HP, +10% move speed', apply: (G, p) => { p.dmgMul *= 1.4; p.fireRate *= 1.2; p.maxHp += 60; p.hp += 60; p.speed *= 1.1; } },
   { id: 'royalbanquet', rar: 'meal', max: 1, icon: '🍽️', name: 'Royal Banquet', desc: 'Come back to life once. +50% damage, +50 max HP, full ultimate, golden ducks 50% more often.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.5; p.maxHp += 50; p.hp += 50; G.ult = 100; G.mod.duckRate *= 1.5; } },
 ];
-export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS, ...BLESSINGS];
+export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS, ...BLESSINGS, ...HOLIDAY_CARDS];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
 export const COMBOS = [
@@ -357,6 +359,7 @@ export const TREE_BONUS = {
 };
 
 function avail(G, c) {
+  if (c.holiday && !holidayOn(c.holiday)) return false; // event cards (holidaycards.js)
   if (c.melee && !isMelee(G)) return false;
   if (c.gun && isMelee(G)) return false;
   if (c.rar === 'deal' && (G.lvl < 3 || dealsHeld(G) >= 3)) return false;
@@ -395,6 +398,7 @@ export function offer(G, n, boost = 0, blue = false) {
     if (c.rar === 'combo') { if (G.owned[PARTNER[c.id]]) x *= 2; return x; }
     if (c.tree) x *= c.tree === G.tree ? 2.2 : CH.trees.length > 3 ? 0.45 : 0.7;
     if (boost && c.rar !== 'common') x *= 1 + boost;
+    if (c.holiday) x *= G.mode === HOLIDAYS[c.holiday].mode ? 2.4 : 1.3; // a little festive, very festive in the event's own mode
     if (ORB.has(c.id) && !(G.w.ducks + G.extraDucks)) x *= 0.12; // the first orbiting buddy is a lucky find
     if (G.basket && !G.owned[c.id]) x *= 0.5;
     if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.35 ? 30 : 4;

@@ -144,7 +144,7 @@ let NAMES = {};
 export function applyHeroUI() {
   const r = CH.royals, ps = r.princesses;
   QUEEN = r.queen.name; PRINCESS = ps.length ? ps.map((x) => x.name).join(' & ') : r.queen.name;
-  NAMES = { queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
+  NAMES = { vendor_christmas: 'ZHÜR, AGENT OF THE NORTH', queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
   $('#hud .name').textContent = CH.name.toUpperCase();
   promptText = null; // the same label reads differently for the new hero
   $('.rage-title').textContent = CH.power.name;
@@ -169,6 +169,7 @@ export function say(who, text, x) {
       const gone = mine !== panelSeq; // another menu (pause, a card pick) opened over this line: let go quietly
       const quit = x && !gone && e && (e.key === 'Escape' || (e.target && e.target.closest && e.target.closest('.dx, .dskip')));
       if (!armed && !gone && !quit) return; removeEventListener('keydown', done); ov.removeEventListener('click', done);
+      if (e && e.key && !gone) e.preventDefault(); // or the same Enter also presses Back on a menu that opens right after
       if (!gone) { closePanel(); res(quit ? 'x' : undefined); return; }
       const wait = setInterval(() => { if (!panelOpen) { clearInterval(wait); res(); } }, 200); // carry on once that menu is shut
     };
@@ -312,7 +313,7 @@ export function hud(G) {
   set('rageBar', 'c', G.rage >= 100 || G.rageOn);
   set('btnAtk', 'c', G.rage >= 100 && !G.rageOn); // the attack button is the rage button too: its ring fills, then it lights up
   { const a = rv.toFixed(0); if (hc.rr !== a || hc.ro !== G.rageOn) { hc.rr = a; hc.ro = G.rageOn; const b = $('#btnAtk'); b.style.setProperty('--rage', a / 100); b.classList.toggle('raging', G.rageOn); } }
-  set('hTime', 't', G.lanes ? G.lanes.status : G.clash ? G.clash.status : G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
+  set('hTime', 't', G.L.lair && G.lair ? G.lair.status : G.lanes ? G.lanes.status : G.clash ? G.clash.status : G.L.golden ? `${G.kills} · ⏱ ${fmtTime(G.t)}` : G.L.quota ? `${Math.min(G.levelKills, G.L.quota)} / ${G.L.quota}` : tr(`${G.levelKills} · SLAY THE BOSS`));
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);

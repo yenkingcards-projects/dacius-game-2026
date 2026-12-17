@@ -751,3 +751,11 @@ body:not(.touch) #clashHand { bottom: 92px; }
   .deckb .agrid.many .atile { min-height: 48px; } .deckb .adet { min-height: 150px; max-height: 178px; } .deckb .aico { font-size: 26px; } .dkdesc .cl { font-size: 13px; }
   .dkbar { margin-bottom: 4px; } .dkrow { min-height: 34px; margin-top: 4px; padding: 2px; flex-wrap: nowrap; overflow: hidden; } .dkrow button { width: 30px; height: 30px; font-size: 16px; } .dkpage { min-height: 34px; } .dkpage button { height: 32px; }
 }
+
+/* ── holiday season pass strip (merchant.js) ── */
+.atop:empty{display:none}
+.xpass{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px}
+.xpass i{flex:1;height:12px;border-radius:4px;background:#0008;border:2px solid #0009;overflow:hidden;min-width:60px}
+.xpass u{display:block;height:100%;background:repeating-linear-gradient(115deg,var(--c) 0 8px,#fbf6ea 8px 16px)}
+.xpass em{font-style:normal;opacity:.8}
+@media (max-height:420px){.xpass{margin:0 0 4px;font-size:12px}.xpass i{height:8px}}

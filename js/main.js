@@ -145,7 +145,7 @@ async function showResults(r) {
   const st = settleRun(r);
   const golden = r.mode === 'golden', win = r.result === 'win';
   const mname = (MODES[r.mode] || {}).name || 'Run';
-  const title = golden ? `Survived ${Math.floor(r.time)}s` : win ? (r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'arena' ? 'Arena Champion' : r.mode === 'endless' ? 'Bottom of the Depths!' : r.mode === 'clash' ? 'Rival Base Destroyed!' : r.mode === 'lanes' ? 'Lane Siege Won!' : 'Swamp Saved') : r.result === 'quit' ? 'Back to the garden' : 'Knocked out';
+  const title = golden ? `Survived ${Math.floor(r.time)}s` : win ? (r.mode === 'dragons' ? 'Gauntlet Conquered' : r.mode === 'yule' ? 'Christmas Is Saved!' : r.mode === 'arena' ? 'Arena Champion' : r.mode === 'endless' ? 'Bottom of the Depths!' : r.mode === 'clash' ? 'Rival Base Destroyed!' : r.mode === 'lanes' ? 'Lane Siege Won!' : 'Swamp Saved') : r.result === 'quit' ? 'Back to the garden' : 'Knocked out';
   // stars: a win is three; otherwise how far you got (Golden Chase: how long you lasted)
   const prog = golden ? r.time / 90 : r.levels > 1 ? (r.level - 1) / (r.levels - 1) : 0;
   const stars = win ? 3 : prog >= 0.66 ? 2 : prog >= 0.33 ? 1 : 0;

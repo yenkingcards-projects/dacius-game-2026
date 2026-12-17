@@ -1,5 +1,6 @@
 // Meta progression between runs: Royal Armoury upgrades (bought with 🐲 dragon scales),
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
+import { settleHoliday } from './holidays.js';
 import { settleClash } from './warcamp.js';
 import { save, persist, peekProfile, tryCode } from './save.js';
 import { RELICS, RELIC_SETS, setDone, relicList } from './relics.js';
@@ -246,7 +247,7 @@ export function settleRun(r) {
   // Princess A's flower wishes (only for flowers already blooming)
   for (const f of FLOWERS) if (save.ducksDelivered >= f.at && !save.wishes[f.n] && f.wish.check(r, save)) { save.wishes[f.n] = true; out.wishes.push(f); out.scales += f.wish.reward; }
   if (r.mode === 'clash') settleClash(r, out);
-  settleBounty(r, CH, out); settleTrials(CH, out);
+  settleHoliday(r, out); settleBounty(r, CH, out); settleTrials(CH, out);
   out.why = [['picked up', r.scales], ['bonuses', got - r.scales], ['rewards', out.scales - got]].filter(([, n]) => n > 0);
   for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   save.scales += out.scales;

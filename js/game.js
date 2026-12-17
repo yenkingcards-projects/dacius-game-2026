@@ -21,6 +21,8 @@ import * as UI from './ui.js';
 import { save, persist } from './save.js';
 import { bountyOn, todayBounty } from './trials.js';
 import { input, consume, clearFlags, mouse } from './input.js';
+import { updateLair, drawLair } from './lair.js';
+import { SPEC as HSPEC, ULT as HULT, GAD as HGAD } from './holidayfx.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
@@ -46,10 +48,14 @@ const dull = (cards) => cards.every((c) => c.filler || c.id === 'snack'); // not
 // Gatling Gauntlet: a steel fist (finger rows, thumb, gold cuff, glowing core) as 1x pixel art pointing +x.
 // rotSprite turns it to one of 16 angles and outlines it, so it stays crisp like the rest of the hero.
 const fistSrc = {};
-function gatlingFist(hot) {
-  const lk = CH.look, key = lk.a + lk.t + (lk.core || '') + hot;
+function gatlingFist(hot, skin) { // skin: [mid, light, dark, icing] for a baked pair
+  const lk = CH.look, key = (skin ? skin[0] : lk.a + lk.t + (lk.core || '')) + hot;
   if (fistSrc[key]) return fistSrc[key];
   const c = cv(12, 10), g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (skin) {
+    const [m, l, d, w] = skin; R(0, 2, 3, 6, '#e03c32'); R(1, 2, 1, 6, w); R(4, 0, 6, 10, m); R(3, 1, 8, 8, m); R(11, 2, 1, 6, m); R(4, 0, 6, 1, l); R(3, 1, 1, 4, l); R(4, 9, 6, 1, d);
+    for (let i = 0; i < 4; i++) { R(8, 1 + i * 2, 3, 1, w); R(8, 2 + i * 2, 3, 1, d); } R(4, 3, 2, 2, hot ? '#ffffff' : '#5cc44c'); R(4, 6, 2, 2, '#ffd24c'); return (fistSrc[key] = c);
+  }
   R(0, 2, 3, 6, lk.aLo); R(1, 2, 1, 6, lk.t); R(0, 2, 3, 1, lk.a); // cuff
   R(4, 0, 6, 10, '#6a6a7c'); R(3, 1, 8, 8, '#6a6a7c'); R(11, 2, 1, 6, '#6a6a7c'); R(4, 0, 6, 1, '#9a9aae'); // fist
   for (let i = 0; i < 4; i++) { R(7, 1 + i * 2, 4, 1, '#b8b8cc'); R(7, 2 + i * 2, 4, 1, '#56566a'); R(10, 1 + i * 2, 1, 1, '#e8e8f8'); }
@@ -59,8 +65,8 @@ function gatlingFist(hot) {
   return (fistSrc[key] = c);
 }
 // k = punch power 0..1 (adds speed lines and a hot core)
-function drawFist(ctx, x, y, a, k) {
-  const hot = k > 0.3, lk = CH.look, img = rotSprite('fist' + lk.a + lk.t + hot, gatlingFist(hot), a, Math.cos(a) < 0);
+function drawFist(ctx, x, y, a, k, skin) {
+  const hot = k > 0.3, lk = CH.look, img = rotSprite('fist' + (skin ? skin[0] : lk.a + lk.t) + hot, gatlingFist(hot, skin), a, Math.cos(a) < 0);
   if (hot) {
     ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.fillStyle = `rgba(255,240,200,${0.55 * k})`;
     for (const o of [-3, 0, 3]) ctx.fillRect(-14 - 6 * k, o, 8 + 6 * k, 1);
@@ -80,12 +86,19 @@ function grip(sh, px, py, a, t0, t1, n = 0) {
   return best;
 }
 // Laser sword: silver hilt with grip rings and emitter, a long glowing blade with a white core. len = blade length
-function drawSaber(ctx, x, y, a, col, len, trail, steel) {
+function drawSaber(ctx, x, y, a, col, len, trail, steel, candy) {
   const c = Math.cos(a), s = Math.sin(a), h0 = 4, h1 = 7, tx = x + c * (h1 + len), ty = y + s * (h1 + len);
   if (trail) { // swing arc
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col; ctx.globalAlpha = 0.22;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, h1 + len, trail[0], trail[1], trail[1] < trail[0]); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  if (candy) { // candy cane: striped stick with a crook at the far end
+    const side = c < 0 ? 1 : -1, R0 = 6, mx = tx - s * R0 * side, my = ty + c * R0 * side, a0 = Math.atan2(ty - my, tx - mx), hook = (w, col2, f0, f1) => { ctx.strokeStyle = col2; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(mx, my, R0, a0 + f0 * 3.6 * side, a0 + f1 * 3.6 * side, side < 0); ctx.stroke(); };
+    const bar = (w, col2, t0, t1) => { ctx.strokeStyle = col2; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + c * t0, y + s * t0); ctx.lineTo(x + c * t1, y + s * t1); ctx.stroke(); }, L = h1 + len;
+    ctx.lineCap = 'round'; bar(6.5, '#140404', -h0, L); hook(6.5, '#140404', 0, 1); ctx.lineCap = 'butt'; bar(4.5, '#fbf6ea', -h0, L); hook(4.5, '#fbf6ea', 0, 1);
+    for (let t = -h0; t < L; t += 7) bar(4.5, '#e03c32', t, Math.min(L, t + 3.5)); for (let k = 0; k < 3; k++) hook(4.5, '#e03c32', k / 3, k / 3 + 0.17);
+    bar(1, '#ffffffaa', 0, L - 2); return;
   }
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#140404'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - c * h0, y - s * h0); ctx.lineTo(x + c * h1, y + s * h1); ctx.stroke();
@@ -108,7 +121,13 @@ function drawSaber(ctx, x, y, a, col, len, trail, steel) {
   ctx.strokeStyle = '#140404'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + c * h1 - s * 3, y + s * h1 + c * 3); ctx.lineTo(x + c * h1 + s * 3, y + s * h1 - c * 3); ctx.stroke();
 }
 let hammerImg = null;
-function drawHammer(ctx, x, y, a) {
+let bellImg = null;
+function drawHammer(ctx, x, y, a, bell) {
+  if (bell) {
+    if (!bellImg) { bellImg = cv(34, 26); const g = bellImg.getContext('2d'), r = (a1, b, w, h, c) => { g.fillStyle = c; g.fillRect(a1, b, w, h); }; r(0, 11, 18, 4, '#140404'); r(1, 12, 16, 2, '#a8703c'); for (let k = 2; k < 16; k += 5) r(k, 12, 2, 2, '#e03c32');
+      const p = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([u, v]) => g.lineTo(u, v)); g.fill(); }; p([[13, 8], [19, 6], [28, 0], [31, 0], [31, 26], [28, 26], [19, 20], [13, 18]], '#140404'); p([[14, 9], [20, 7], [28, 2], [29, 2], [29, 24], [28, 24], [20, 19], [14, 17]], '#ffd24c'); p([[14, 9], [20, 7], [28, 2], [28, 6], [20, 11], [14, 12]], '#fff0a0'); p([[14, 15], [20, 16], [28, 21], [28, 24], [20, 19], [14, 17]], '#cf9022'); r(28, 1, 2, 24, '#cf9022'); r(30, 10, 3, 6, '#140404'); r(30, 11, 2, 4, '#e03c32'); r(17, 5, 3, 5, '#e03c32'); r(17, 16, 3, 5, '#e03c32'); }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(bellImg, -3, -13); ctx.restore(); return;
+  }
   if (!hammerImg) { hammerImg = cv(32, 20); const c = hammerImg.getContext('2d'); c.translate(3, 10); paintHammer(c); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(hammerImg, -3, -10); ctx.restore();
 }
@@ -222,7 +241,7 @@ export class Game {
     if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
     clearTreasure(this);
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
-    this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
+    this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
@@ -373,7 +392,7 @@ export class Game {
     if (this.L.deep) return this.deepIntro(i);
     if (i === 0 && this.mode === 'hell' && CH.id === 'dacius') await this.playCut(new HellCut());
     const L = this.L;
-    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Tap 🏠 RECALL (or B) to go home.' : L.clash ? 'Spend ⚡ energy on cards (tap, or keys 1-4) to send duck troops. Break their 4 turrets, then smash the core.' : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
+    const sub = L.lanes ? 'Push a lane with your duck knights. Spend XP on cards at your base. Tap 🏠 RECALL (or B) to go home.' : L.clash ? 'Spend ⚡ energy on cards (tap, or keys 1-4) to send duck troops. Break their 4 turrets, then smash the core.' : L.lair ? `Beat ${L.waves.length} waves to open the gate. Then ${ARENA[L.arena].short}!` : L.arena ? `${ARENA[L.arena].short} · ${ARENA[L.arena].tip}` : L.golden ? (this.wpn.kind !== 'gun' ? 'The Golden Demon is 1.4× faster than you. When it reaches you, your melee shoves it back (every 3s). Dash through it, stomp to stun it.' : 'The Golden Demon is 1.4× faster than you. Shoot it to slow it, stomp/rage to stun it, dash through it.')
       : L.boss ? (this.mode === 'dragons' ? `${BOSSES[L.boss].short} arrives in seconds.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}` : `${BOSSES[L.boss].short} surfaces in ${L.bossAt}s. Slay it to move on.${i === this.levels.length - 1 ? ' ∞ combo pieces can drop here.' : ''}`)
       : `Slay ${L.quota} demons · Climb the stairs · Hunt for relics`;
     const chap = this.mode === 'hell' && (STORY[CH.id] || {}).chapters ? STORY[CH.id].chapters[i] : null;
@@ -382,7 +401,7 @@ export class Game {
       await new Promise((r) => setTimeout(r, 1400));
       await UI.sayAll(chap.open); save.seenCh[i] = true; persist();
     }
-    UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
+    UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.lair ? `🎄 ROOM ${i + 1}: ${L.name.toUpperCase()}` : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Hit the big button.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
@@ -440,7 +459,7 @@ export class Game {
       this.busy = false; return;
     }
     const nL = this.levels[i + 1], nxA = this.mode === 'arena' && (nL.duel ? { short: BOSSES[nL.boss].short, tip: 'A guest from the campaign! Same moves you know, but in a tight ring.' } : ARENA[nL.arena]);
-    const lines = nxA ? [['queen', `Well fought, champion! Next into the ring: ${nxA.short}.`], ['princess', `Psst! ${nxA.tip}`]] : this.mode === 'dragons'
+    const lines = nL.say ? [...nL.say] : nxA ? [['queen', `Well fought, champion! Next into the ring: ${nxA.short}.`], ['princess', `Psst! ${nxA.tip}`]] : this.mode === 'dragons'
       ? (i === 0 ? [['queen', 'One dragon down! Frostfang stirs in the Citadel crypts. Colder fire, meaner temper.']] : [['princess', 'AURUM! The golden one! It has SO many ducks in its hoard!'], ['queen', 'The last and the greatest. End this, champion.']])
       : i === 0
         ? [['princess', 'Dacius! The garden felt you rage from up here! Mama and I picked you a card.'], ['queen', 'The Citadel is next. Bones, banners and… something with wings. Choose wisely, champion.']]
@@ -816,6 +835,7 @@ export class Game {
   }
   updateSpawns(dt) {
     const L = this.L, t = this.t;
+    if (L.lair) return updateLair(this, dt); // waves in the hall, then the gate and its boss
     if (L.arena) { if (!this.boss && !this.bossDone && t >= 1.2) spawnArenaBoss(this); return; } // 1v1: nothing else spawns
     if (L.duel) { if (!this.boss && !this.bossDone && t >= 1.2) this.spawnBoss(); return; } // a guest boss in the ring (its own adds still come)
     if (L.lanes) return updateLanes(this, dt); // squads, towers and rivals
@@ -1896,6 +1916,7 @@ export class Game {
     const p = this.p, W = WEAPONS[this.weapon], a = this.aimAngle(), ca = Math.cos(a), sa = Math.sin(a);
     if (!roll) { p.specCdT = W.spec.cd * p.specMul; this.skT = this.time + 0.8; this.text(p.x, p.y - 34, 0, '#ffe07a', true, W.spec.icon + ' ' + W.spec.name); }
     const sk = roll || W.spec.kind;
+    if (HSPEC[sk]) return HSPEC[sk](this, a, W); // event weapons (holidayfx.js)
     if (sk === 'gamble') { // Lucky Dice: roll for a random skill
       const r = pick([['turret', '🤖 Turret'], ['vortex', '🌪️ Tornado'], ['decoy', '🦆 Decoy'], ['nova', '✨ Nova'], ['stun', '💫 Stun'], ['grenade', '💣 Grenades']]);
       this.text(p.x, p.y - 46, 0, '#ffffff', true, '🎲 ' + r[1]); sfx.card(); return this.special(r[0]);
@@ -1938,7 +1959,8 @@ export class Game {
     UI.banner(`${W.ult.icon} ${W.ult.name.toUpperCase()}!`, '', 1400, 'rage');
     const uk = W.ult.kind;
     this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: W.ult.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
-      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : uk === 'sweep' ? { k: 'sweep', t: 3, acc: 0, a: p.aim } : { k: 'freeze', t: 4, acc: 0 };
+      : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : uk === 'sweep' ? { k: 'sweep', t: 3, acc: 0, a: p.aim } : HULT[uk] ? { k: uk, t: HULT[uk].t, acc: 0 } : { k: 'freeze', t: 4, acc: 0 };
+    if (HULT[uk] && HULT[uk].start) HULT[uk].start(this);
     if (uk === 'freeze') { for (const e of this.enemies) if (!e.boss && !e.dead) e.frz = this.time + 4; if (this.golden) this.golden.stun = 3; this.heal(p.maxHp * 0.3, true); this.ring(p.x, p.y, 200, '#bfefff'); }
     this.ring(p.x, p.y, 70, '#ffe07a');
   }
@@ -1948,7 +1970,8 @@ export class Game {
     p.spin = Math.max(0, p.spin - dt);
     if (f) {
       f.t -= dt; f.acc -= dt;
-      if (f.k === 'ducks' && f.acc <= 0) {
+      if (HULT[f.k]) { if (HULT[f.k].tick) HULT[f.k].tick(this, f, dt); }
+      else if (f.k === 'ducks' && f.acc <= 0) {
         f.acc = 0.07;
         let e = null; for (let k = 0; k < 6 && !e; k++) { const c = pick(this.enemies); if (c && !c.dead && Math.hypot(c.x - p.x, c.y - p.y) < 280) e = c; }
         this.duckBombs.push({ x: e ? e.x + rand(-6, 6) : p.x + rand(-170, 170), y: e ? e.y + rand(-6, 6) : p.y + rand(-110, 110), t: 0.5, spr: f.spr });
@@ -2036,7 +2059,8 @@ export class Game {
   updateGadgets(dt) {
     const p = this.p, G = this.gad;
     for (let i = G.length - 1; i >= 0; i--) {
-      const g = G[i]; g.t -= dt;
+      const g = G[i]; g.t -= dt; const H = HGAD[g.k];
+      if (H) { if (H.tick) H.tick(this, g, dt); if (g.t <= 0) { G.splice(i, 1); if (H.end) H.end(this, g); } continue; }
       if (g.k === 'turret') {
         g.ft -= dt;
         if (g.ft <= 0) {
@@ -2202,6 +2226,7 @@ export class Game {
     const p = this.p, Wd = this.world;
     this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
     const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0;
+    if (this.L.lair) { this.cam.x = clamp(this.cam.x, W / 2, this.world.pw - W / 2); if (H < this.world.ph) this.cam.y = clamp(this.cam.y, H / 2 - 64, this.world.ph - H / 2 + 24); } // no empty dark beyond the hall
     const cx = Math.round(this.cam.x - W / 2 + sx), cy = Math.round(this.cam.y - H / 2 + sy);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + H + m + 40;
     const zt = (x, y) => Wd.hAt(x, y) * LH;
@@ -2217,6 +2242,7 @@ export class Game {
     if (B && B.warn === 3) { ctx.fillStyle = '#9a8aff'; ctx.beginPath(); ctx.moveTo(B.hx, B.hy2); ctx.arc(B.hx, B.hy2, 190, B.ang - 0.3, B.ang + 0.3); ctx.closePath(); ctx.fill(); }
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
+    if (this.L.lair) drawLair(this, ctx, t);
     if (this.L.arena) drawArenaGround(this, ctx); else drawStageGround(this, ctx, t);
     if (this.L.clash) drawClashGround(this, ctx, t);
     if (this.L.lanes) drawLanesGround(this, ctx, t);
@@ -2260,6 +2286,7 @@ export class Game {
     if (this.treas) drawTreasureFx(this, ctx, t);
     for (const g of this.gad) {
       const gy = g.y - zt(g.x, g.y);
+      if (HGAD[g.k]) { HGAD[g.k].draw(this, ctx, g, gy, t); continue; }
       if (g.k === 'vortex') {
         ctx.strokeStyle = g.col; ctx.lineWidth = 2;
         for (let k = 0; k < 3; k++) { const r = 14 + ((t * 2 + k / 3) % 1) * 60; ctx.globalAlpha = 1 - r / 80; ctx.beginPath(); ctx.ellipse(g.x, gy, r, r * 0.55, t * 4 + k, 0.4, 4.6); ctx.stroke(); }
@@ -2363,6 +2390,7 @@ export class Game {
     if (B && B.gd) drawGuard(this, ctx, B, t);
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
+    if (this.ultFx && HULT[this.ultFx.k] && HULT[this.ultFx.k].draw) HULT[this.ultFx.k].draw(this, ctx, this.ultFx, t);
     for (const T of this.texts) {
       if (T.life <= 0) continue;
       ctx.globalAlpha = Math.min(1, T.life * 3);
@@ -2519,7 +2547,7 @@ export class Game {
       const a = p.spin > 0 ? this.time * 30 : k > 0 ? lerp(to, from, k) : lerp(rest, base, 0.35), r = k > 0 ? 1 : 0.6;
       const h = [near[0] + Math.cos(a) * 8 * r, near[1] + 7 + Math.sin(a) * 6 * r + sway], ho = hang(off, -fs);
       arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho);
-      drawSaber(ctx, h[0], h[1], a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel);
+      drawSaber(ctx, h[0], h[1], a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel, this.wpn.candy);
       hand(h);
     } else if (dw === 'scissors') {
       const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 9 : 5;
@@ -2587,14 +2615,14 @@ export class Game {
         arm(sh, [fx - ca * 4, fy - sa * 4], right ? 1 : -1);
         fists.push([fx, fy, punching ? k : 0]);
       }
-      caps(); for (const [fx, fy, k] of fists) drawFist(ctx, fx, fy, a, k);
+      caps(); for (const [fx, fy, k] of fists) drawFist(ctx, fx, fy, a, k, this.wpn.fist);
     } else if (dw === 'hammer') {
       const idle = flip ? -Math.PI / 2 - 0.7 : -Math.PI / 2 + 0.7, k = clamp(p.swing / 0.25, 0, 1);
       const raised = flip ? -Math.PI / 2 + 0.9 : -Math.PI / 2 - 0.9, wk = 1 - clamp(p.windT / 0.14, 0, 1); // wind-up: hammer pulled back overhead
       const ha = p.mv ? (flip ? -2.4 : -0.7) : p.windT > 0 ? lerp(idle, raised, wk) : lerp(idle, p.aim, k);
       const hx = p.x + Math.cos(ha) * 2, hy2 = hy - 10 + Math.sin(ha) * 2 + sway * 0.5; // the grip circles the chest
       const lo = grip(off, hx, hy2, ha, 0, 4), hi = grip(near, hx, hy2, ha, 5, 11);
-      arm(off, lo, -fs); arm(near, hi, fs); caps(); drawHammer(ctx, hx, hy2, ha); hand(lo); hand(hi);
+      arm(off, lo, -fs); arm(near, hi, fs); caps(); drawHammer(ctx, hx, hy2, ha, this.wpn.bell); hand(lo); hand(hi);
     } else { // two-handed gun: back hand on the drum, front hand under the barrels
       const a = p.aim, L = (this.wpn.gun && this.wpn.gun.len) || 1, ys = Math.cos(a) < 0 ? -1 : 1, kick = p.muzzle > 0 ? 1 : 0;
       const gx = p.x + 4 * fs - Math.cos(a) * kick, gy = hy - 11 - Math.sin(a) * kick;

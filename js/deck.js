@@ -2,6 +2,7 @@
 // Rules: 6 to 14 cards, and their costs must fit the budget (better cards cost more). In a run every card slot but the last
 // comes from your deck; the last one is a wild card from the full pool. A deck card's tier opens with ANY picks, so mixed decks work.
 // A smaller deck repeats sooner, so its cards level up faster. Saved per hero in save.decks; save.deckOn is the one in use (-1 = none).
+import { holidayOn } from './holidays.js';
 import { save, persist } from './save.js';
 import { CARDS, byId, heroTrees, treeInfo, isMelee, GUN_ONLY } from './cards.js';
 import { CH, tr } from './characters.js';
@@ -14,7 +15,7 @@ export const COST = { common: 1, rare: 2, deal: 2, epic: 3, legendary: 4 };
 const COL = { common: '#b8b0a4', rare: '#4390f2', epic: '#ac66f2', legendary: '#ffb02a', deal: '#5cc4a0', mod: '#e0503c' };
 export const budget = () => 26 + 2 * Math.min(5, save.prestige || 0);
 // cards this hero can put in a deck (a melee-only or gun-only card that doesn't suit the weapon is simply never offered)
-export const pool = () => CARDS.filter((c) => COST[c.rar] && !c.gift && !c.filler && !c.boss && c.id !== 'snack' && (!c.char || c.char === CH.id) && (!c.tree || CH.trees.includes(c.tree)));
+export const pool = () => CARDS.filter((c) => COST[c.rar] && (!c.holiday || holidayOn(c.holiday)) && !c.gift && !c.filler && !c.boss && c.id !== 'snack' && (!c.char || c.char === CH.id) && (!c.tree || CH.trees.includes(c.tree)));
 export const mods = () => CARDS.filter((c) => c.rar === 'mod');
 const blank = () => ({ cards: [], mods: [] });
 export function deckAt(i) { while (save.decks.length < SLOTS) save.decks.push(blank()); return save.decks[i]; }

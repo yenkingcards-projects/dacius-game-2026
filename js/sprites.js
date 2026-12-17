@@ -70,8 +70,21 @@ function head(g, angry, dungeon) { // big head, centred x=16, y 0..16
     if (LK.smile) { E(g, 16, 12.8, 4, 2.2, '#7a2a1a'); R(g, 13, 11, 7, 1.4, '#fff'); R(g, 15, 14, 3, 1, '#e86a6a'); R(g, 11, 11, 1, 1, '#7a2a1a'); R(g, 20, 11, 1, 1, '#7a2a1a'); }
     else { R(g, 14, 13, 4, 1, '#7a2a1a'); R(g, 13, 12, 1, 1, '#7a2a1a'); R(g, 18, 12, 1, 1, '#7a2a1a'); }
   }
+  if (LK.hat) hat(g);
   if (LK.mustache === true || (LK.mustache === 'dungeon' && dungeon)) { P(g, [11, 12.5, 16, 10.6, 21, 12.5, 19, 12, 16, 11.8, 13, 12], LK.hair); R(g, 12, 11.5, 8, 1, LK.hair); }
+  if (LK.santaBeard) { E(g, 16, 15, 6.6, 4.4, '#d5cdc4'); E(g, 16, 14.4, 6.4, 4, '#fbf6ea'); E(g, 12.5, 12.4, 3.4, 1.6, '#fbf6ea'); E(g, 19.5, 12.4, 3.4, 1.6, '#fbf6ea'); R(g, 12, 17, 2, 1, '#d5cdc4'); R(g, 17, 18, 2, 1, '#d5cdc4'); R(g, 14.5, 13.6, 3, 1.2, '#c8403a'); }
   if (LK.glasses) { const f = '#1a1a1a'; for (const x of [10, 17]) { R(g, x, 8, 5, 1, f); R(g, x, 11, 5, 1, f); R(g, x, 8, 1, 4, f); R(g, x + 4, 8, 1, 4, f); } R(g, 15, 9, 2, 1, f); }
+}
+// Event hats (shop.js skins): drawn above the head, so buildHero gives them a taller sprite
+const HAT_UP = 8;
+function hat(g) {
+  if (LK.hat === 'santa') {
+    P(g, [8.5, 4, 10, -2, 14, -6, 20, -6, 25, -2, 26.5, 3, 23, 2, 23.5, 4], '#d02a2a'); P(g, [10, 0, 14, -5, 19, -5.4, 13, -1], '#ff6a5a'); P(g, [20, -3, 25, -1, 26, 3, 23, 2], '#8a1418');
+    R(g, 8, 2, 16, 4, '#fbf6ea'); R(g, 8, 5, 16, 1, '#d5cdc4'); R(g, 9, 2, 4, 1, '#ffffff'); E(g, 25.6, 4, 2.6, 2.6, '#fbf6ea'); R(g, 25, 5, 2, 1, '#d5cdc4');
+  } else if (LK.hat === 'elf') {
+    for (const s of [-1, 1]) P(g, [16 + s * 7, 8, 16 + s * 12, 6, 16 + s * 7, 12], LK.skin); // pointy ears
+    P(g, [9, 4, 12, -2, 19, -7, 22, -3, 23, 4], '#2c9a4a'); P(g, [10, 3, 12.5, -1.5, 18, -5.6, 14, 2], '#6ad86a'); R(g, 8, 2, 16, 3, '#e03c32'); R(g, 8, 4, 16, 1, '#93202c'); for (let x = 9; x < 24; x += 4) R(g, x, 2, 2, 1, '#ffd24c'); E(g, 20, -6.2, 1.6, 1.6, '#ffd24c');
+  }
 }
 function pauldron(g, x) {
   E(g, x, 15, 5.5, 5, LK.t); E(g, x, 14, 5.5, 4.5, LK.a);
@@ -312,11 +325,11 @@ let BASE = null;
 const HERO_SPR = ['dacius', 'casual', 'armorstand', 'hero', 'caps'];
 function buildHero(look) {
   LK = look;
-  const w = look.wings ? WING_W : 32, ox = (w - 32) / 2; // wings need a wider sprite; the body stays centred
-  add('dacius', w, 36, (g, f) => { g.translate(ox, 1); dacius(g, f); }, 2, true);
-  add('casual', 32, 36, (g, f) => { g.translate(0, 1); casual(g, f); }, 2, true);
+  const w = look.wings ? WING_W : 32, ox = (w - 32) / 2, up = look.hat ? HAT_UP : 0, h = 36 + up; // wings need a wider sprite; the body stays centred
+  add('dacius', w, h, (g, f) => { g.translate(ox, 1 + up); dacius(g, f); }, 2, true);
+  add('casual', 32, h, (g, f) => { g.translate(0, 1 + up); casual(g, f); }, 2, true);
   add('armorstand', w, 36, (g) => { g.translate(ox, 0); armorStand(g); }, 1, true);
-  add('hero', w, 36, (g, f) => { g.translate(ox, 1); if (look.wings) monarchWings(g, f); legs(g, f); armourBody(g, false); head(g, true, true); }, 2, true); // in-run body, arms are rigged
+  add('hero', w, h, (g, f) => { g.translate(ox, 1 + up); if (look.wings) monarchWings(g, f); legs(g, f); armourBody(g, false); head(g, true, true); }, 2, true); // in-run body, arms are rigged
   buildCaps();
 }
 // A hero portrait for the select screen (built into a throwaway name, then restored).
@@ -458,6 +471,20 @@ export function buildSprites() {
   tint('whelp', 'whelp_gold', '#ffcf3a', 0.55);
   for (const k of ['mossback', 'gnarlroot', 'hiss', 'chomp', 'croak', 'muckmaw']) art('boss_' + k, k); // swamp bosses
   for (const [n, e, sz] of [['drop_card', '🃏', 14], ['drop_book', '📚', 14], ['b_card', '🃏', 8], ['b_book', '📕', 9], ['b_ball', '🏀', 9], ['b_note', '🎵', 9], ['b_fly', '🦋', 10], ['b_pen', '✏️', 9], ['b_spark', '✨', 9], ['drop_arrow', '⬇️', 14], ['b_duck', '🦆', 10], ['b_die', '🎲', 9], ['b_rang', '🪃', 10], ['gad_decoy', '🦆', 26], ['gad_turret', '🤖', 15]]) emoji(n, e, sz, sz);
+  // holiday events: shots, gadgets and the Christmas Lair's foes
+  add('b_snow', 10, 10, (g) => { E(g, 5, 5, 4, 4, '#fbf6ea'); E(g, 6, 6.4, 2.8, 2.2, '#bcd8ec'); R(g, 3, 3, 2, 1, '#ffffff'); }, 1, true);
+  add('b_bauble', 10, 11, (g) => { E(g, 5, 6.4, 3.8, 3.8, '#e03c32'); R(g, 1.4, 6, 7.2, 1.4, '#ffd24c'); R(g, 3, 4, 2, 2, '#ff9a8a'); R(g, 4, 1, 2, 2, '#ffd24c'); }, 1, true);
+  for (const [n, e, sz] of [['drop_gift', '🎁', 16], ['gad_xtree', '🎄', 30], ['gad_cookie', '🍪', 15], ['gad_gum', '🍬', 11]]) emoji(n, e, sz, sz);
+  for (const k of ['xelf', 'xginger', 'xsnow', 'xbear']) art(k, k);
+  add('vendor_christmas', 30, 46, (g, f) => { // Zhür: a hooded Agent of the North. Nobody has seen the rest of his face
+    P(g, [5, 46, 6, 24, 11, 14, 19, 14, 24, 24, 25, 46], '#8a1418'); P(g, [7, 46, 8, 25, 12, 16, 18, 16, 21, 26, 21, 46], '#b82024'); R(g, 13, 22, 4, 24, '#5a0c12');
+    R(g, 5, 42, 20, 4, '#fbf6ea'); R(g, 5, 45, 20, 1, '#c8c0cc'); R(g, 12, 22, 1.4, 20, '#fbf6ea'); R(g, 16.6, 22, 1.4, 20, '#fbf6ea'); R(g, 9, 33, 12, 2, '#1d1420'); R(g, 13.4, 32, 3.4, 4, '#ffd24c');
+    P(g, [5, 18, 6, 6, 12, 0, 18, 0, 24, 6, 25, 18, 20, 23, 10, 23], '#8a1418'); P(g, [7, 16, 8, 7, 13, 2, 17, 2, 20, 5, 12, 6, 9, 17], '#d8383a');
+    E(g, 15, 13, 7, 8.4, '#fbf6ea'); E(g, 15, 13.4, 5.8, 7.4, '#0c0812'); // fluffy hood, and the dark inside
+    const eye = f === 3 ? 1 : 2; R(g, 10.6, 10, 3, eye, '#ffe9a0'); R(g, 16.6, 10, 3, eye, '#ffe9a0'); R(g, 11.4, 10, 1, eye, '#ffffff'); R(g, 17.4, 10, 1, eye, '#ffffff');
+    for (let i = 0; i < 5; i++) { const x = 10.4 + i * 2.1; for (let k = 0; k < 6; k++) R(g, Math.round(x + Math.sin(k * 0.9 + f * 1.57 + i) * 1.1), 14 + k * 1.6, 1.6, 1.8, k > 4 ? '#c86a8a' : i % 2 ? '#6a4a72' : '#543a5e'); } // …tentacles
+    E(g, 6, 29, 3, 2.4, '#fbf6ea'); E(g, 24, 29, 3, 2.4, '#fbf6ea'); E(g, 6, 31, 2.2, 2, '#3a2a44'); E(g, 24, 31, 2.2, 2, '#3a2a44');
+  }, 4);
   BASE = { ...S };
 }
 // copy a sprite and wash it with a colour (keeps shading, swaps the palette)

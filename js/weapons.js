@@ -13,6 +13,7 @@
 //   Skill-shot specials: spec.kind 'shot' with fx (laser|frost|goo|shield|gravity|mallet), sp (speed), range, r (hit radius),
 //   dmg (× base damage), bounce. They travel, so they have to be aimed; landing one refunds cooldown (skillShot in game.js).
 import { CH, CHARACTERS } from './characters.js';
+import { ownsHoliday } from './holidays.js';
 
 export const WEAPONS = {
   minigun: {
@@ -331,18 +332,55 @@ Object.assign(WEAPONS, {
     ult: { name: 'Thunderstorm', icon: '⛈️', kind: 'storm', desc: 'Lightning strikes foes all around you for 4 seconds' },
     shop: { cost: 45 },
   },
+  // ── event weapons (`holiday`): earned from that event's pass or merchant, then every hero keeps them. Their moves live in holidayfx.js ──
+  candycane: {
+    name: 'Candy Cane Cutlass', icon: '🍭', color: '#ff5a5a', kind: 'saber', draw: 'saber', blade: '#ff5a5a', candy: true, len: 33, reach: 1.1, holiday: 'christmas',
+    desc: 'Melee. Licked to a very sharp point. Long, quick swings that send shots back.',
+    base: (p) => { p.maxHp += 25; p.hp += 25; p.armor += 1; p.baseDmg *= 1.15; p.crit += 0.05; },
+    spec: { name: 'Hook Line & Sinker', icon: '🎣', cd: 9, kind: 'hook', desc: 'Hook every foe in a long line and yank them to your feet, dazed' },
+    ult: { name: 'Peppermint Twister', icon: '🌪️', kind: 'mint', desc: 'Become a minty tornado for 4 seconds: foes get sucked in and nothing can hurt you' },
+  },
+  snowcannon: {
+    name: 'Snowball Cannon', icon: '⛄', color: '#c8f0ff', kind: 'gun', draw: 'gun', gun: { body: '#d8e8f4', band: '#e03c32', len: 1.15 }, bullet: { look: 'snow', sp: 270, boom: 22, slow: true }, holiday: 'christmas',
+    desc: 'Fires packed snowballs that burst and slow everyone they splash.',
+    base: (p) => { p.fireRate *= 0.5; p.baseDmg *= 1.55; p.chill += 0.04; p.spread *= 0.6; },
+    spec: { name: 'Snow Day', icon: '☃️', cd: 11, kind: 'snowroll', desc: 'Roll a snowball that scoops up foes and grows, then bursts and freezes them' },
+    ult: { name: 'Blizzard', icon: '❄️', kind: 'blizzard', desc: '5 seconds of snowstorm: foes crawl, freeze and take damage everywhere' },
+  },
+  ornaments: {
+    name: 'Explosive Ornaments', icon: '🎐', color: '#ff8a7a', kind: 'gun', draw: 'toss', bullet: { look: 'bauble', sp: 260, boom: 30 }, holiday: 'christmas',
+    desc: 'Grandma said not to touch them. Shatter in a wide blast.',
+    base: (p) => { p.fireRate *= 0.42; p.baseDmg *= 1.9; p.area *= 1.1; },
+    spec: { name: 'O Tannenboom', icon: '🎄', cd: 14, kind: 'xtree', desc: 'Plant a tree for 8 seconds. It throws ornaments, heals you up close, then explodes' },
+    ult: { name: 'Gift Wrapped', icon: '🎁', kind: 'rain', drop: 'drop_gift', desc: 'Presents rain on every foe nearby. They did not ask for these' },
+  },
+  jinglebell: {
+    name: 'Jingle Bell Basher', icon: '🔔', color: '#ffd24c', kind: 'hammer', draw: 'hammer', bell: true, holiday: 'christmas',
+    desc: 'Melee AoE. One huge bell on a stick. Every smash rings.',
+    base: (p) => { p.maxHp += 50; p.hp += 50; p.armor += 2; p.speed *= 0.95; p.baseDmg *= 1.15; },
+    spec: { name: 'Ding Dong Drop', icon: '🔔', cd: 12, kind: 'bigbell', desc: 'A giant bell lands on your target and rings three times, stunning wider each time' },
+    ult: { name: 'Sleigh Ride', icon: '🛷', kind: 'sleigh', desc: 'A runaway sleigh ploughs through the crowd three times' },
+  },
+  gingerfists: {
+    name: 'Gingerbread Gauntlets', icon: '🍪', color: '#e8a060', kind: 'fists', draw: 'fists', rate: 1.25, cone: 1.0, dmg: 1.2, crumbs: true, fist: ['#c8783a', '#e8a060', '#8a4a20', '#fbf6ea'], holiday: 'christmas',
+    desc: 'Melee. Fresh from the oven. Every finisher drops crumbs that heal you 3 HP.',
+    base: (p) => { p.maxHp += 35; p.hp += 35; p.armor += 2; p.fireRate *= 1.05; },
+    spec: { name: 'Gumdrop Mines', icon: '🍬', cd: 10, kind: 'gumdrops', desc: 'Toss 6 sticky gumdrops. Step on one and it pops, gluing foes in place' },
+    ult: { name: 'Gingerbread Army', icon: '🍪', kind: 'cookies', desc: 'Heal 25% and call 7 gingerbread men who fight for you for 8 seconds' },
+  },
 });
-export const weaponOpen = (save, id) => WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
+export const weaponOpen = (save, id) => WEAPONS[id].holiday ? !!save.weapons[id] || ownsHoliday('weapons', id) : WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
+const EVENT_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].holiday);
 // Hero Colours (Trading Post skins hc_<hero>, shop.js): wearing another hero's armour colours lends you their signature weapon
 export const borrowed = (save) => { const m = /^hc_(\w+)$/.exec((save && save.skin) || ''), c = m && m[1] !== CH.id && CHARACTERS[m[1]]; return c && !CH.weapons.includes(c.weapons[0]) ? c.weapons[0] : null; };
-export const heroWeapons = (save) => { const b = borrowed(save); return [...CH.weapons.filter((id) => WEAPONS[id]), ...(b ? [b] : []), ...SHOP_WEAPONS]; };
+export const heroWeapons = (save) => { const b = borrowed(save); return [...CH.weapons.filter((id) => WEAPONS[id]), ...(b ? [b] : []), ...SHOP_WEAPONS, ...EVENT_WEAPONS.filter((id) => ownsHoliday('weapons', id))]; };
 // the portal picker (UI.chooseWeapon): the hero's own weapons first, then Trading Post ones they own
 export function weaponCards(save) {
   const b = borrowed(save);
   return heroWeapons(save).filter((id) => id === b || weaponOpen(save, id)).map((id) => {
     const w = WEAPONS[id];
-    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!w.shop, borrow: id === b, tags: traits(w) };
+    return { id, icon: w.icon, name: w.name, color: w.color, desc: w.desc, spec: w.spec, ult: w.ult, shop: !!(w.shop || w.holiday), borrow: id === b, tags: traits(w) };
   });
 }
 // Shop chips: what a weapon is in a word or two, read off its own numbers so they never drift from the stats.
