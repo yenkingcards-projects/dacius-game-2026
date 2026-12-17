@@ -372,7 +372,7 @@ Object.assign(WEAPONS, {
 export const weaponOpen = (save, id) => WEAPONS[id].holiday ? !!save.weapons[id] || ownsHoliday('weapons', id) : WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
 const EVENT_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].holiday);
-// Hero Colours (Trading Post skins hc_<hero>, shop.js): wearing another hero's armour colours lends you their signature weapon
+// Hero Colours (Armoury skins hc_<hero>, shop.js): wearing another hero's armour colours lends you their signature weapon
 export const borrowed = (save) => { const m = /^hc_(\w+)$/.exec((save && save.skin) || ''), c = m && m[1] !== CH.id && CHARACTERS[m[1]]; return c && !CH.weapons.includes(c.weapons[0]) ? c.weapons[0] : null; };
 export const heroWeapons = (save) => { const b = borrowed(save); return [...CH.weapons.filter((id) => WEAPONS[id]), ...(b ? [b] : []), ...SHOP_WEAPONS, ...EVENT_WEAPONS.filter((id) => ownsHoliday('weapons', id))]; };
 // the portal picker (UI.chooseWeapon): the hero's own weapons first, then Trading Post ones they own

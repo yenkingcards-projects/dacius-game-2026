@@ -1,5 +1,5 @@
-// Trading Post data: armour skins traded for the hero's currency in the hub (panels.js tradingPost).
-// Weapons sold there are WEAPONS entries with a `shop: { cost }` field (weapons.js).
+// Armour skins traded for the hero's currency at the armour stand (panels.js armoury, Looks tab).
+// Trading Post weapons are WEAPONS entries with a `shop: { cost }` field (weapons.js).
 // Skin fields: name, icon, desc, cost, look: colours merged over the hero's look (characters.js look fields:
 //   a aHi aLo = armour, t tHi tLo = trim, core = emblem glow). 'default' is the hero's own colours.
 import { STORY } from './story.js';

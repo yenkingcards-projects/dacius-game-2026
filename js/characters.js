@@ -8,7 +8,7 @@
 //   look: armour (a aHi aLo), trim (t tHi tLo), skin skinLo, hair hairHi hairStyle (short|mullet|buzz|spiky),
 //         beard (stub|two|none) stub, mustache (true|'dungeon'), glasses, emblem (flame|cat|eagle|gem) core,
 //         shirt shirt2 (garden clothes), boots
-//   royals: queen { name, title, hair, dress, skin, glasses, book, ears }, princesses [{ name, hair, dress, short, prince }]
+//   royals: queen { name, title, hair, dress, skin, glasses, book, ears }, princesses [{ name, hair, dress, skin, eyes, short, prince }]
 //           keeper: emoji drawn where the princess stands when there are no princesses
 //   words: currency { one, many, icon }, collect { one, many, icon }, foe { one, many }, hub, hell, chaser, + extra { from: to }
 //   modes: names for hell / golden / dragons. levelNames: { hell: [3], dragons: [3] }
@@ -273,7 +273,7 @@ export const CHARACTERS = {
     tagline: 'Art teacher, classically trained pianist, caterpillar dad. Paint-splattered overalls, monarch wings and the biggest smile on the trail.',
     look: { a: '#3a6ab0', aHi: '#6a9ad8', aLo: '#22427a', t: '#ff8a1a', tHi: '#ffc06a', tLo: '#a04a0a', skin: '#f0c09a', skinLo: '#d0966a', hair: '#f4d35e', hairHi: '#fff0a0', hairStyle: 'short', beard: 'none', emblem: 'butterfly', wings: true, smile: true, paint: true, shirt: '#ff9a2a', shirt2: '#f8f4e8', boots: '#6a4a2a' },
     royals: { queen: { name: 'Queen <span class="scr">C</span>', title: 'Queen C', hair: '#6a3a1a', dress: '#3aa07a', glasses: true, book: true },
-      princesses: [{ name: 'Princess <span class="scr">R</span>', hair: '#f4d35e', dress: '#ff9a2a', glasses: true }] },
+      princesses: [{ name: 'Princess <span class="scr">R</span>', hair: '#f4d35e', dress: '#ff9a2a', skin: '#fde2d0', eyes: '#3a7ac8' }] },
     words: { currency: { one: 'monarch butterfly', many: 'monarch butterflies', icon: '🦋' }, collect: { one: 'caterpillar', many: 'caterpillars', icon: '🐛' }, foe: { one: 'critter', many: 'critters' }, hub: 'trail', hell: 'the School', chaser: 'Golden Grizzly',
       extra: { dragons: 'yetis', dragon: 'yeti', 'Dragon': 'Yeti', 'Golden Duck Fountain': 'Butterfly Fountain', slay: 'befriend', slain: 'befriended', slew: 'befriended' } },
     modes: { hell: 'School Day', golden: 'Grizzly Chase', dragons: 'Summit Hike' },

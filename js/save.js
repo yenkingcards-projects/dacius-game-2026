@@ -29,7 +29,7 @@ const DEF = {
   pantry: { lettuce: 3, egg: 3, flour: 2, pepper: 2 }, // kitchen ingredients { id: count }
   wishes: {},           // flower wishes granted this garden { flowerName: true }
   gardenStars: 0,       // garden prestige: times the garden was replanted
-  skins: {},            // Trading Post skins owned { swamp: true }
+  skins: {},            // Armoury skins owned { swamp: true }
   skin: 'default',      // skin being worn (shop.js SKINS)
   story: { ch: 0, epi: false }, // Story Mode: chapters finished (0–6) and the Gauntlet epilogue (story.js)
   seenCh: {},           // chapter openings already played { index: true }

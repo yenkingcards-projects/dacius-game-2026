@@ -81,7 +81,7 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
 | `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (I), ultimate (P), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
-| `js/shop.js` | **Data:** Trading Post armour `SKINS` (colour overrides of the hero's `look`), bought with the hero's currency at the hub stall |
+| `js/shop.js` | **Data:** Armour `SKINS` (colour overrides of the hero's `look`), bought and worn at the armour stand (Armoury, Looks tab) |
 | `js/kitchen.js` | **Data:** kitchen `INGREDIENTS` (rarity tiers), `RECIPES`, `rollIngredient()`. Ingredients persist in `save.pantry` |
 | `js/hub.js` | The garden: NPCs, kitchen, portal plaza, armour stand, fountain, garage, sedan |
 | `js/panels.js` | Garden menus: Flower Book, Armoury, Garage, Hall of Records |

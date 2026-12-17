@@ -183,14 +183,13 @@ function queen(g, q) { // 20x30
   if (q.book) { R(g, 6, 15, 8, 6, '#7a2a3a'); R(g, 7, 15, 6, 5, '#f4ecd8'); R(g, 10, 15, 1, 5, '#7a2a3a'); }
 }
 function princess(g, q) { // 16x24
-  const hair = q.hair;
+  const hair = q.hair, skin = q.skin || '#f8d0b0', eyes = q.eyes || '#2a3a2a';
   E(g, 8, 6, 5.5, 5.5, hair); if (!q.short) { R(g, 2, 6, 3, 10, hair); R(g, 11, 6, 3, 10, hair); }
-  if (q.prince) { R(g, 4, 11, 8, 12, q.dress); R(g, 5, 11, 2, 5, '#f8d0b0'); R(g, 9, 11, 2, 5, '#f8d0b0'); R(g, 4, 21, 3, 3, '#3a2a1a'); R(g, 9, 21, 3, 3, '#3a2a1a'); R(g, 3, 13, 10, 2, '#ffd23a'); }
+  if (q.prince) { R(g, 4, 11, 8, 12, q.dress); R(g, 5, 11, 2, 5, skin); R(g, 9, 11, 2, 5, skin); R(g, 4, 21, 3, 3, '#3a2a1a'); R(g, 9, 21, 3, 3, '#3a2a1a'); R(g, 3, 13, 10, 2, '#ffd23a'); }
   else { P(g, [2, 23, 14, 23, 11, 11, 5, 11], q.dress); R(g, 3, 21, 10, 2, '#ffffff88'); E(g, 8, 15, 1.5, 1.5, '#ffd23a'); }
-  R(g, 5, 4, 6, 6, '#f8d0b0');
-  R(g, 6, 6, 1, 1, '#2a3a2a'); R(g, 9, 6, 1, 1, '#2a3a2a'); R(g, 7, 8, 2, 1, '#d04060'); R(g, 5, 7, 1, 1, '#e09070'); R(g, 10, 7, 1, 1, '#e09070');
+  R(g, 5, 4, 6, 6, skin);
+  R(g, 6, 6, 1, 1, eyes); R(g, 9, 6, 1, 1, eyes); R(g, 7, 8, 2, 1, '#d04060'); R(g, 5, 7, 1, 1, '#e09070'); R(g, 10, 7, 1, 1, '#e09070');
   R(g, 5, 3, 6, 2, hair);
-  if (q.glasses) for (const x of [5, 8]) { const f = '#9a5a3a'; R(g, x, 5, 3, 1, f); R(g, x, 7, 3, 1, f); R(g, x, 5, 1, 3, f); R(g, x + 2, 5, 1, 3, f); }
   if (q.prince) { R(g, 5, 1, 6, 2, '#ffcf3a'); R(g, 5, 0, 1, 1, '#ffcf3a'); R(g, 10, 0, 1, 1, '#ffcf3a'); }
   else { R(g, 6, 1, 4, 2, '#cfd8ff'); R(g, 7, 0, 2, 1, '#cfd8ff'); }
 }
@@ -421,7 +420,7 @@ export function rotSprite(key, src, a, flipY) {
 export function applyHeroSprites(ch) {
   for (const k in S) delete S[k];
   Object.assign(S, BASE);
-  const sk = SKINS[save.skin]; buildHero(sk && sk.look ? { ...ch.look, ...sk.look } : ch.look); // Trading Post skin
+  const sk = SKINS[save.skin]; buildHero(sk && sk.look ? { ...ch.look, ...sk.look } : ch.look); // Armoury skin
   const r = ch.royals;
   add('queen', 20, 30, (g) => queen(g, r.queen));
   if (r.princesses[0]) add('princess', 16, 24, (g) => princess(g, r.princesses[0])); else emoji('princess', r.keeper || '🌷', 20, 22);

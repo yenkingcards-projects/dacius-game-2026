@@ -1,5 +1,5 @@
 // The holiday merchant in the garden: his cart, the event portal beside it, and his menu (season pass + wares).
-// Shown only while an event is on (holidays.js). CARTS[holiday id] draws the cart; his sprite is `vendor_<holiday id>` in sprites.js.
+// Shown only while an event is on (holidays.js). CARTS[holiday id] draws the cart; he stands beside it at VENDOR; his sprite is `vendor_<holiday id>` in sprites.js.
 import { HOLIDAYS, progress, passLevel, unclaimed, claimAll, daysLeft, dealOfDay, price, buy, owned, TIER_XP } from './holidays.js';
 import { WEAPONS, traits } from './weapons.js';
 import { SKINS } from './shop.js';
@@ -11,7 +11,7 @@ import { spr } from './sprites.js';
 import { text as itext, drawIcon } from './icons.js';
 import { TAU } from './util.js';
 
-export const CART = { x: 628, y: 224 }, GATE = { x: 695, y: 224 };
+export const CART = { x: 632, y: 224 }, VENDOR = { x: 597, y: 233 }, GATE = { x: 695, y: 224 };
 
 // What a reward looks like in the menu
 function face(id, r) {
@@ -56,19 +56,24 @@ const CARTS = {
     const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
     r(-30, 2, 60, 5, '#0003');
     for (const s of [-27, 24]) for (let k = 0; k < 10; k++) r(s, -38 + k * 4, 3, 4, k % 2 ? '#e03c32' : '#fbf6ea'); // candy-cane posts
-    spr(ctx, 'vendor_christmas', x + 2, y - 6 + Math.sin(t * 1.6) * 0.8, Math.floor(t * 3) % 4);
+    r(-24, -38, 48, 24, '#3a2014'); for (let k = 1; k < 6; k++) r(-24 + k * 8, -38, 1, 24, '#2a1610'); r(-24, -26, 48, 2, '#8a5a32'); // back wall and shelf
+    for (let k = 0; k < 6; k++) { const c = ['#e03c32', '#2c9a4a', '#ffd24c', '#5ab4ff'][k % 4]; r(-21 + k * 8, -31, 5, 5, c); r(-19 + k * 8, -31, 1, 5, '#fbf6ea'); }
     r(-29, -15, 58, 14, '#6a3a20'); r(-29, -15, 58, 3, '#a8703c'); r(-29, -12, 58, 1, '#4a2614'); for (let k = 0; k < 5; k++) r(-22 + k * 11, -11, 1, 9, '#4a2614');
     for (let k = 0; k < 7; k++) { r(-29 + k * 9, -17, 5, 2, '#ffffff'); r(-27 + k * 9, -15, 2, 1 + (k % 3), '#ffffff'); } // snow on the counter
     for (const s of [-19, 17]) { ctx.fillStyle = '#2a1810'; ctx.beginPath(); ctx.arc(x + s, y + 1, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8901e'; ctx.beginPath(); ctx.arc(x + s, y + 1, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#2a1810'; ctx.fillRect(x + s - 4, y, 8, 2); ctx.fillRect(x + s - 1, y - 3, 2, 8); }
     for (let k = 0; k < 8; k++) { const c = k % 2 ? '#fbf6ea' : '#d02a2a'; r(-32 + k * 8, -48, 8, 8, c); r(-32 + k * 8, -40, 8, 3, k % 2 ? '#d5cdc4' : '#8a1418'); r(-31 + k * 8, -37, 6, 1, k % 2 ? '#d5cdc4' : '#8a1418'); }
     r(-32, -51, 64, 3, '#ffffff'); r(-28, -53, 22, 2, '#ffffff'); r(4, -53, 20, 2, '#ffffff'); r(-32, -49, 64, 1, '#c8dcf0');
     for (let k = 0; k < 9; k++) { const on = Math.sin(t * 4 + k * 1.7) > -0.2, c = ['#ff5a4a', '#ffd24c', '#6ad86a', '#5ab4ff'][k % 4]; r(-28 + k * 7, -35 + (k % 2) * 2, 2, 3, on ? c : '#4a3a3a'); if (on) { ctx.globalAlpha = 0.25; r(-29 + k * 7, -36 + (k % 2) * 2, 4, 5, c); ctx.globalAlpha = 1; } }
-    drawIcon(ctx, '🎁', x - 20, y - 14, 13); drawIcon(ctx, '🔔', x + 21, y - 14, 12); drawIcon(ctx, '🎄', x - 35, y + 4, 20); drawIcon(ctx, '🎁', x + 33, y + 5, 12);
+    drawIcon(ctx, '🎁', x - 20, y - 14, 13); drawIcon(ctx, '🔔', x + 21, y - 14, 12); drawIcon(ctx, '🎄', x, y - 16, 18);
   },
 };
 export function drawCart(ctx, id, t) {
   const { x, y } = CART, b = Math.sin(t * 3); CARTS[id](ctx, x, y, t);
   ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.fillStyle = '#ffe07a'; ctx.strokeText('HOLIDAY CART', x, y - 57 + b); itext(ctx, 'HOLIDAY CART', x, y - 57 + b);
+}
+export function drawVendor(ctx, id, t) {
+  const { x, y } = VENDOR; ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y, 13, 4, 0, 0, TAU); ctx.fill();
+  spr(ctx, 'vendor_' + id, x, y + Math.sin(t * 1.6) * 0.8, Math.floor(t * 3) % 4);
 }
 // The event portal: an arch in the holiday's colours
 export function drawGate(ctx, id, t) {

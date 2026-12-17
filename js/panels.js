@@ -136,7 +136,7 @@ export function kitchen() {
   });
 }
 
-// Armoury
+// Armoury (the armour stand): upgrades, main weapons and looks (armour skins, costumes). Resolves true if the skin changed.
 const ONCE = { luck: '4 cards on level-up', revive: 'Get back up once per run', blessing: '4 blessings to pick from' };
 // "+12 max HP per rank" at rank 2 of 5 -> "+24 → +36", "max HP"
 function rankUp(u, r) {
@@ -147,6 +147,7 @@ function rankUp(u, r) {
 }
 export function armoury() {
   return new Promise((res) => {
+    let changed = false;
     const weapons = () => heroWeapons().filter((id) => !WEAPONS[id].shop || weaponOpen(save, id)).map((id) => {
       const w = WEAPONS[id], own = weaponOpen(save, id), gold = !!save.gold[id], pr = save.prestige > 0;
       const it = { id, icon: w.icon, name: (gold ? 'Golden ' : '') + w.name, col: gold ? '#ffcf4a' : w.color, gold, full: w.desc, body: tags(traits(w)), own: own && (gold || !pr) };
@@ -162,19 +163,6 @@ export function armoury() {
         body: `<p class="abig ${u.max === 1 ? 'once' : ''}">${t.big}</p>${t.sub ? `<p class="asub">${t.sub}</p>` : ''}${pips}`,
         btns: max ? [] : [{ label: `${u.max > 1 ? 'Upgrade' : 'Buy'} 🐲 ${cost}`, off: need(cost), go: () => buyUpgrade(u.id) }] };
     });
-    shelf({ title: 'Armoury', chipText: () => `🐲 ${save.scales}`, onClose: res, tabs: { up: { label: '🛡️ Upgrades', list: upgrades }, wp: { label: '⚔️ Weapons', list: weapons } } });
-  });
-}
-
-// Trading Post: swap your currency (dragon scales, sealed boxes…) for skins and weapons. Resolves true if the skin changed.
-export function tradingPost() {
-  return new Promise((res) => {
-    let changed = false;
-    const weapons = () => SHOP_WEAPONS.map((id) => {
-      const w = WEAPONS[id], own = !!save.weapons[id], cost = w.shop.cost;
-      return { id, icon: w.icon, name: w.name, col: w.color, own, foot: `🐲 ${cost}`, state: 'Owned', full: w.desc, body: tags(traits(w)),
-        btns: own ? [] : [{ label: `Buy 🐲 ${cost}`, off: need(cost), big: true, go: () => { if (save.scales < cost) return false; save.scales -= cost; save.weapons[id] = true; persist(); return true; } }] };
-    });
     const looks = () => Object.entries(SKINS).filter(([id, k]) => (k.holiday ? ownsHoliday('skins', id) : k.from ? k.from !== CH.id : !k.hero || k.hero === CH.id)).map(([id, k]) => {
       const own = id === 'default' || !!k.holiday || !!save.skins[id], on = (save.skin || 'default') === id, L = k.look || CH.look, lend = k.from && WEAPONS[CHARACTERS[k.from].weapons[0]];
       const wear = () => { save.skin = id; changed = true; persist(); return true; };
@@ -184,13 +172,25 @@ export function tradingPost() {
       if (k.story) return { ...it, dim: true, state: 'Finish the story' };
       return { ...it, btns: [{ label: `Buy 🐲 ${k.cost}`, off: need(k.cost), big: true, go: () => { if (save.scales < k.cost) return false; save.scales -= k.cost; save.skins[id] = true; return wear(); } }] };
     });
+    shelf({ title: 'Armoury', chipText: () => `🐲 ${save.scales}`, onClose: () => res(changed), tabs: { up: { label: '🛡️ Upgrades', list: upgrades }, wp: { label: '⚔️ Weapons', list: weapons }, looks: { label: '🎨 Looks', list: looks } } });
+  });
+}
+
+// Trading Post: swap your currency (dragon scales, sealed boxes…) for weapons and ingredients.
+export function tradingPost() {
+  return new Promise((res) => {
+    const weapons = () => SHOP_WEAPONS.map((id) => {
+      const w = WEAPONS[id], own = !!save.weapons[id], cost = w.shop.cost;
+      return { id, icon: w.icon, name: w.name, col: w.color, own, foot: `🐲 ${cost}`, state: 'Owned', full: w.desc, body: tags(traits(w)),
+        btns: own ? [] : [{ label: `Buy 🐲 ${cost}`, off: need(cost), big: true, go: () => { if (save.scales < cost) return false; save.scales -= cost; save.weapons[id] = true; persist(); return true; } }] };
+    });
     const market = () => Object.entries(INGREDIENTS).map(([id, g]) => {
       const [sp, bp] = PRICE[g.rar], have = save.pantry[id] || 0;
       return { id, icon: g.icon, name: g.name, col: RARITY[g.rar].color, foot: `×${have}`, body: `<p class="abig">×${have}</p><p class="asub">${RARITY[g.rar].name}</p>`,
         btns: [...(bp ? [{ label: `Buy 🐲 ${bp}`, off: need(bp), go: () => buyIng(id) }] : []), { label: `Sell +${sp}`, off: have ? '' : 'None to sell', alt: !!bp, go: () => sellIng(id) }] };
     });
-    shelf({ title: 'Trading Post', chipText: () => `🐲 ${save.scales}`, onClose: () => res(changed),
-      tabs: { wp: { label: '⚔️ Weapons', list: weapons }, looks: { label: '🎨 Looks', list: looks }, food: { label: '🧺 Food', list: market } } });
+    shelf({ title: 'Trading Post', chipText: () => `🐲 ${save.scales}`, onClose: res,
+      tabs: { wp: { label: '⚔️ Weapons', list: weapons }, food: { label: '🧺 Food', list: market } } });
   });
 }
 

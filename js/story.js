@@ -5,7 +5,7 @@
 // Per hero:
 //   chapters[6]: { title, open: lines said the first time you enter that stage, done: lines after its boss falls (stages 1–5) }
 //   finale: lines when the Hell Run is won. epilogue: lines when the Gauntlet is won.
-//   skin: { id, name, icon, desc, look } granted when the story is finished (worn from the Trading Post, this hero only).
+//   skin: { id, name, icon, desc, look } granted when the story is finished (worn from the Armoury, this hero only).
 // Rewards (meta.js settleRun): chapter n pays 3 + 2n currency the first time, the epilogue pays 25, finishing all
 // six chapters gives the story skin and the Legend bonus: +5% damage and +10 max HP for every OTHER hero.
 

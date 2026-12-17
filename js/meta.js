@@ -227,7 +227,7 @@ export function settleRun(r) {
   if (S && r.mode === 'hell') {
     const got = Math.min(6, r.result === 'win' ? 6 : r.level - 1);
     for (let n = sv.ch + 1; n <= got; n++) { out.scales += CH_REWARD(n); out.unlocks.push(`📖 Chapter ${n} done: ${S.chapters[n - 1].title} · ${CH.words.currency.icon} +${CH_REWARD(n)}`); }
-    if (got >= 6 && sv.ch < 6) { save.skins[S.skin.id] = true; out.unlocks.push(`${S.skin.icon} Story skin unlocked: ${S.skin.name} (Trading Post)`, `🏰 Legend: every other hero gets +5% damage and +10 HP`); }
+    if (got >= 6 && sv.ch < 6) { save.skins[S.skin.id] = true; out.unlocks.push(`${S.skin.icon} Story skin unlocked: ${S.skin.name} (Armoury)`, `🏰 Legend: every other hero gets +5% damage and +10 HP`); }
     sv.ch = Math.max(sv.ch, got);
   }
   if (S && r.mode === 'dragons' && r.result === 'win' && !sv.epi) { sv.epi = true; out.scales += EPI_REWARD; out.unlocks.push(`📖 Epilogue done · ${CH.words.currency.icon} +${EPI_REWARD}`); }

@@ -16,7 +16,7 @@ import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.js';
 import { save, persist, persistMeta, tryCode } from './save.js';
 import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, lateClaims } from './holidays.js';
-import { CART, GATE, drawCart, drawGate, merchantMenu } from './merchant.js';
+import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu } from './merchant.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
@@ -61,7 +61,7 @@ function drawCastle(g, t) {
   door(g, 361, 70, 18, 23, '#7a5232', { arch: true, dbl: true, studs: true, frame: '#a8acc4', lamp: 0 });
   for (const x of [354, 384]) { E(g, x + 1, 78, 6 + Math.sin(t * 8 + x), 6, 'rgba(255,200,120,0.25)'); R(g, x, 74, 3, 7, '#3a3a4a'); R(g, x + 1, 75, 1, 4, '#ffcf6a'); }
 }
-const TP = { x: 180, y: 250 }; // Trading Post stall (skins + weapons for currency)
+const TP = { x: 180, y: 250 }; // Trading Post stall (weapons + food for currency)
 function drawStall(ctx, x, y, t) {
   const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
   r(-24, 2, 48, 4, '#0003');
@@ -261,7 +261,7 @@ export class Hub {
       }
     }
     this.event = activeHoliday(); // a holiday event is on: its merchant and portal stand by the card table
-    this.blocks = BLOCK.concat(this.event ? [{ x: CART.x - 30, y: CART.y - 12, w: 60, h: 14 }, { x: GATE.x - 26, y: GATE.y - 8, w: 12, h: 9 }, { x: GATE.x + 14, y: GATE.y - 8, w: 12, h: 9 }] : [], save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
+    this.blocks = BLOCK.concat(this.event ? [{ x: CART.x - 30, y: CART.y - 12, w: 60, h: 14 }, { x: VENDOR.x - 11, y: VENDOR.y - 8, w: 22, h: 9 }, { x: GATE.x - 26, y: GATE.y - 8, w: 12, h: 9 }, { x: GATE.x + 14, y: GATE.y - 8, w: 12, h: 9 }] : [], save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
     this.snow = CH.hub.style === 'castle' || this.event === 'christmas';
     const late = lateClaims(); if (late.length) setTimeout(() => UI.toast(`🎁 ${late.length} event reward${late.length > 1 ? 's' : ''} you forgot: now yours`), 1200);
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
@@ -273,7 +273,7 @@ export class Hub {
       { id: 'queen', x: 588, y: 128, r: 22, label: () => (o.run.blessing ? `Talk to ${UI.QUEEN} · ask her anything` : `Talk to ${UI.QUEEN} · blessing and advice`) },
       { id: 'kitchen', x: 96, y: 86, r: 26, label: () => (o.run.meal ? 'Kitchen (already ate)' : `Cook a pre-run meal (${RECIPES.filter(canCook).length} recipes ready)`) },
       { id: 'recipe', x: 44, y: 86, r: 16, label: () => 'Secret Recipe Box' },
-      { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury (🐲 ${save.scales} scales)` },
+      { id: 'armor', x: 253, y: 104, r: 18, label: () => `Royal Armoury · upgrades, weapons & looks (🐲 ${save.scales} scales)` },
       { id: 'garage', x: 183, y: 120, r: 16, label: () => `Garage trophy shelf (${RELICS.filter((r) => save.relics[r.id]).length}/${RELICS.length} relics)` },
       { id: 'fountain', x: 368, y: 262, r: 18, label: () => 'Hall of Records (Golden Duck Fountain)' },
       { id: 'hell', x: PX('hell'), y: 384, r: 24, label: () => { const n = Math.min(6, storyOf(save).ch + 1), st = STORY[CH.id]; return `🔥 ${CH.modes.hell.toUpperCase()} · ${storyDone(save) ? '📖 story complete' : `📖 next: Chapter ${n}, ${st.chapters[n - 1].title}`}${save.maxHeat ? ` · Tiers: ${save.maxHeat}` : ''}`; } },
@@ -283,13 +283,13 @@ export class Hub {
       { id: 'clash', x: PX('clash'), y: 384, r: 24, label: () => `🏰 BASE CLASH · smash their base, guard yours${save.clashWins ? ` · 🏆 ${save.clashWins}` : ''}` },
       { id: 'dragons', x: PX('dragons'), y: 384, r: 24, label: () => `🐉 ${CH.modes.dragons.toUpperCase()} · three bosses in a row` },
       { id: 'lanes', x: PX('lanes'), y: 384, r: 24, label: () => `🛡️ LANE SIEGE · three lanes, rival heroes, buy cards at base${save.lanesWins ? ` · 🏆 ${save.lanesWins}` : ''}` },
-      { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for skins & weapons` },
+      { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for weapons & food` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
     this.inter.push({ id: 'deck', x: DK.x, y: DK.y + 8, r: 22, label: () => `🃏 Card Table · ${activeDeck() ? `playing ${deckName()}` : 'build a deck for your runs'}` });
     if (this.event) {
       const id = this.event, h = HOLIDAYS[id], pr = progress(id);
-      this.inter.push({ id: 'merchant', x: CART.x, y: CART.y + 10, r: 22, label: () => { const n = unclaimed(id), L = passLevel(id); return `${h.icon} ${h.merchant} · ${n ? `🎁 ${n} reward${n > 1 ? 's' : ''} waiting` : `pass ${L.tier}/${L.max} · ${daysLeft(id)} days left`}`; } });
+      this.inter.push({ id: 'merchant', x: VENDOR.x + 13, y: VENDOR.y + 8, r: 26, label: () => { const n = unclaimed(id), L = passLevel(id); return `${h.icon} ${h.merchant} · ${n ? `🎁 ${n} reward${n > 1 ? 's' : ''} waiting` : `pass ${L.tier}/${L.max} · ${daysLeft(id)} days left`}`; } });
       this.inter.push({ id: h.mode, x: GATE.x, y: GATE.y + 6, r: 18, label: () => `${h.icon} ${h.modeName} · five rooms, five bosses${pr.wins ? ` · 🏆 ${pr.wins}` : pr.best ? ` · best ${pr.best}/5` : ''}` });
     }
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
@@ -344,7 +344,7 @@ export class Hub {
     // flowers
     for (let i = 0; i < count; i++) {
       const s = this.spots[i], f = fl[Math.floor(s.h * fl.length)], x = Math.round(s.x), y = Math.round(s.y);
-      if (this.event && x > CART.x - 40 && y > CART.y - 20 && y < CART.y + 30) continue;
+      if (this.event && x > VENDOR.x - 18 && y > CART.y - 20 && y < CART.y + 30) continue;
       R(g, x, y - 3, 1, 4, '#2f7a24');
       if (f.tall) { R(g, x, y - 8, 1, 6, '#2f7a24'); for (let k = 0; k < 4; k++) R(g, x - 1 + (k % 2) * 2, y - 9 + k, 1, 1, k % 2 ? f.m : f.c); }
       else if (f.big) { E(g, x, y - 5, 3, 3, f.c); E(g, x, y - 5, 1.3, 1.3, f.m); R(g, x - 2, y - 2, 2, 1, '#3a9a2a'); }
@@ -479,13 +479,13 @@ export class Hub {
         }
       } else if (id === 'armor') {
         if (!save.seenArmoury) { await UI.say('casual', 'Bring back dragon scales. The smith upgrades my armour.'); save.seenArmoury = true; persist(); }
-        await armoury();
+        if (await armoury()) applyHeroSprites(CH);
       } else if (id === 'garage') {
         await garage();
       } else if (id === 'deck') {
         await deckBuilder();
       } else if (id === 'trade') {
-        if (await tradingPost()) applyHeroSprites(CH);
+        await tradingPost();
       } else if (id === 'merchant') {
         const h = HOLIDAYS[this.event], pr = progress(this.event), who = 'vendor_' + this.event;
         if (!pr.met) { pr.met = 1; persistMeta(); await UI.say(who, 'I am Zhür. I bring gifts from the far, far North. Play any mode for 🌟 Cheer and 🍬 Candy Canes. My portal pays double.'); } else await UI.say(who, pick(h.lines));
@@ -573,7 +573,7 @@ export class Hub {
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
       { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
       { y: DK.y, d: () => drawCardTable(ctx, DK.x, DK.y, t) },
-      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : []),
+      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : []),
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),
@@ -585,7 +585,7 @@ export class Hub {
     if (save.ducksHeld) bang(626, 92, '#ffcc2a');
     if (!this.o.run.blessing) bang(588, 84, '#ff9ad0');
     if (!this.o.run.meal) bang(96, 26, '#7aff5a');
-    if (this.event && (unclaimed(this.event) || !progress(this.event).met)) bang(CART.x, CART.y - 76, '#ff5a4a');
+    if (this.event && (unclaimed(this.event) || !progress(this.event).met)) bang(VENDOR.x, VENDOR.y - 58, '#ff5a4a');
     if (heroUpgrades().some((u) => up(u.id) < u.max && save.scales >= u.cost(up(u.id)))) bang(253, 62, '#3affc0');
     // butterflies & bees
     for (const f of this.flies) {
