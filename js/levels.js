@@ -18,6 +18,12 @@ export const ET = {
   xginger: { hp: 30, spd: 36, dmg: 11, r: 6, xp: 3, spr: 'xginger', lunge: 1 }, // gingerbread man,
   xsnow: { hp: 42, spd: 24, dmg: 10, r: 7, xp: 4, spr: 'xsnow', shoot: 3.2 },  // snowman that throws,
   xbear: { hp: 240, spd: 30, dmg: 19, r: 11, xp: 18, spr: 'xbear', lunge: 1 },  // and a giant toy bear
+  // the other events' lairs (partylairs.js): a small one, one that leaps, a flier that shoots, a giant
+  vike: { hp: 15, spd: 50, dmg: 8, r: 5, xp: 1.5, spr: 'vike' }, vcake: { hp: 30, spd: 37, dmg: 11, r: 6, xp: 3, spr: 'vcake', lunge: 1 }, vraven: { hp: 24, spd: 52, dmg: 9, r: 6, xp: 3.5, spr: 'vraven', fly: 12, shoot: 3.6 }, vtroll: { hp: 250, spd: 29, dmg: 19, r: 11, xp: 18, spr: 'vtroll', lunge: 1 },
+  lvbug: { hp: 13, spd: 54, dmg: 8, r: 5, xp: 1.5, spr: 'lvbug' }, lvrose: { hp: 31, spd: 36, dmg: 11, r: 6, xp: 3, spr: 'lvrose', lunge: 1 }, lvcherub: { hp: 26, spd: 46, dmg: 9, r: 6, xp: 3.5, spr: 'lvcherub', fly: 11, shoot: 3.4 }, lvthorn: { hp: 260, spd: 27, dmg: 19, r: 11, xp: 18, spr: 'lvthorn', lunge: 1 },
+  irlep: { hp: 13, spd: 56, dmg: 8, r: 5, xp: 1.5, spr: 'irlep' }, irmallow: { hp: 32, spd: 36, dmg: 11, r: 6, xp: 3, spr: 'irmallow', lunge: 1 }, ircoin: { hp: 25, spd: 50, dmg: 9, r: 6, xp: 3.5, spr: 'ircoin', fly: 11, shoot: 3.4 }, irstone: { hp: 280, spd: 25, dmg: 20, r: 11, xp: 18, spr: 'irstone', lunge: 1 },
+  fgnome: { hp: 14, spd: 51, dmg: 8, r: 5, xp: 1.5, spr: 'fgnome' }, fshroom: { hp: 40, spd: 25, dmg: 10, r: 7, xp: 4, spr: 'fshroom', shoot: 3.2 }, fbook: { hp: 25, spd: 50, dmg: 9, r: 6, xp: 3.5, spr: 'fbook', fly: 12, shoot: 4 }, ftroll: { hp: 250, spd: 29, dmg: 19, r: 11, xp: 18, spr: 'ftroll', lunge: 1 },
+  hhench: { hp: 16, spd: 53, dmg: 9, r: 5, xp: 1.5, spr: 'hhench' }, hgoat: { hp: 33, spd: 44, dmg: 12, r: 7, xp: 3, spr: 'hgoat', lunge: 1 }, hletter: { hp: 26, spd: 52, dmg: 10, r: 6, xp: 3.5, spr: 'hletter', fly: 12, shoot: 3.2 }, hogre: { hp: 280, spd: 30, dmg: 21, r: 11, xp: 18, spr: 'hogre', lunge: 1 },
   whelp: { hp: 48, spd: 52, dmg: 11, r: 8, xp: 4, spr: 'whelp', fly: 12, shoot: 3.4, scale: 0.06 },
   whelp_frost: { hp: 60, spd: 56, dmg: 12, r: 8, xp: 5, spr: 'whelp_frost', fly: 12, shoot: 2.6, scale: 0.07 },
   whelp_gold: { hp: 80, spd: 60, dmg: 14, r: 8, xp: 6, spr: 'whelp_gold', fly: 12, shoot: 3, scale: 0.08 },

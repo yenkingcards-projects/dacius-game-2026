@@ -22,7 +22,10 @@ import { save, persist } from './save.js';
 import { bountyOn, todayBounty } from './trials.js';
 import { input, consume, clearFlags, mouse } from './input.js';
 import { updateLair, drawLair } from './lair.js';
+import './partylairs.js';
 import { SPEC as HSPEC, ULT as HULT, GAD as HGAD } from './holidayfx.js';
+import './partyfx.js';
+import { startFx, killFx, lairFx } from './eventfx.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
 import { SKINS } from './shop.js';
 import { HOLIDAYS, activeHoliday, GEAR_BONUS, HUSTLE } from './holidays.js';
@@ -88,7 +91,7 @@ function grip(sh, px, py, a, t0, t1, n = 0) {
   return best;
 }
 // Laser sword: silver hilt with grip rings and emitter, a long glowing blade with a white core. len = blade length
-function drawSaber(ctx, x, y, a, col, len, trail, steel, candy) {
+function drawSaber(ctx, x, y, a, col, len, trail, steel, candy, kind) {
   const c = Math.cos(a), s = Math.sin(a), h0 = 4, h1 = 7, tx = x + c * (h1 + len), ty = y + s * (h1 + len);
   if (trail) { // swing arc
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col; ctx.globalAlpha = 0.22;
@@ -101,6 +104,15 @@ function drawSaber(ctx, x, y, a, col, len, trail, steel, candy) {
     ctx.lineCap = 'round'; bar(6.5, '#140404', -h0, L); hook(6.5, '#140404', 0, 1); ctx.lineCap = 'butt'; bar(4.5, '#fbf6ea', -h0, L); hook(4.5, '#fbf6ea', 0, 1);
     for (let t = -h0; t < L; t += 7) bar(4.5, '#e03c32', t, Math.min(L, t + 3.5)); for (let k = 0; k < 3; k++) hook(4.5, '#e03c32', k / 3, k / 3 + 0.17);
     bar(1, '#ffffffaa', 0, L - 2); return;
+  }
+  if (kind) { // event blades (partyweapons.js): a thorny rose stem or a giant makeup brush
+    const L = h1 + len, bar = (w, col2, t0, t1, n = 0) => { ctx.strokeStyle = col2; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x + c * t0 - s * n, y + s * t0 + c * n); ctx.lineTo(x + c * t1 - s * n, y + s * t1 + c * n); ctx.stroke(); }, dot = (t, n, r, col2) => { ctx.fillStyle = col2; ctx.beginPath(); ctx.arc(x + c * t - s * n, y + s * t + c * n, r, 0, TAU); ctx.fill(); };
+    if (kind === 'rose') {
+      bar(5, '#140404', -h0, L); bar(3, '#3f8a4a', -h0, L); bar(1, '#8ae07a', 2, L - 4, -0.8); for (let t = 9; t < L - 8; t += 8) { const n = t % 16 < 8 ? 3 : -3; dot(t, n, 1.8, '#140404'); dot(t, n * 0.9, 1.1, '#8ae07a'); }
+      for (const n of [-4, 4]) { dot(5, n, 3, '#140404'); dot(5, n, 2, '#2c6a3a'); } dot(L, 0, 6.5, '#140404'); dot(L, 0, 5.4, '#e0305a'); dot(L - 1, -1, 3.4, '#ff6a8a'); dot(L, 0, 1.6, '#93202c'); return;
+    }
+    bar(6, '#140404', -h0, L - 13); bar(4, '#2a2432', -h0, L - 20); bar(1, '#6a5a7a', 0, L - 21, -1); bar(8, '#140404', L - 21, L - 11); bar(6, '#ffd24c', L - 20, L - 12); bar(1.4, '#fff3b0', L - 20, L - 12, -2);
+    dot(L - 6, 0, 8.4, '#140404'); dot(L + 1, 0, 5.6, '#140404'); dot(L - 6, 0, 7.2, '#f3c596'); dot(L - 1, 0, 6, col); dot(L + 1, 0, 4.4, '#ffc0e0'); return;
   }
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#140404'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - c * h0, y - s * h0); ctx.lineTo(x + c * h1, y + s * h1); ctx.stroke();
@@ -124,7 +136,11 @@ function drawSaber(ctx, x, y, a, col, len, trail, steel, candy) {
 }
 let hammerImg = null;
 let bellImg = null;
-function drawHammer(ctx, x, y, a, bell) {
+function drawHammer(ctx, x, y, a, bell, stick) {
+  if (stick) { // Grandpa's Shillelagh: a knobbly blackthorn club
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); const e = (ex, ey, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, 0, TAU); ctx.fill(); };
+    ctx.fillStyle = '#140404'; ctx.beginPath(); [[-4, -3], [16, -4], [18, 5], [-4, 3]].forEach(([u, v]) => ctx.lineTo(u, v)); ctx.fill(); e(22, 0, 9.5, 8.5, '#140404'); ctx.fillStyle = '#7a4a28'; ctx.fillRect(-3, -2, 21, 4); e(22, 0, 8.2, 7.2, '#8a5a32'); e(20, -2.5, 5, 3, '#c8905a'); e(26, 3, 2.4, 2, '#5a3420'); e(18, 4, 2, 1.6, '#5a3420'); e(9, -3, 2.2, 2, '#8a5a32'); e(4, 3, 1.8, 1.6, '#5a3420'); ctx.fillStyle = '#5cc44c'; ctx.fillRect(-2, -3, 4, 6); ctx.fillStyle = '#2c7d3e'; ctx.fillRect(1, -3, 1, 6); ctx.restore(); return;
+  }
   if (bell) {
     if (!bellImg) { bellImg = cv(34, 26); const g = bellImg.getContext('2d'), r = (a1, b, w, h, c) => { g.fillStyle = c; g.fillRect(a1, b, w, h); }; r(0, 11, 18, 4, '#140404'); r(1, 12, 16, 2, '#a8703c'); for (let k = 2; k < 16; k += 5) r(k, 12, 2, 2, '#e03c32');
       const p = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([u, v]) => g.lineTo(u, v)); g.fill(); }; p([[13, 8], [19, 6], [28, 0], [31, 0], [31, 26], [28, 26], [19, 20], [13, 18]], '#140404'); p([[14, 9], [20, 7], [28, 2], [29, 2], [29, 24], [28, 24], [20, 19], [14, 17]], '#ffd24c'); p([[14, 9], [20, 7], [28, 2], [28, 6], [20, 11], [14, 12]], '#fff0a0'); p([[14, 15], [20, 16], [28, 21], [28, 24], [20, 19], [14, 17]], '#cf9022'); r(28, 1, 2, 24, '#cf9022'); r(30, 10, 3, 6, '#140404'); r(30, 11, 2, 4, '#e03c32'); r(17, 5, 3, 5, '#e03c32'); r(17, 16, 3, 5, '#e03c32'); }
@@ -160,7 +176,7 @@ export class Game {
     this.levels = (this.mode === 'arena' ? arenaRun() : MODES[this.mode].levels).map((L, i) => ({ ...L, name: ((CH.levelNames || {})[this.mode] || [])[i] || L.name }));
     this.owned = {}; this.w = { ducks: 0, flamers: 0, pound: 0, rockets: 0, grenade: 0, aura: 0, lightning: 0, laugh: 0, noscope: 0, cards: 0 };
     this.mod = { dmgDealt: 1, dmgTaken: 1, spawnMul: 1, xpMul: 1, duckRate: 1, eliteMul: 1, haste: 1, hpMul: 1, meteor: false, chests: false };
-    this.slow = 1; this.extraDucks = 0; this.duckBonus = 0; this.orbs = [];
+    startFx(); this.slow = 1; this.extraDucks = 0; this.duckBonus = 0; this.orbs = [];
     this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,
@@ -410,7 +426,7 @@ export class Game {
       await new Promise((r) => setTimeout(r, 1400));
       await UI.sayAll(chap.open); save.seenCh[i] = true; persist();
     }
-    UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.lair ? `🎄 ROOM ${i + 1}: ${L.name.toUpperCase()}` : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
+    UI.banner(L.golden ? 'GOLDEN CHASE' : L.lanes ? '🛡️ LANE SIEGE' : L.clash ? '🏰 BASE CLASH' : L.lair ? `${L.icon || '🎄'} ROOM ${i + 1}: ${L.name.toUpperCase()}` : L.arena || L.duel ? `DUEL ${i + 1}: ${L.name.toUpperCase()}` : `LEVEL ${i + 1}: ${L.name.toUpperCase()}`, chap ? `📖 Chapter ${i + 1}: ${chap.title} · ${sub}` : sub, 2800);
     if (i === 0 && !save.seenStairs) { setTimeout(() => UI.toast('⛰️ High ground: +25% damage'), 6500); save.seenStairs = true; }
     if (i === 0 && !save.seenRunTip) {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Hit the big button.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
@@ -419,8 +435,8 @@ export class Game {
     if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `I ${WEAPONS[this.weapon].spec.name} · P ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
     if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
     if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
-    if (i === 0 && this.gear) setTimeout(() => UI.toast(`🎅 Holiday gear: +${Math.round(this.gear * 100)}% damage ${this.gearLair ? 'here' : 'to bosses'}`), 5500);
-    if (i === 0 && this.hustle) setTimeout(() => UI.toast('🧝 Elf hustle: faster feet, dash and special'), this.gear ? 8000 : 5500);
+    if (i === 0 && this.gear) setTimeout(() => UI.toast(`${HOLIDAYS[activeHoliday()].icon} Holiday gear: +${Math.round(this.gear * 100)}% damage ${this.gearLair ? 'here' : 'to bosses'}`), 5500);
+    if (i === 0 && this.hustle) setTimeout(() => UI.toast(`${SKINS[save.skin].icon} ${SKINS[save.skin].name}: faster feet, dash and special`), this.gear ? 8000 : 5500);
     const mods = modOffer(this, 2), m = save.autoPick ? pick(mods) : await UI.chooseCard({ title: 'Pick Your Poison', cards: mods });
     if (m) { await this.take(m); if (save.autoPick) UI.toast(`🃏 ${m.icon} ${m.name}`); }
     this.busy = false;
@@ -1263,6 +1279,7 @@ export class Game {
       if (e.burnT > 0) d *= 1 + p.burnBonus + (this.bonus('fire', 3) ? 0.25 : 0);
       if (e.boss || e.type.startsWith('whelp')) d *= p.dragonDmg;
       if (this.gear && (e.boss || this.gearLair)) d *= 1 + this.gear; // holiday gear
+      if (e.glam > this.time) d *= 1.3; // painted by the Royal Makeup Brush
       if (this.bonus('wrath', 9) && p.hp < p.maxHp * 0.35) d *= 1.6;
       if (p.perfectT > this.time) d *= 1.5;
       const hacked = e.hacked > this.time;
@@ -1305,7 +1322,7 @@ export class Game {
       if (this.ult >= 100) { sfx.infinite(); UI.toast(`${WEAPONS[this.weapon].ult.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
-    sfx.kill();
+    sfx.kill(); if (!e.prop) killFx(this, e);
     if (e.champ) { this.dropXp(e.x, e.y, e.xp); return champDown(this, e); }
     if (e.prop) return e.ln ? lanesProp(this, e) : e.clash ? clashProp(this, e) : e.root ? stageProp(this, e) : arenaProp(this, e);
     if (e.shadow) { this.dropXp(e.x, e.y, e.xp); return shadowDown(this, e); }
@@ -2117,7 +2134,7 @@ export class Game {
           const dx = e.x - b.x, dy = e.y - e.hy - b.y;
           if (dx * dx + dy * dy > (e.r + 3) ** 2) return;
           let dm = b.dmg, fc = b.crit, six = false;
-          if (b.dice) { const r = 1 + ((Math.random() * 6) | 0); dm *= r / 3.5; six = r === 6; if (six) { fc = true; this.text(e.x, e.y - e.hy - 14, 0, '#ffe07a', true, '🎲 6!'); } }
+          if (b.dice) { const r = 1 + ((Math.random() * 6) | 0); dm *= r / 3.5; six = r === 6; if (six) { fc = true; this.text(e.x, e.y - e.hy - 14, 0, '#ffe07a', true, this.wpn.holiday === 'irish' ? '🍀 LUCKY!' : '🎲 6!'); } }
           this._bulletKill = true;
           this.hurt(e, dm, { canCrit: true, forceCrit: fc, kb: 25 * p.kbMul, kbA: Math.atan2(b.vy, b.vx) });
           this._bulletKill = false;
@@ -2414,6 +2431,7 @@ export class Game {
     ctx.globalAlpha = 1;
     if (ev) { const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t); }
     ctx.restore();
+    if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
     // screen overlays
     if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${0.1 + Math.sin(t * 10) * 0.04})`; ctx.fillRect(0, 0, W, H); }
@@ -2559,7 +2577,7 @@ export class Game {
       const a = p.spin > 0 ? this.time * 30 : k > 0 ? lerp(to, from, k) : lerp(rest, base, 0.35), r = k > 0 ? 1 : 0.6;
       const h = [near[0] + Math.cos(a) * 8 * r, near[1] + 7 + Math.sin(a) * 6 * r + sway], ho = hang(off, -fs);
       arm(off, ho, -fs); arm(near, h, fs); caps(); hand(ho);
-      drawSaber(ctx, h[0], h[1], a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel, this.wpn.candy);
+      drawSaber(ctx, h[0], h[1], a, this.bladeCol(), (p.fin && k > 0 ? 36 : 30) * (this.wpn.len || 30) / 30, k > 0.15 && p.spin <= 0 ? [to, lerp(to, from, k)] : null, this.wpn.steel, this.wpn.candy, this.wpn.rose ? 'rose' : this.wpn.brush ? 'brush' : null);
       hand(h);
     } else if (dw === 'scissors') {
       const a = this.target || this.ultFx ? p.aim : flip ? Math.PI : 0, open = p.punch > 0 ? 0.08 : 0.45, ext = p.punch > 0 ? 9 : 5;
@@ -2634,12 +2652,14 @@ export class Game {
       const ha = p.mv ? (flip ? -2.4 : -0.7) : p.windT > 0 ? lerp(idle, raised, wk) : lerp(idle, p.aim, k);
       const hx = p.x + Math.cos(ha) * 2, hy2 = hy - 10 + Math.sin(ha) * 2 + sway * 0.5; // the grip circles the chest
       const lo = grip(off, hx, hy2, ha, 0, 4), hi = grip(near, hx, hy2, ha, 5, 11);
-      arm(off, lo, -fs); arm(near, hi, fs); caps(); drawHammer(ctx, hx, hy2, ha, this.wpn.bell); hand(lo); hand(hi);
+      arm(off, lo, -fs); arm(near, hi, fs); caps(); drawHammer(ctx, hx, hy2, ha, this.wpn.bell, this.wpn.stick); hand(lo); hand(hi);
     } else { // two-handed gun: back hand on the drum, front hand under the barrels
       const a = p.aim, L = (this.wpn.gun && this.wpn.gun.len) || 1, ys = Math.cos(a) < 0 ? -1 : 1, kick = p.muzzle > 0 ? 1 : 0;
       const gx = p.x + 4 * fs - Math.cos(a) * kick, gy = hy - 11 - Math.sin(a) * kick;
       const rear = grip(off, gx, gy, a, -4 * L, 0, 4.5 * ys), front = grip(near, gx, gy, a, 4 * L, 10 * L, 3.5 * ys);
       arm(off, rear, -fs); arm(near, front, fs); caps();
+      if (this.wpn.mega) { const f = this.time * 14; for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.5; ctx.fillStyle = i % 2 ? '#ff7a1a' : '#ffcf4a'; const q = 4 + i * 6, w = 3 + Math.sin(f + i * 2) * 2; ctx.fillRect(gx + Math.cos(a) * q - w / 2, gy + Math.sin(a) * q - 9 - w - (f * 2 + i * 3) % 5, w, w + 3); } ctx.globalAlpha = 1; } // always a little bit on fire
+      if (this.wpn.five) { for (const o of [-2, 2, -1, 1]) drawGun(ctx, gx - Math.sin(a) * o * 4.5, gy + Math.cos(a) * o * 4.5, a + o * 0.17, p.muzzle > 0, this.gunLook()); } // the other four
       drawGun(ctx, gx, gy, a, p.muzzle > 0, this.gunLook());
       hand(rear); hand(front);
     }

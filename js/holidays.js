@@ -1,6 +1,7 @@
 // Holiday events: when they run, the season pass, the holiday merchant's stock and your progress. Data + rules, no drawing.
 // Nothing has to be switched on or off: an event opens and closes by the date on the player's device, every year.
-// Test any date with ?debug&holiday=christmas (forces it on) or ?debug&holiday=off.
+// Test any date with ?debug&holiday=christmas (forces it on) or ?debug&holiday=off, plus &variant=0|1 for an event's two versions.
+// Christmas is below; the other five (Twobeard, Love, Irish, Queen, Dacius) are in calendar.js, each with two versions (`vars`) that alternate years.
 //
 // HOLIDAYS[id]: name, icon, from/to [month, day] (both days included; may run over New Year), theme col,
 //   xp / cash { name, icon } (pass XP and the merchant's money), mode (the event portal's MODES key), modeName,
@@ -9,13 +10,15 @@
 // Progress is shared by every hero (save.js `meta.hol`). What you unlock is yours for good (`meta.holOwn`), event or not.
 // The rest of an event is tagged with its id: cards (holidaycards.js `holiday`), weapons (weapons.js), skins (shop.js).
 import { save, persist, meta, persistMeta } from './save.js';
+import { EVENTS } from './calendar.js';
 
 export const HOLIDAYS = {
   christmas: {
     name: 'Merry Duckmas', icon: '🎄', from: [12, 10], to: [12, 31], col: '#e03c32', col2: '#2c9a4a',
     xp: { name: 'Cheer', icon: '🌟' }, cash: { name: 'Candy Canes', icon: '🍬' },
-    mode: 'yule', modeName: 'CHRISTMAS LAIR', lair: 'Christmas Lair',
-    merchant: 'Zhür, Agent of the North',
+    mode: 'yule', modeName: 'CHRISTMAS LAIR', lair: 'Christmas Lair', won: 'Christmas Is Saved!', fx: 'snow', sub: 'Five rooms, five bosses',
+    merchant: 'Zhür, Agent of the North', label: 'HOLIDAY CART', mini: '#0a2a1a',
+    hi: 'I am Zhür. I bring gifts from the far, far North. Play any mode for 🌟 Cheer and 🍬 Candy Canes. My portal pays double.',
     pass: [
       { cash: 25 }, { ducks: 5 }, { weapon: 'snowcannon' }, { scales: 15 }, { skin: 'santa' },
       { cash: 40 }, { ing: ['steak', 3] }, { weapon: 'ornaments' }, { scales: 25 }, { cash: 60 },
@@ -40,6 +43,7 @@ export const HOLIDAYS = {
       'There is a duck within every snowflake. Look closer. Closer. No.',
     ],
   },
+  ...EVENTS,
 };
 
 // ── holiday gear: the event's weapons (weapons.js `holiday`) and its outfits (shop.js `gear`) ──
@@ -53,19 +57,25 @@ export const gearLine = (id, kind = 'hit') => kind === 'hustle'
   : `Event bonus: +${Math.round(GEAR_BONUS * 100)}% damage in the ${HOLIDAYS[id].lair} and to every boss while ${HOLIDAYS[id].name} is on.`;
 
 // ── the calendar ──
-const DAY = 864e5, q = new URLSearchParams(location.search), force = q.has('debug') ? q.get('holiday') : null;
+const DAY = 864e5, q = new URLSearchParams(location.search), force = q.has('debug') ? q.get('holiday') : null, forceV = q.has('debug') && q.has('variant') ? +q.get('variant') : null;
 // The season a date falls in: { on, y (the year it starts in), end } for one holiday.
 export function season(id, now = new Date()) {
   const h = HOLIDAYS[id], at = (y, [m, d], plus = 0) => new Date(y, m - 1, d + plus).getTime(), t = now.getTime();
   const wrap = h.to[0] * 100 + h.to[1] < h.from[0] * 100 + h.from[1];
   for (const y of [now.getFullYear(), now.getFullYear() - 1]) {
     const a = at(y, h.from), b = at(y + (wrap ? 1 : 0), h.to, 1); // ends at midnight after the last day
-    if (t >= a && t < b) return { on: force !== 'off', y, end: b };
+    if (t >= a && t < b) return { on: !force || force === id, y, end: b };
   }
   return force === id ? { on: true, y: now.getFullYear(), end: t + 10 * DAY } : { on: false, y: now.getFullYear(), end: 0 };
 }
+// Which of an event's two versions this year gets: 0 in odd years, 1 in even ones.
+export const variantOf = (id, y = season(id).y) => (HOLIDAYS[id].vars ? forceV ?? (y + 1) % 2 : 0);
+export function dress(id) { const h = HOLIDAYS[id], v = variantOf(id); if (h.vars && h.v !== v) Object.assign(h, h.vars[v], { v }); return h; } // lays this year's version over the event
+for (const id in HOLIDAYS) dress(id);
 export const holidayOn = (id) => !!HOLIDAYS[id] && season(id).on;
-export const activeHoliday = () => Object.keys(HOLIDAYS).find(holidayOn) || null;
+export const activeHoliday = () => { const id = Object.keys(HOLIDAYS).find(holidayOn) || null; if (id) dress(id); return id; };
+// Is this card / weapon / skin (anything with `holiday`, and maybe `v`) in play today?
+export const inSeason = (c) => !c.holiday || (holidayOn(c.holiday) && (c.v === undefined || c.v === dress(c.holiday).v));
 export const daysLeft = (id) => Math.max(1, Math.ceil((season(id).end - Date.now()) / DAY));
 
 // ── progress (shared by all heroes) ──
@@ -130,8 +140,8 @@ export function settleHoliday(r, out) {
   const h = HOLIDAYS[id], p = progress(id), own = r.mode === h.mode, day = new Date().toDateString(), win = r.result === 'win';
   if (r.result === 'quit' && r.kills < 30) return;
   const first = p.day !== day, before = passLevel(id).tier, k = Math.min(1500, r.kills), bosses = r.dragons || 0;
-  const xp = Math.round((20 + k / 8 + Math.min(r.level, 12) * 12 + bosses * 20 + (win ? 60 : 0)) * (own ? 2 : 1)) + (first ? 60 : 0);
-  const cash = Math.round((5 + k / 60 + bosses * 3 + (win ? 12 : 0)) * (own ? 2 : 1)) + (first ? 10 : 0);
+  const xp = Math.round((20 + k / 8 + Math.min(r.level, 12) * 12 + bosses * 20 + (win ? 60 : 0)) * (own ? 2 : 1) * (h.pace || 1)) + (first ? 60 : 0);
+  const cash = Math.round((5 + k / 60 + bosses * 3 + (win ? 12 : 0)) * (own ? 2 : 1) * (h.pace || 1)) + (first ? 10 : 0);
   p.day = day; p.xp += xp; p.cash += cash;
   if (own) { p.best = Math.max(p.best, r.level - (win ? 0 : 1)); if (win) p.wins++; }
   persistMeta();

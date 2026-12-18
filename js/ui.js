@@ -4,6 +4,7 @@ import { CARDS, COMBOS, TREE_BONUS, TREE_SKILLS, treeCount, tierNeed, treeInfo, 
 import { CH, tr } from './characters.js';
 import { isTouch, fmtTime } from './util.js';
 import { EVENTS } from './events.js';
+import { HOLIDAYS } from './holidays.js';
 import { relicById } from './relics.js';
 import { sfx } from './audio.js';
 import { liveCards } from './foil.js';
@@ -144,7 +145,7 @@ let NAMES = {};
 export function applyHeroUI() {
   const r = CH.royals, ps = r.princesses;
   QUEEN = r.queen.name; PRINCESS = ps.length ? ps.map((x) => x.name).join(' & ') : r.queen.name;
-  NAMES = { vendor_christmas: 'ZHÜR, AGENT OF THE NORTH', queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
+  NAMES = { ...Object.fromEntries(Object.entries(HOLIDAYS).map(([id, h]) => ['vendor_' + id, h.merchant.toUpperCase()])), queen: QUEEN, princess: ps[0] ? ps[0].name : QUEEN, princess2: ps[1] ? ps[1].name : '', casual: CH.short, dacius: CH.name.toUpperCase() };
   $('#hud .name').textContent = CH.name.toUpperCase();
   promptText = null; // the same label reads differently for the new hero
   $('.rage-title').textContent = CH.power.name;

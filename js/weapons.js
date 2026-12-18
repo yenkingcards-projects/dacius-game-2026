@@ -14,10 +14,11 @@
 //   dmg (× base damage), bounce. They travel, so they have to be aimed; landing one refunds cooldown (skillShot in game.js).
 import { CH, CHARACTERS } from './characters.js';
 import { ownsHoliday, gearLine } from './holidays.js';
+import { PARTY_WEAPONS } from './partyweapons.js';
 
 export const WEAPONS = {
   minigun: {
-    name: 'Gerald the Minigun', icon: '🔫', color: '#ffb02e', kind: 'gun', draw: 'gun',
+    name: 'Gerald the Minigun', gerald: true, icon: '🔫', color: '#ffb02e', kind: 'gun', draw: 'gun',
     desc: 'Long range. Aims itself. Every bullet card makes it scarier.',
     base: () => {},
     spec: { name: 'Tantrum Stomp', icon: '💢', cd: 5, kind: 'stomp', desc: 'Stomp so hard the ground pops: demons nearby get knocked back and dizzy, and your rage meter fills up' },
@@ -368,6 +369,7 @@ Object.assign(WEAPONS, {
     spec: { name: 'Gumdrop Mines', icon: '🍬', cd: 10, kind: 'gumdrops', desc: 'Toss 6 sticky gumdrops. Step on one and it pops, gluing foes in place' },
     ult: { name: 'Gingerbread Army', icon: '🍪', kind: 'cookies', desc: 'Heal 25% and call 7 gingerbread men who fight for you for 8 seconds' },
   },
+  ...PARTY_WEAPONS, // the other five events (partyweapons.js)
 });
 export const weaponOpen = (save, id) => WEAPONS[id].holiday ? !!save.weapons[id] || ownsHoliday('weapons', id) : WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);

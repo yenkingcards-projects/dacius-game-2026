@@ -2,6 +2,7 @@
 // FOES[name] = [w, h, draw(g, frame)]. Two frames each (walk / flap / squash). Sprites face right; the game flips them.
 // characters.js points at these with foes: { imp: { art: 'bogling' } } and bosses: { scorch: { art: 'bogmaw' } }.
 import { TAU } from './util.js';
+import { PARTY_FOES } from './partyart.js';
 
 const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 const E = (g, x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
@@ -782,7 +783,7 @@ function xbear(g, f) { // 28x28 giant toy bear, stitched up and cross
   for (let i = 0; i < 4; i++) R(g, 18 + (i % 2), 18 + i * 2, 2, 1, K);
 }
 
-export const FOES = {
+export const FOES = { ...PARTY_FOES, // the events' lairs
   xelf: [14, 18, xelf], xginger: [16, 18, xginger], xsnow: [18, 22, xsnow], xbear: [28, 28, xbear],
   bogling: [14, 16, bogling], gator: [22, 12, gator], skeeter: [16, 12, skeeter], ogre: [16, 20, ogre], bigogre: [32, 32, bigogre], bogdrake: [22, 17, bogdrake],
   bogmaw: [112, 84, bogmaw], mudjaw: [112, 84, mudjaw], emeraldwyrm: [112, 84, emeraldWyrm],

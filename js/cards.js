@@ -3,7 +3,8 @@ import { weighted, pick, shuffle } from './util.js';
 import { CH } from './characters.js';
 import { HOOK_CARDS, HOOK_MODS, BLESSINGS } from './perks.js';
 import { HOLIDAY_CARDS } from './holidaycards.js';
-import { holidayOn, HOLIDAYS } from './holidays.js';
+import { HOLIDAYS, activeHoliday, inSeason } from './holidays.js';
+import { PARTY_CARDS } from './partycards.js';
 
 export const TREES = {
   lead: { name: 'Lead Hymn', icon: '🔫', color: '#ffb02e', desc: 'Minigun mastery. More bullets. Then more bullets. Ends in a 16-bullet psalm.', start: 'Starts with +15% fire rate.' },
@@ -273,7 +274,7 @@ const BASE_CARDS = [
   { id: 'starsundae', rar: 'meal', max: 1, icon: '🍨', name: 'Starlight Sundae', desc: '+40% damage, +20% attack speed, +60 max HP, +10% move speed', apply: (G, p) => { p.dmgMul *= 1.4; p.fireRate *= 1.2; p.maxHp += 60; p.hp += 60; p.speed *= 1.1; } },
   { id: 'royalbanquet', rar: 'meal', max: 1, icon: '🍽️', name: 'Royal Banquet', desc: 'Come back to life once. +50% damage, +50 max HP, full ultimate, golden ducks 50% more often.', apply: (G, p) => { G.revives++; p.dmgMul *= 1.5; p.maxHp += 50; p.hp += 50; G.ult = 100; G.mod.duckRate *= 1.5; } },
 ];
-export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS, ...BLESSINGS, ...HOLIDAY_CARDS];
+export const CARDS = [...BASE_CARDS, ...HOOK_CARDS, ...HOOK_MODS, ...BLESSINGS, ...HOLIDAY_CARDS, ...PARTY_CARDS];
 export const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
 export const COMBOS = [
@@ -359,7 +360,7 @@ export const TREE_BONUS = {
 };
 
 function avail(G, c) {
-  if (c.holiday && !holidayOn(c.holiday)) return false; // event cards (holidaycards.js)
+  if (!inSeason(c)) return false; // event cards (holidaycards.js)
   if (c.melee && !isMelee(G)) return false;
   if (c.gun && isMelee(G)) return false;
   if (c.rar === 'deal' && (G.lvl < 3 || dealsHeld(G) >= 3)) return false;
@@ -392,6 +393,8 @@ const ORB = new Set(['catsquad', 'huddle', 'servant', 'em_grove', 'kd_buddy', 'k
 export function offer(G, n, boost = 0, blue = false) {
   // the snack only shows when you're hurt; at full health it would just clog the offers once cards are maxed
   if (G.mod.binary) { n = 2; blue = true; } // This or That
+  boost += 0.35 * ((G.pk && G.pk.luck) || 0); // luck (St. Patrick's cards): rarer cards
+  const ev = activeHoliday(), share = (ev && HOLIDAYS[ev].share) || 0;
   const pool = CARDS.filter((c) => avail(G, c) && (c.id !== 'snack' || G.p.hp < G.p.maxHp * 0.6) && (!blue || (c.rar !== 'common' && c.id !== 'snack')));
   const w = (c) => {
     let x = RW[c.rar];
@@ -404,10 +407,12 @@ export function offer(G, n, boost = 0, blue = false) {
     if (c.id === 'snack') x = G.p.hp < G.p.maxHp * 0.35 ? 30 : 4;
     return x;
   };
+  // An event with a `share` (the Queen's birthday: 0.8) deals that part of all cards from its own set, the rest from the base game.
+  const side = (L, k) => { if (!k) return L; const want = Math.random() < k, A = L.filter((c) => (c.holiday === ev) === want); return A.length ? A : L; };
   const res = [];
   const mine = G.deck ? pool.filter((c) => G.deck.has(c.id)) : [];
   for (let i = 0; i < n && pool.length; i++) {
-    const own = mine.length && (i < n - 1 || pool.length === mine.length), c = own ? weighted(mine, (x) => (G.owned[x.id] ? 1.3 : 1)) : weighted(pool, w); // a deck fills every slot but the last (the wild card)
+    const own = mine.length && (i < n - 1 || pool.length === mine.length), c = own ? weighted(mine, (x) => (G.owned[x.id] ? 1.3 : 1)) : weighted(side(pool, share), w); // a deck fills every slot but the last (the wild card)
     if (mine.includes(c)) mine.splice(mine.indexOf(c), 1);
     res.push(c); pool.splice(pool.indexOf(c), 1); }
   if (res.length < Math.min(n, 3)) res.push(byId.surge); // maxed out: a small stat boost instead of a pile of snacks
@@ -422,4 +427,4 @@ export function royalOffer(G, n = 3) {
   if (combosOpen(G) && (G.brother || Math.random() < 0.03)) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
   return res;
 }
-export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && !G.owned[c.id])).slice(0, n); }
+export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && inSeason(c) && !G.owned[c.id])).slice(0, n); }

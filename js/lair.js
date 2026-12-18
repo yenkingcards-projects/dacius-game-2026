@@ -247,15 +247,17 @@ export function updateLair(G, dt) { // from Game.updateSpawns
     S.wave++;
     if (S.wave >= L.waves.length) { S.st = 'go'; GATE(G, false); sfx.portal(); G.shake = 6; UI.banner('🔔 THE GATE IS OPEN', `${ARENA[L.arena].short} is waiting`, 2200, 'win'); for (let i = 0; i < 2; i++) G.pickups.push({ k: 'heart', x: W.gate[0] * TS - 30, y: W.cy + (i ? 24 : -24), v: 25, mag: false, t: 0 }); G.burst(W.gate[0] * TS + TS, W.cy, 40, '#ffd24c', 150, 0.9); return; }
     if (S.wave) UI.toast(`⚔️ Wave ${S.wave + 1} of ${L.waves.length}`);
-    for (const [type, n, elite] of L.waves[S.wave]) for (let i = 0; i < n; i++) { const [x, y] = hallSpot(G); G.spawnEnemy(type, x, y, !!elite); G.burst(x, y - 4, 6, '#f4faff', 60, 0.5); }
+    for (const [type, n, elite] of L.waves[S.wave]) for (let i = 0; i < n; i++) { const [x, y] = hallSpot(G); G.spawnEnemy(type, x, y, !!elite); G.burst(x, y - 4, 6, L.gate ? L.gate.puff : '#f4faff', 60, 0.5); }
     sfx.whoosh(); S.wait = 0.7;
   } else if (S.st === 'go') { if (p.x > (W.gate[0] + 7) * TS) { S.st = 'boss'; GATE(G, true); sfx.smash(); G.shake = 5; spawnArenaBoss(G); } }
 }
 function hallSpot(G) { const W = G.world, p = G.p; for (let k = 0; k < 40; k++) { const x = rand(5, 37) * TS, y = rand(10, 25) * TS; if (Math.hypot(x - p.x, y - p.y) > 105 && [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].every(([a, b]) => W.g[W.idx(x + a, y + b)] === 3)) return [x, y]; } return [30 * TS, W.cy]; }
+const YULE = { a: '#fbf6ea', b: '#e03c32', top: '#ffffff', lamp: ['#ffd24c', '#ff8a5a'], door: ['#ffd24c', '#a8741a'] }; // gate colours; other lairs set L.gate
 export function drawLair(G, ctx, t) { // the gate, and an arrow to it once it is open
+  const C = G.L.gate || YULE;
   const W = G.world, S = G.lair, [gx, y0, y1] = W.gate, x = gx * TS, y = y0 * TS, h = (y1 - y0) * TS; if (!S) return;
-  for (const py of [y - 2, y + h + 8]) { R(ctx, x + 3, py - 34, 26, 36, INK); for (let k = 0; k < 8; k++) R(ctx, x + 5, py - 32 + k * 4, 22, 4, k % 2 ? '#e03c32' : '#fbf6ea'); R(ctx, x + 1, py - 38, 30, 6, '#ffffff'); R(ctx, x + 1, py - 33, 30, 2, '#b8d0e4'); E(ctx, x + 16, py - 42, 6, 6, INK); E(ctx, x + 16, py - 42, 4.6, 4.6, Math.sin(t * 4) > 0 ? '#ffd24c' : '#ff8a5a'); }
+  for (const py of [y - 2, y + h + 8]) { R(ctx, x + 3, py - 34, 26, 36, INK); for (let k = 0; k < 8; k++) R(ctx, x + 5, py - 32 + k * 4, 22, 4, k % 2 ? C.b : C.a); R(ctx, x + 1, py - 38, 30, 6, C.top); R(ctx, x + 1, py - 33, 30, 2, C === YULE ? '#b8d0e4' : '#0005'); if (C.icon) drawIcon(ctx, C.icon, x + 16, py - 6, 18); E(ctx, x + 16, py - 42, 6, 6, INK); E(ctx, x + 16, py - 42, 4.6, 4.6, C.lamp[Math.sin(t * 4) > 0 ? 0 : 1]); }
   S.open += ((S.st === 'go' ? 1 : 0) - S.open) * 0.12;
-  const k = 1 - S.open; if (k > 0.03) { for (let i = 0; i < 9; i++) { const yy = Math.round(y + 2 + i * h / 9), w = 22 * k; R(ctx, x + 5, yy, w + 2, 10, INK); for (let q = 0; q < 3; q++) R(ctx, x + 6 + q * w / 3, yy + 1, w / 3, 8, (q + i) % 2 ? '#ffd24c' : '#a8741a'); } drawIcon(ctx, '🔒', x + 16, y + h / 2 + 9, 18); }
+  const k = 1 - S.open; if (k > 0.03) { for (let i = 0; i < 9; i++) { const yy = Math.round(y + 2 + i * h / 9), w = 22 * k; R(ctx, x + 5, yy, w + 2, 10, INK); for (let q = 0; q < 3; q++) R(ctx, x + 6 + q * w / 3, yy + 1, w / 3, 8, C.door[(q + i) % 2 ? 0 : 1]); } drawIcon(ctx, '🔒', x + 16, y + h / 2 + 9, 18); }
   if (S.st === 'go') for (let i = 0; i < 3; i++) { const q = x - 62 + i * 18 + ((t * 26) % 18); ctx.globalAlpha = 0.9; P(ctx, [q, W.cy - 9, q + 11, W.cy, q, W.cy + 9, q + 4, W.cy], '#fff6c0'); ctx.globalAlpha = 1; }
 }

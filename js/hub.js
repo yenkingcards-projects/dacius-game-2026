@@ -17,6 +17,7 @@ import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.
 import { save, persist, persistMeta, tryCode } from './save.js';
 import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, lateClaims } from './holidays.js';
 import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu } from './merchant.js';
+import { drawEventFx } from './eventfx.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
@@ -488,7 +489,7 @@ export class Hub {
         await tradingPost();
       } else if (id === 'merchant') {
         const h = HOLIDAYS[this.event], pr = progress(this.event), who = 'vendor_' + this.event;
-        if (!pr.met) { pr.met = 1; persistMeta(); await UI.say(who, 'I am Zhür. I bring gifts from the far, far North. Play any mode for 🌟 Cheer and 🍬 Candy Canes. My portal pays double.'); } else await UI.say(who, pick(h.lines));
+        if (!pr.met) { pr.met = 1; persistMeta(); await UI.say(who, h.hi); } else await UI.say(who, pick(h.lines));
         if (await merchantMenu(this.event, UI.toast)) applyHeroSprites(CH);
       } else if (id === 'fountain') {
         if (await records() === 'prestige') { this.bake(); UI.banner(`⭐ PRESTIGE ${save.prestige}`, 'Foes are faster and tougher now. Good luck!', 3200, 'win'); const T = titleAt(save.prestige); setTimeout(() => { UI.toast(save.prestige >= 10 ? '🦆 The fountain is solid gold!' : '🦆 The fountain grew!'); if (T) UI.toast(`🎨 New title screen: ${T.name}`); }, 3300); }
@@ -506,7 +507,7 @@ export class Hub {
         }
         if (id === 'clash' && !(await warCamp())) return;
         const trees = heroTrees().map((k) => TREE_CARD(k, treeInfo(k)));
-        const modeSub = this.event && HOLIDAYS[this.event].mode === id ? `${HOLIDAYS[this.event].icon} Five rooms, five bosses` : id === 'lanes' ? '🛡️ Push lanes · topple their hero' : id === 'endless' ? '♾️ Endless floors · boss every 5th' : id === 'clash' ? '🏰 Smash their core · guard yours' : id === 'arena' ? '⚔️ 4 duels · read the tells' : id === 'golden' ? '👹 One touch and you\'re out' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
+        const modeSub = this.event && HOLIDAYS[this.event].mode === id ? `${HOLIDAYS[this.event].icon} ${HOLIDAYS[this.event].sub}` : id === 'lanes' ? '🛡️ Push lanes · topple their hero' : id === 'endless' ? '♾️ Endless floors · boss every 5th' : id === 'clash' ? '🏰 Smash their core · guard yours' : id === 'arena' ? '⚔️ 4 duels · read the tells' : id === 'golden' ? '👹 One touch and you\'re out' : id === 'dragons' ? '🐉 Three dragons' : `🔥 Hell Run${heat ? ` · Tier ${heat}` : ''}`;
         const c = await UI.chooseCard({ title: 'Choose Your Path', sub: [modeSub, activeDeck() && `🃏 ${deckName()}`, run.blessing && '👑', run.meal && '🍽️', save.brother && '🤜🤛'].filter(Boolean).join('  '), cards: trees });
         const wc = weaponCards(save);
         const wpn = wc.length > 1 ? await UI.chooseWeapon(wc, save.lastWeapon) : wc[0].id;
@@ -594,6 +595,7 @@ export class Hub {
       else { ctx.fillStyle = f.c; ctx.fillRect(f.x - (flap ? 2 : 1), f.y, flap ? 2 : 1, 2); ctx.fillRect(f.x + 1, f.y, flap ? 2 : 1, 2); }
     }
     if (this.snow) { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 80; i++) { const sx = (i * 97.3 + Math.sin(t + i) * 10) % PW, sy = (i * 53.1 + t * (12 + (i % 5) * 4)) % PH; ctx.fillRect(sx, sy, i % 3 ? 1 : 2, i % 3 ? 1 : 2); } }
+    if (this.event && this.event !== 'christmas') drawEventFx(ctx, HOLIDAYS[this.event].fx, PW, PH, t); // the event's own weather
     for (const f of this.fx) {
       const k = f.t / f.max;
       if (f.c === 'smoke') { ctx.globalAlpha = 0.35 * (1 - k); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(f.x, f.y, 2 + k * 5, 0, TAU); ctx.fill(); }

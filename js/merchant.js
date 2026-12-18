@@ -9,6 +9,7 @@ import { save, persist } from './save.js';
 import { shelf, tags } from './panels.js';
 import { spr } from './sprites.js';
 import { text as itext, drawIcon } from './icons.js';
+import { CARTS as PARTY_CARTS } from './partyart.js';
 import { TAU } from './util.js';
 
 export const CART = { x: 632, y: 224 }, VENDOR = { x: 597, y: 233 }, GATE = { x: 695, y: 224 };
@@ -51,7 +52,7 @@ export function merchantMenu(id, toast) {
   });
 }
 
-const CARTS = {
+const CARTS = { ...PARTY_CARTS,
   christmas(ctx, x, y, t) {
     const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
     r(-30, 2, 60, 5, '#0003');
@@ -68,8 +69,8 @@ const CARTS = {
   },
 };
 export function drawCart(ctx, id, t) {
-  const { x, y } = CART, b = Math.sin(t * 3); CARTS[id](ctx, x, y, t);
-  ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.fillStyle = '#ffe07a'; ctx.strokeText('HOLIDAY CART', x, y - 57 + b); itext(ctx, 'HOLIDAY CART', x, y - 57 + b);
+  const { x, y } = CART, b = Math.sin(t * 3), h = HOLIDAYS[id], up = id === 'christmas' ? 57 : 70; CARTS[id](ctx, x, y, t, h.v || 0);
+  ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.fillStyle = '#ffe07a'; ctx.strokeText(h.label, x, y - up + b); itext(ctx, h.label, x, y - up + b);
 }
 export function drawVendor(ctx, id, t) {
   const { x, y } = VENDOR; ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(x, y, 13, 4, 0, 0, TAU); ctx.fill();
@@ -80,12 +81,12 @@ export function drawGate(ctx, id, t) {
   const h = HOLIDAYS[id], { x, y } = GATE, cy = y - 28;
   ctx.fillStyle = '#0003'; ctx.fillRect(x - 28, y + 1, 56, 5);
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = h.col + '38'; ctx.beginPath(); ctx.ellipse(x, cy, 32 + Math.sin(t * 3) * 2, 36, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-  ctx.save(); ctx.beginPath(); ctx.ellipse(x, cy, 17, 27, 0, 0, TAU); ctx.clip(); ctx.fillStyle = '#0a2a1a'; ctx.fillRect(x - 20, cy - 30, 40, 60);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(x, cy, 17, 27, 0, 0, TAU); ctx.clip(); ctx.fillStyle = h.mini; ctx.fillRect(x - 20, cy - 30, 40, 60);
   for (let i = 0; i < 6; i++) { const a = t * (2.2 + i * 0.4) + i; ctx.strokeStyle = [h.col, '#fbf6ea', h.col2, '#ffd24c', h.col, '#fbf6ea'][i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, cy, 3 + i * 4.5, a, a + 3.6); ctx.stroke(); }
   ctx.restore();
   const N = 22; for (let i = 0; i <= N; i++) { const a = Math.PI * (0.86 + 1.28 * i / N), px = Math.round(x + Math.cos(a) * 21), py = Math.round(cy + Math.sin(a) * 31); ctx.fillStyle = '#1d1420'; ctx.fillRect(px - 4, py - 4, 8, 8); }
   for (let i = 0; i <= N; i++) { const a = Math.PI * (0.86 + 1.28 * i / N), px = Math.round(x + Math.cos(a) * 21), py = Math.round(cy + Math.sin(a) * 31); ctx.fillStyle = i % 2 ? '#fbf6ea' : h.col; ctx.fillRect(px - 3, py - 3, 6, 6); ctx.fillStyle = '#ffffff55'; ctx.fillRect(px - 3, py - 3, 6, 1); }
-  for (const s of [-1, 1]) { ctx.fillStyle = '#1d1420'; ctx.fillRect(x + s * 19 - 6, y - 8, 12, 10); ctx.fillStyle = '#8aa0b8'; ctx.fillRect(x + s * 19 - 5, y - 7, 10, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + s * 19 - 6, y - 9, 12, 3); }
+  for (const s of [-1, 1]) { ctx.fillStyle = '#1d1420'; ctx.fillRect(x + s * 19 - 6, y - 8, 12, 10); ctx.fillStyle = '#8aa0b8'; ctx.fillRect(x + s * 19 - 5, y - 7, 10, 8); ctx.fillStyle = id === 'christmas' ? '#ffffff' : h.col2; ctx.fillRect(x + s * 19 - 6, y - 9, 12, 3); }
   drawIcon(ctx, h.icon, x, cy - 25, 18);
   ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, h.modeName, x + 1 - 4, y + 16); ctx.fillStyle = '#ffd9d0'; itext(ctx, h.modeName, x - 4, y + 15);
 }

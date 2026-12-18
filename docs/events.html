@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Event sheet</title>
+<!-- The five events of calendar.js. ?e=twobeard|love|irish|queen|ragefest shows its bosses in each pose (both versions), carts, foes, merchant, shots and costumes. ?e=moves&k=<boss> shows one boss big. -->
+<style>body{background:#3a2a30;margin:0}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="c" width="960" height="1500" style="width:1280px"></canvas>
+<script type="module">
+import { EXTRA } from '../js/arena.js';
+import { MODES } from '../js/levels.js';
+import '../js/partylairs.js';
+import { Puppet } from '../js/rig.js';
+import { S, buildSprites, heroPortrait } from '../js/sprites.js';
+import { CHARACTERS } from '../js/characters.js';
+import { SKINS } from '../js/shop.js';
+import { HOLIDAYS } from '../js/holidays.js';
+import { ARENA } from '../js/arena.js';
+import { CARTS, SHOTS } from '../js/partyart.js';
+import { drawEventFx } from '../js/eventfx.js';
+buildSprites();
+const q0 = new URLSearchParams(location.search), id = q0.get('e') || 'twobeard', h = HOLIDAYS[id];
+const ctx = document.getElementById('c').getContext('2d'); ctx.imageSmoothingEnabled = false;
+const keys = [...new Set(MODES[h.mode].sets.flat().map((L) => L.arena))], list = [], err = {};
+keys.forEach((k, r) => { const mv = [...new Set(Object.values(ARENA[k].moves).flat())]; [['idle', 1], [mv[0], 1], [mv[1], 2], [mv[2] || mv[0], 2, { st: 0.5 }], ['idle', 3], ['dizzy', 3]].forEach(([state, phase, o], c) => list.push({ k, p: new Puppet(200, 150), X: 80 + c * 160, Y: 135 + r * 140, e: { akey: k, cfg: ARENA[k], state, phase, guard: 'armor', face: 0.35, st: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, lt: 0, tele: null, swing: 0, ...o } })); });
+const Y0 = keys.length * 140 + 30, skins = Object.keys(SKINS).filter((x) => SKINS[x].holiday === id), looks = skins.flatMap((s) => Object.keys(CHARACTERS).map((c) => heroPortrait({ ...CHARACTERS[c].look, ...SKINS[s].look }, 2)));
+const foes = [...new Set(MODES[h.mode].sets[0].flatMap((L) => L.waves.flat().map((w) => w[0])))];
+const tick = (now) => { const t = now / 1000; ctx.fillStyle = '#5a4a50'; ctx.fillRect(0, 0, 960, 1500);
+  for (const q of list) { try { const g = q.p.begin(q.e, t), s = EXTRA.art[q.k](q.p, g, t, q.e, 1) || {}; q.p.finish(ctx, q.X, q.Y, s); } catch (x) { err[q.k] = x.stack; } }
+  window.__err = err;
+  for (const v of [0, 1]) { ctx.save(); ctx.translate(110 + v * 190, Y0 + 130); ctx.scale(2, 2); CARTS[id](ctx, 0, 0, t, v); ctx.restore(); ctx.save(); ctx.translate(690 + v * 135, Y0); ctx.beginPath(); ctx.rect(0, 0, 130, 130); ctx.clip(); ctx.fillStyle = h.vars[v].mini; ctx.fillRect(0, 0, 130, 130); drawEventFx(ctx, h.vars[v].fx, 130, 130, t); ctx.restore(); }
+  ['vendor_' + id, ...foes].forEach((k, i) => { const s = S[k]; if (s) { const z = k.startsWith('v') && i === 0 ? 2.6 : 2; ctx.drawImage(s.f[(t * 4 | 0) % s.f.length][0], 400 + i * 58, Y0 + 10, s.w * z, s.h * z); } });
+  Object.keys(SHOTS).forEach((k, i) => { const s = S[k]; ctx.drawImage(s.f[0][0], 400 + i * 30, Y0 + 110, s.w * 2, s.h * 2); });
+  looks.forEach((c, i) => ctx.drawImage(c, 4 + (i % 12) * 79, Y0 + 145 + (i / 12 | 0) * 110, c.width, c.height));
+  requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+</script>

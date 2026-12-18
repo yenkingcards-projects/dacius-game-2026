@@ -71,7 +71,7 @@ const label = (G, e) => UI.bossBar(true, `${e.cfg.short}${e.guard === 'shield' ?
 export function arenaTheme(base, L) { return { ...base, ...(L.look || {}) }; }
 
 export function spawnArenaBoss(G) {
-  const k = G.L.arena, c = ARENA[k], [cx, cy] = mid(G);
+  const k = G.L.arena, c = G.L.tune ? { ...ARENA[k], ...G.L.tune } : ARENA[k], [cx, cy] = mid(G); // a room can set its own health, damage and reward
   const hp = c.hp * G.mod.hpMul;
   const e = G.spawnEnemy('brute', cx, cy - 6 * TS);
   Object.assign(e, { type: 'arena', akey: k, ai: c.ai || k, arena: true, boss: true, cfg: c, r: c.r, hy: c.hy, hp, maxHp: hp, dmg: c.dmg * G.heatDmg * 1.25,
@@ -289,7 +289,7 @@ export function updateArena(G, e, dt) {
       const n = 2 + Math.min(2, e.phase - 1);
       for (let k = 0; k < n; k++) if (once(0.1 + k * 0.75)) {
         const ga = k === 0 ? toP + Math.PI + rand(-1, 1) : rand(TAU);
-        hz(G, { k: 'ring', x: e.x, y: e.y, R: 460, w: 13, warn: 0.5, act: 2.4, dmg: dmg * 0.8, gap: 0.75, ga, col: '#c08aff' }); sfx.boom();
+        hz(G, { k: 'ring', x: e.x, y: e.y, R: 460, w: 13, warn: 0.5, act: 2.4, dmg: dmg * 0.8, gap: 0.75, ga, col: c.col && c.ai ? c.col : '#c08aff' }); sfx.boom();
       }
       if (e.st > 0.1 + n * 0.75 + 0.6) done(1.2);
       break;
@@ -310,7 +310,7 @@ export function updateArena(G, e, dt) {
       if (!e.done) { e.done = true; e.tele = null; e.bd = angDiff(toP, e.ba) >= 0 ? 1 : -1; e.bm = hz(G, { k: 'beam', x: e.x, y: e.y - 6, a: e.ba, len: 0, w: 10, warn: 0, act: 2.4, dmg: dmg * 0.5, tick: true }); }
       e.ba += e.bd * (0.95 + 0.25 * (e.phase - 1)) * sp * dt;
       e.bm.a = e.ba; e.bm.x = e.x; e.bm.y = e.y - 6; e.bm.len = ray(G, e.x, e.y, e.ba, 700);
-      if (Math.random() < 0.7) G.spark(e.x + Math.cos(e.ba) * e.bm.len, e.y + Math.sin(e.ba) * e.bm.len - 6, 2, '#e0b0ff', 50, 0.3, 2, true);
+      if (Math.random() < 0.7) G.spark(e.x + Math.cos(e.ba) * e.bm.len, e.y + Math.sin(e.ba) * e.bm.len - 6, 2, c.ai ? c.col : '#e0b0ff', 50, 0.3, 2, true);
       if (e.st > 3.5) openWindow(G, e, 3.4, 2.2, '♨️ OVERHEATED!', '#ff8a5a');
       break;
     }
@@ -369,16 +369,17 @@ export function updateArenaFx(G, dt) {
   for (let i = G.hz.length - 1; i >= 0; i--) {
     const h = G.hz[i];
     h.t += dt;
+    if (h.path && h.t >= h.warn) [h.x, h.y] = h.path(h.t - h.warn); // a thing on the move
     if (h.follow) { h.x = h.follow.x; h.y = h.follow.y; if (h.k === 'cone' && h.follow.akey === 'grill' && h.fire) h.a = h.follow.face; if (h.follow.dead) h.t = 99; }
     const on = h.t >= h.warn && h.t < h.warn + h.act;
     if (on && !h.fired) {
-      h.fired = true;
-      if (h.k === 'circle') { G.burst(h.x, h.y, h.steam ? 14 : 10, h.col || (h.look === 'burger' ? '#c87a3a' : '#ff8a2a'), 100, 0.5); if (!h.tick) sfx.boom(); }
+      h.fired = true; if (h.boom) h.boom(G, h);
+      if (h.k === 'circle' && !h.quiet) { G.burst(h.x, h.y, h.steam ? 14 : 10, h.col || (h.look === 'burger' ? '#c87a3a' : '#ff8a2a'), 100, 0.5); if (!h.tick) sfx.boom(); }
       if (h.k === 'stripe' && h.dmg) { sfx.boom(); G.shake = Math.max(G.shake, 3); }
       if (h.look === 'burger' && e && e.phase >= 2 && S.grease.length < 8) S.grease.push({ x: h.x, y: h.y, t: 18, burn: 0 });
     }
     if (on && h.dmg && (!h.hit || h.tick) && hzHit(h, p)) { G.damagePlayer(h.dmg); h.hit = true; }
-    if (on && h.k === 'stripe' && h.dmg && Math.random() < 0.8) G.spark(rand(h.x0, h.x1), rand(h.y0, h.y1), 1, pick(['#ff8a2a', '#ffcf4a']), 30, 0.4, 3, true, -40);
+    if (on && h.k === 'stripe' && h.dmg && Math.random() < 0.8) G.spark(rand(h.x0, h.x1), rand(h.y0, h.y1), 1, h.col ? h.col : pick(['#ff8a2a', '#ffcf4a']), 30, 0.4, 3, true, -40);
     if (on && h.fire && Math.random() < 0.9) for (let k = 0; k < 2; k++) { const a = h.a + rand(-h.sp, h.sp), s = rand(120, 200); G.spark(h.x, h.y - 14, 1, pick(['#ffcf4a', '#ff7a1a', '#ff3a1a']), 0, rand(0.5, 0.7), rand(3, 5), true, 0, Math.cos(a) * s, Math.sin(a) * s); }
     if (h.t >= h.warn + h.act) G.hz.splice(i, 1);
   }
@@ -492,7 +493,7 @@ function drawStage(G, ctx, t) {
     ctx.globalCompositeOperation = 'source-over'; ctx.lineWidth = 3; ctx.strokeStyle = '#1d1420'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 26, 0, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#ffd24c'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 26, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.01, s.k)); ctx.stroke(); ctx.globalAlpha = 1;
   }
   for (const d of e.debris) { if (d.t < 2 && Math.sin(d.t * 20) < 0) continue; ctx.save(); ctx.translate(Math.round(d.x), Math.round(d.y - d.z)); ctx.rotate(d.z > 0 ? d.r : 0); R(ctx, -d.w / 2 - 1, -d.h / 2 - 1, d.w + 2, d.h + 2, '#1d1420'); R(ctx, -d.w / 2, -d.h / 2, d.w, d.h, d.c); ctx.restore(); }
-  for (const o of S.ponies) if (o.wait <= 0) ART.pony(ctx, o.x, o.y - o.z, o.dir, t);
+  for (const o of S.ponies) if (o.wait <= 0) { const ride = e.cfg.ride; if (ride) { ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y - o.z)); ctx.scale(o.dir, 1); E(ctx, 0, 1, 13, 4, '#0005'); drawIcon(ctx, ride, 0, 3 - Math.abs(Math.sin(t * 14)) * 5, 34); ctx.restore(); } else ART.pony(ctx, o.x, o.y - o.z, o.dir, t); }
 }
 function hzHit(h, p) {
   if (p.jump) return false; // airborne over it
@@ -558,11 +559,12 @@ export function drawArenaGround(G, ctx) {
     if (h.k === 'beam') {
       if (!on) continue;
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9;
-      ctx.fillStyle = '#c08aff'; shape(ctx, { ...h, w: h.w + 6 + Math.sin(t * 40) * 2 }, 1); ctx.fill();
+      ctx.fillStyle = e && e.cfg.ai ? e.cfg.col : '#c08aff'; shape(ctx, { ...h, w: h.w + 6 + Math.sin(t * 40) * 2 }, 1); ctx.fill();
       ctx.fillStyle = '#ffffff'; shape(ctx, { ...h, w: 4 }, 1); ctx.fill();
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; continue;
     }
     if (on) {
+      if (h.path) { EXTRA.look(G, ctx, h, 1, h.x, h.y, t); continue; }
       if (h.fire || h.tick) { ctx.globalAlpha = 0.28 + Math.sin(t * 30) * 0.08; ctx.fillStyle = h.fire ? '#ff7a1a' : '#ffffff'; shape(ctx, h, 1); ctx.fill(); }
       else { ctx.globalAlpha = 0.75 * (1 - (h.t - h.warn) / Math.max(0.01, h.act)); ctx.fillStyle = '#fff2c0'; shape(ctx, h, 1); ctx.fill(); }
       ctx.globalAlpha = 1; continue;

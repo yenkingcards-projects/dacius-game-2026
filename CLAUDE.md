@@ -70,6 +70,12 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/holidaycards.js`, `js/holidayfx.js` | The event's cards (`holiday: 'christmas'`, only dealt while it is on) and the event weapons' moves (`SPEC`, `ULT`, `GAD`) |
 | `js/merchant.js` | Zhür's cart and the event portal in every hub, and his menu (Pass + Wares) |
 | `js/lair.js` | Christmas Lair (mode `yule`): 5 rooms in a row (3 waves, gate, boss). Its bosses run on `arena.js` through `ARENA` + `EXTRA`. Art sheet: `docs/lair.html` |
+| `js/calendar.js` | **Data:** the other five yearly events (`EVENTS`, merged into `HOLIDAYS`): Twobeard's Birthday (Jan 3–10), Love in the Air (Feb 3–21), Luck of the Irish (Mar 5–25), The Queen's Birthday (Apr 1–28), Dacius Rage Birthday (May 10–30). Christmas is Dec 10–31; none overlap. Each has **two versions** in `vars` that take turns by year (`vars[0]` odd years, `vars[1]` even): name, particles, pass, lines, lair rooms and bosses. `share` = part of each card offer dealt from the event's cards (Queen's: 0.8) |
+| `js/partycards.js`, `js/partykit.js` | The events' cards and modifiers (`holiday: '<id>'`, optional `v: 0/1` for one version only) and the helpers that build them (`T` stat bumps, `A` hook actions) |
+| `js/partyweapons.js`, `js/partyfx.js` | The events' 17 weapons (`WEAPONS` entries with `holiday`) and their specials/ultimates |
+| `js/eventfx.js` | Each event's own particles (`HOLIDAYS[id].fx`, per version): hub weather, kill bursts (`killFx`) and lair overlays (`lairFx`) |
+| `js/partyart.js` | Event art: carts (`CARTS`), merchants (`VENDORS`), skin hats (`HATS`), shots, and 20 lair foes (`PARTY_FOES`) |
+| `js/partybosses.js`, `js/partylairs.js` | 33 event bosses on the `arena.js` engine (`MOVES` `p_*`, rigs, `B()`), and each event's 5-room lair per version (`SETS`, `GATES`, `DECO`, `TUNE`), registered as `MODES[h.mode]`. Pose sheet: `docs/events.html?e=<id>` |
 | `js/icons.js` | **Data:** our own pixel icons. `ICONS` maps an emoji to a tiny drawing program on a 16×16 grid; nothing on screen uses system emoji. Data files keep emoji as the icon's *key*. `watchIcons()` swaps them in the DOM; canvas code must call `text()` from here (imported as `itext`), not `ctx.fillText`. Sheet: `docs/icons.html` |
 | `js/foil.js` | Card art: `FOILS[rarity]` frames and foil patterns, drawn as layered low-res canvases that lean to the pointer (`liveCards`) |
 | `js/rig.js` | Boss rigging: `Puppet` (springs, planted feet, 2-bone limbs, rope chains, outline + light pass) and `warpSprite`, which makes any flat boss sprite breathe, lean and squash |
@@ -111,7 +117,7 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 
 **Add a hook card or modifier.** Push to `HOOK_CARDS` / `HOOK_MODS` in `perks.js` with a `hooks` object; give a modifier a `pay`.
 
-**Add a holiday.** Add an entry to `HOLIDAYS` in `holidays.js` (dates, pass, shop, lines, `mode`). Tag its cards, weapons and skins with `holiday: '<id>'`, add a `vendor_<id>` sprite in `sprites.js` and cart/portal colours in `merchant.js`, and copy `lair.js` for its dungeon. No GitHub Action is needed: the dates do it. Test any date with `?debug&holiday=<id>` or `?debug&holiday=off`.
+**Add a holiday.** Add an entry to `HOLIDAYS` in `holidays.js` (dates, pass, shop, lines, `mode`). Tag its cards, weapons and skins with `holiday: '<id>'`, add a `vendor_<id>` sprite in `sprites.js` and cart/portal colours in `merchant.js`, and copy `lair.js` for its dungeon. No GitHub Action is needed: the dates do it. Test any date with `?debug&holiday=<id>` or `?debug&holiday=off`. **The next yearly event:** add it to `EVENTS` in `calendar.js` with two `vars`, its cards to `partycards.js`, weapons to `partyweapons.js`/`partyfx.js`, particles to `eventfx.js`, cart/vendor/foes to `partyart.js`, a skin with `gear: 'hit'` and one with `gear: 'hustle'` to `shop.js`, and bosses + rooms to `partybosses.js`/`partylairs.js`. Test a version with `?debug&holiday=<id>&variant=0|1`.
 
 **Add a shrine blessing.** Push to `BLESSINGS` in `perks.js` (`rar: 'shrine'`). They never show up in normal offers.
 

@@ -1,6 +1,7 @@
 // Procedural pixel sprites, drawn once at boot into tiny canvases (no image downloads).
 import { TAU, cv } from './util.js';
 import { FOES } from './foes.js';
+import { HATS, SHOTS, VENDORS, PARTY_FOES } from './partyart.js';
 import { SKINS } from './shop.js';
 import { save } from './save.js';
 import { icon } from './icons.js';
@@ -81,7 +82,8 @@ function hat(g) {
   if (LK.hat === 'santa') {
     P(g, [8.5, 4, 10, -2, 14, -6, 20, -6, 25, -2, 26.5, 3, 23, 2, 23.5, 4], '#d02a2a'); P(g, [10, 0, 14, -5, 19, -5.4, 13, -1], '#ff6a5a'); P(g, [20, -3, 25, -1, 26, 3, 23, 2], '#8a1418');
     R(g, 8, 2, 16, 4, '#fbf6ea'); R(g, 8, 5, 16, 1, '#d5cdc4'); R(g, 9, 2, 4, 1, '#ffffff'); E(g, 25.6, 4, 2.6, 2.6, '#fbf6ea'); R(g, 25, 5, 2, 1, '#d5cdc4');
-  } else if (LK.hat === 'elf') {
+  } else if (HATS[LK.hat]) HATS[LK.hat](g, LK.skin);
+  else if (LK.hat === 'elf') {
     for (const s of [-1, 1]) P(g, [16 + s * 7, 8, 16 + s * 12, 6, 16 + s * 7, 12], LK.skin); // pointy ears
     P(g, [9, 4, 12, -2, 19, -7, 22, -3, 23, 4], '#2c9a4a'); P(g, [10, 3, 12.5, -1.5, 18, -5.6, 14, 2], '#6ad86a'); R(g, 8, 2, 16, 3, '#e03c32'); R(g, 8, 4, 16, 1, '#93202c'); for (let x = 9; x < 24; x += 4) R(g, x, 2, 2, 1, '#ffd24c'); E(g, 20, -6.2, 1.6, 1.6, '#ffd24c');
   }
@@ -475,6 +477,10 @@ export function buildSprites() {
   add('b_bauble', 10, 11, (g) => { E(g, 5, 6.4, 3.8, 3.8, '#e03c32'); R(g, 1.4, 6, 7.2, 1.4, '#ffd24c'); R(g, 3, 4, 2, 2, '#ff9a8a'); R(g, 4, 1, 2, 2, '#ffd24c'); }, 1, true);
   for (const [n, e, sz] of [['drop_gift', '🎁', 16], ['gad_xtree', '🎄', 30], ['gad_cookie', '🍪', 15], ['gad_gum', '🍬', 11]]) emoji(n, e, sz, sz);
   for (const k of ['xelf', 'xginger', 'xsnow', 'xbear']) art(k, k);
+  for (const [n, e, sz] of [['drop_cake', '🎂', 18], ['drop_coin', '🪙', 16]]) emoji(n, e, sz, sz);
+  for (const [k, [w, h, fn]] of Object.entries(SHOTS)) add(k, w, h, fn, 1, true);
+  for (const k of Object.keys(PARTY_FOES)) art(k, k);
+  for (const k of Object.keys(VENDORS)) add('vendor_' + k, 30, 46, VENDORS[k], 4); // the other events (partyart.js)
   add('vendor_christmas', 30, 46, (g, f) => { // Zhür: a hooded Agent of the North. Nobody has seen the rest of his face
     P(g, [5, 46, 6, 24, 11, 14, 19, 14, 24, 24, 25, 46], '#8a1418'); P(g, [7, 46, 8, 25, 12, 16, 18, 16, 21, 26, 21, 46], '#b82024'); R(g, 13, 22, 4, 24, '#5a0c12');
     R(g, 5, 42, 20, 4, '#fbf6ea'); R(g, 5, 45, 20, 1, '#c8c0cc'); R(g, 12, 22, 1.4, 20, '#fbf6ea'); R(g, 16.6, 22, 1.4, 20, '#fbf6ea'); R(g, 9, 33, 12, 2, '#1d1420'); R(g, 13.4, 32, 3.4, 4, '#ffd24c');
