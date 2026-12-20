@@ -15,8 +15,12 @@ import { CH, CHARACTERS, ORDER } from './characters.js';
 import { spr, heroSpriteAs } from './sprites.js';
 import { offer } from './cards.js';
 import { input } from './input.js';
+import { setupJungle, updateJungle, drawJungleGround, drawJungleHud, drawBlessGlow } from './jungle.js';
 
 const LANES = ['top', 'mid', 'bot'];
+// their towers down each lane: [how far along it, from your base to theirs; hp before scaling]. Outer, inner, gate.
+const TOWERS = [[0.62, 700], [0.75, 900], [0.88, 1200]];
+export const LORD_AT = 240; // their Warlord comes out once a lane is open, but not before 4:00 on the clock
 // Recall: the 🏠 button (or B) channels home; moving or getting hit cancels it.
 let want = false;
 const rcBtn = () => document.getElementById('btnRecall');
@@ -34,7 +38,7 @@ export function setupLanes(G) {
   const others = ORDER.filter((id) => id !== CH.id).sort(() => Math.random() - 0.5);
   const [hx, hy] = W.home;
   const S = (G.lanes = { paths: W.lanes, wave: 0, waveT: 3, queue: [], allies: [], towers: [], foe: [], core: null, champs: [], lord: null, lordId: others[3],
-    home: { x: hx, y: hy, hp: 2600, max: 2600, hitT: -9 }, xp: 140, price: 60, bought: 0, inBase: true, shopping: false, still: 0, rc: 0, deaths: 0, cleared: null, status: '' });
+    home: { x: hx, y: hy, hp: 2600, max: 2600, hitT: -9 }, lordAt: LORD_AT, xp: 140, price: 60, bought: 0, inBase: true, shopping: false, still: 0, rc: 0, deaths: 0, cleared: null, status: '' });
   want = false; if (rcBtn()) rcBtn().classList.remove('hidden');
   for (const id of others.slice(0, 4)) heroSpriteAs(CHARACTERS[id].look, 'rival@' + id);
   const prop = (x, y, kind, hp, r, lane) => {
@@ -44,11 +48,12 @@ export function setupLanes(G) {
   };
   for (const k of LANES) {
     const P = S.paths[k], at = (f) => P[Math.round((P.length - 1) * f)];
-    for (const f of [0.2, 0.38]) { const [x, y] = at(f); S.towers.push({ x, y, hp: 1500, max: 1500, cd: 0, a: -0.8, tr: null, lane: k, hitT: -9 }); }
-    for (const f of [0.62, 0.8]) { const [x, y] = at(f); S.foe.push(prop(x, y, 'tower', 650, 9, k)); }
+    for (const [f, hp] of [[0.12, 1800], [0.25, 1500], [0.38, 1500]]) { const [x, y] = at(f); S.towers.push({ x, y, hp, max: hp, cd: 0, a: -0.8, tr: null, lane: k, hitT: -9 }); }
+    for (const [f, hp] of TOWERS) { const [x, y] = at(f); S.foe.push(prop(x, y, 'tower', hp, 9, k)); }
   }
   S.core = prop(W.away[0], W.away[1], 'core', 5200, 18);
   others.slice(0, 3).forEach((id, i) => S.champs.push({ id, lane: LANES[i], n: 0, t: 6 + i * 2, e: null }));
+  setupJungle(G);
 }
 
 // the core stays shielded until a lane is cleared AND their Warlord is beaten
@@ -74,13 +79,13 @@ export function updateLanes(G, dt) {
   for (let i = S.queue.length - 1; i >= 0; i--) {
     const q = S.queue[i]; q.t -= dt; if (q.t > 0) continue; S.queue.splice(i, 1);
     const P = S.paths[q.k];
-    if (q.ally) { if (S.allies.length < 36) S.allies.push({ x: P[1][0] + rand(-6, 6), y: P[1][1] + rand(-6, 6), r: 5, hp: 60 + S.wave * 8, max: 60 + S.wave * 8, cd: 0, wp: 1, lane: q.k, flash: 0, sw: 0, ally: true }); continue; }
+    if (q.ally) { const hp = (60 + S.wave * 8) * (S.jungle && S.jungle.bless > S.jungle.now ? 1.6 : 1); if (S.allies.length < 36) S.allies.push({ x: P[1][0] + rand(-6, 6), y: P[1][1] + rand(-6, 6), r: 5, hp, max: hp, cd: 0, wp: 1, lane: q.k, flash: 0, sw: 0, ally: true }); continue; }
     if (G.enemies.length >= 200) continue;
     const j = P.length - 2, e = G.spawnEnemy(q.type, P[j][0] + rand(-6, 6), P[j][1] + rand(-6, 6), q.elite, G.rollVariant(q.type));
     const tough = 1.6 + 0.1 * S.wave; // lane squads are beefier than dungeon demons, and get beefier every wave
     Object.assign(e, { raid: true, lane: q.k, wp: j, xp: e.xp * 1.6, hp: e.hp * tough, maxHp: e.maxHp * tough });
   }
-  updateAllies(G, dt);
+  updateAllies(G, dt); updateJungle(G, dt);
   // their towers and core: your ducks first, then you
   for (const e of [...S.foe, S.core]) {
     if (e.dead) continue;
@@ -89,8 +94,8 @@ export function updateLanes(G, dt) {
     if (e.cd > 0) continue;
     const rng = e.ln === 'core' ? 170 : 150;
     let a = null, bd = rng;
-    for (const o of S.allies) { const d = dist(o, e); if (d < bd) { bd = d; a = o; } }
-    if (a) { e.cd = 1.1; a.hp -= a.max * 0.45; a.flash = 0.12; e.tr = { x: a.x, y: a.y - 4, t: 0.1 }; e.kick = 0.1; continue; }
+    for (const o of S.allies) { const d = dist(o, e) + (o.big ? 60 : 0); if (d < bd) { bd = d; a = o; } }
+    if (a) { e.cd = 1.1; a.hp -= a.max * (a.big ? 0.035 : 0.45); a.flash = 0.12; e.tr = { x: a.x, y: a.y - 4, t: 0.1 }; e.kick = 0.1; continue; }
     if (dist(p, e) < rng) { // no duck knights to hide behind: the tower locks on to you and hits hard
       e.cd = e.ln === 'core' ? 1.0 : 1.1; e.kick = 0.12;
       const ang = Math.atan2(p.y - 8 - (e.y - e.hy), p.x - e.x), n = e.ln === 'core' ? 3 : 1;
@@ -106,13 +111,14 @@ export function updateLanes(G, dt) {
     t.cd -= dt; if (t.tr) { t.tr.t -= dt; if (t.tr.t <= 0) t.tr = null; }
     if (t.cd > 0) continue;
     let best = null, bd = 150 * 150;
-    G.near(t.x, t.y, 150, (o) => { if (o.prop) return; const d2 = (o.x - t.x) ** 2 + (o.y - t.y) ** 2; if (d2 < bd) { bd = d2; best = o; } });
+    G.near(t.x, t.y, 150, (o) => { if (o.prop || o.jg) return; const d2 = (o.x - t.x) ** 2 + (o.y - t.y) ** 2; if (d2 < bd) { bd = d2; best = o; } });
     if (best) { t.cd = 0.5; t.a = Math.atan2(best.y - best.hy - t.y + 18, best.x - t.x); t.tr = { x: best.x, y: best.y - best.hy, t: 0.07 }; G.hurt(best, td, { noText: true, raw: true }); }
   }
   // rival heroes: one per lane, back after a while when beaten (a bit tougher each time)
   for (const c of S.champs) { if (c.e && !c.e.dead) continue; c.t -= dt; if (c.t <= 0 && !S.core.dead) spawnChamp(G, c); }
   // a lane cleared: the Warlord comes out
-  if (!S.cleared) { const k = LANES.find((l) => !S.foe.some((e) => e.lane === l && !e.dead)); if (k) { S.cleared = k; spawnLord(G); } }
+  if (!S.cleared) { const k = LANES.find((l) => !S.foe.some((e) => e.lane === l && !e.dead)); if (k) { S.cleared = k; if (G.t < LORD_AT) UI.banner(`🗼 THE ${k.toUpperCase()} LANE IS OPEN`, `Their Warlord comes out at ${Math.floor(LORD_AT / 60)}:00. Grab buffs till then!`, 3000, 'win'); } }
+  if (S.cleared && !S.lord && G.t >= LORD_AT) spawnLord(G);
   // your base: heal up, shop, recall
   const atHome = dist(p, H) < 64;
   if (atHome) { if (p.hp < p.maxHp) G.heal(p.maxHp * 0.3 * dt, true); if (!S.inBase) { S.inBase = true; if (S.xp >= S.price) shop(G); } } else S.inBase = false;
@@ -124,24 +130,24 @@ export function updateLanes(G, dt) {
 
 // ───────── your duck knights ─────────
 function updateAllies(G, dt) {
-  const S = G.lanes, W = G.world, dmg = dps(G) * 0.12;
+  const S = G.lanes, W = G.world, J = S.jungle, dmg = dps(G) * 0.12 * (J && J.bless > J.now ? 1.6 : 1);
   for (let i = S.allies.length - 1; i >= 0; i--) {
     const a = S.allies[i]; a.cd -= dt; a.flash -= dt; a.sw -= dt;
     if (a.hp <= 0) { G.spark(a.x, a.y - 4, 6, '#ffd23a', 60, 0.4, 2, true); S.allies.splice(i, 1); continue; }
     let tg = null, bd = 70 * 70;
-    G.near(a.x, a.y, 70, (o) => { if (o.prop) return; const d2 = (o.x - a.x) ** 2 + (o.y - a.y) ** 2; if (d2 < bd) { bd = d2; tg = o; } });
+    G.near(a.x, a.y, a.big ? 90 : 70, (o) => { if (o.prop || o.jg) return; const d2 = (o.x - a.x) ** 2 + (o.y - a.y) ** 2; if (d2 < bd) { bd = d2; tg = o; } });
     if (!tg) for (const e of [...S.foe, S.core]) if (!e.dead && dist(a, e) < 80 && !(e.ln === 'core' && shielded(S))) { tg = e; break; }
     let gx, gy;
     if (tg) {
       gx = tg.x; gy = tg.y;
-      if (dist(a, tg) < a.r + tg.r + 6) { if (a.cd <= 0) { a.cd = 0.9; a.sw = 0.15; G.hurt(tg, dmg, { noText: true, raw: true }); } continue; }
+      if (dist(a, tg) < a.r + tg.r + 6) { if (a.cd <= 0) { a.cd = a.big ? 1.1 : 0.9; a.sw = 0.15; G.hurt(tg, dmg * (a.big ? (tg.prop ? 9 : 4) : 1), { noText: true, raw: true }); if (a.big) { G.ring(tg.x, tg.y, 26, '#fff07a'); G.shake = Math.max(G.shake, 2); } } continue; }
     } else {
       const P = S.paths[a.lane];
       while (a.wp < P.length - 1 && Math.hypot(P[a.wp][0] - a.x, P[a.wp][1] - a.y) < 26) a.wp++;
       [gx, gy] = P[a.wp];
     }
     const dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy) || 1;
-    a.x += (dx / d) * 44 * dt; a.y += (dy / d) * 44 * dt; a.face = dx < 0 ? -1 : 1;
+    const v = a.big ? 34 : 44; a.x += (dx / d) * v * dt; a.y += (dy / d) * v * dt; a.face = dx < 0 ? -1 : 1;
     W.collide(a);
   }
 }
@@ -173,7 +179,7 @@ export function laneHit(G, e, T) {
 export function lanesTake(G, e, d) {
   if (lanesShield(G, e)) {
     const S = G.lanes;
-    if (G.time - (S.immT || -9) > 0.7) { S.immT = G.time; G.text(e.x, e.y - e.hy - 14, 0, '#7ac8ff', false, !S.cleared ? '🛡️ CLEAR A LANE' : '🛡️ BEAT THE WARLORD'); }
+    if (G.time - (S.immT || -9) > 0.7) { S.immT = G.time; G.text(e.x, e.y - e.hy - 14, 0, '#7ac8ff', false, !S.cleared ? '🛡️ CLEAR A LANE' : !S.lord ? `👑 WARLORD AT ${Math.floor(LORD_AT / 60)}:00` : '🛡️ BEAT THE WARLORD'); }
     return 0;
   }
   if (e.champ && !e.boss) e.aggro = 3; // hit a rival and it turns on you
@@ -228,7 +234,7 @@ export function updateChamp(G, e, dt) {
     else { const P = S.paths[e.lane]; while (e.wp > 0 && Math.hypot(P[e.wp][0] - e.x, P[e.wp][1] - e.y) < 30) e.wp--; [gx, gy] = P[e.wp]; }
     const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy) || 1;
     if (tg && tg !== p && d < e.r + (tg.r || 16) + 4) { // hit a duck, tower or your core
-      if (e.hitCd <= 0) { e.hitCd = 0.8; tg.hp -= tg.ally ? tg.max * 0.4 : 30 + S.wave * 4; tg.flash = 0.1; tg.hitT = G.time; e.swing = 0.15; }
+      if (e.hitCd <= 0) { e.hitCd = 0.8; tg.hp -= tg.ally ? tg.max * (tg.big ? 0.03 : 0.4) : 30 + S.wave * 4; tg.flash = 0.1; tg.hitT = G.time; e.swing = 0.15; }
     } else if (d > (tg === p ? 18 : 6)) {
       const f = tg === p && d > 24 && W.steer(e.x, e.y), ux = f ? f[0] : dx / d, uy = f ? f[1] : dy / d;
       const v = Math.max(e.spd, G.p.speed * (e.lord ? 0.6 : 0.74)); e.x += (ux * v + e.kx) * dt; e.y += (uy * v + e.ky) * dt; e.face = ux < 0 ? -1 : 1;
@@ -290,7 +296,7 @@ function recall(G, dt, atHome) {
     if (S.rc >= 1.6) { S.force = false; if (b) b.classList.remove('on'); goHome(G); }
     return;
   }
-  let foe = false; if (S.still >= 1.2 && !atHome) G.near(p.x, p.y, 150, (o) => { if (!o.prop) { foe = true; return true; } });
+  let foe = false; if (S.still >= 1.2 && !atHome) G.near(p.x, p.y, 150, (o) => { if (!o.prop && !(o.jg && !(o.ag > 0))) { foe = true; return true; } });
   if (atHome || S.still < 1.2 || hurt || foe) { S.rc = 0; if (hurt || foe) S.still = 0; return; }
   S.rc += dt;
   if (Math.random() < dt * 14) G.spark(p.x + rand(-10, 10), p.y, 1, '#7ad0ff', 10, 0.6, 2, true, -60);
@@ -314,6 +320,7 @@ export function lanesRespawn(G) {
 // ───────── drawing ─────────
 export function drawLanesGround(G, ctx, t) {
   const S = G.lanes; if (!S) return;
+  drawJungleGround(G, ctx, t);
   const H = S.home, c = CH.color || '#5aff7a', hurt = G.time - H.hitT < 0.15;
   ctx.globalAlpha = 0.18 + Math.sin(t * 2) * 0.04; E(ctx, H.x, H.y, 64, 40, '#5aff7a'); ctx.globalAlpha = 1; // the shop / heal circle
   E(ctx, H.x, H.y, 28, 11, '#00000055');
@@ -335,15 +342,21 @@ export function drawLanesGround(G, ctx, t) {
     if (tw.tr) { ctx.strokeStyle = '#9af0ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(tw.x, tw.y - 24); ctx.lineTo(tw.tr.x, tw.tr.y); ctx.stroke(); }
     bar(ctx, tw.x, tw.y - 32, 20, tw.hp / tw.max, '#5aff7a');
   }
-  for (const a of S.allies) { // duck knights: little yellow ducks with a helmet and a sword
-    const x = a.x, y = a.y, f = a.face || 1, fl = a.flash > 0;
-    E(ctx, x, y, 5, 2, '#00000055');
-    E(ctx, x, y - 4, 5, 4, fl ? '#fff' : '#ffd23a'); E(ctx, x + f * 3, y - 9, 3, 3, fl ? '#fff' : '#ffd23a');
-    R(ctx, x + f * 5 - (f < 0 ? 2 : 0), y - 9, 2, 1, '#ff8a1a'); R(ctx, x + f * 3 - 3, y - 13, 6, 2, '#9aa4b0'); R(ctx, x + f * 4, y - 10, 1, 1, '#111');
-    ctx.strokeStyle = '#e0e8f0'; ctx.lineWidth = 1.5; ctx.beginPath(); const sa = a.sw > 0 ? 0.2 : -1.1; ctx.moveTo(x + f * 4, y - 4); ctx.lineTo(x + f * (4 + Math.cos(sa) * 7), y - 4 + Math.sin(sa) * 7); ctx.stroke();
-    if (a.hp < a.max) bar(ctx, x, y - 17, 10, a.hp / a.max, '#5aff7a');
+  for (const a of S.allies) { // duck knights: little yellow ducks with a helmet and a sword (Big Bill is one, scaled up, with a crown)
+    drawBlessGlow(G, ctx, a);
+    if (a.big) { ctx.save(); ctx.translate(Math.round(a.x), Math.round(a.y)); ctx.scale(2.4, 2.4); duck(ctx, { ...a, x: 0, y: 0 }, true); ctx.restore(); bar(ctx, a.x, a.y - 40, 30, a.hp / a.max, '#fff07a'); continue; }
+    duck(ctx, a);
   }
   const p = G.p; if (S.rc > 0) { ctx.strokeStyle = '#7ad0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y - 10, 16, -Math.PI / 2, -Math.PI / 2 + TAU * (S.rc / 2.2)); ctx.stroke(); }
+}
+function duck(ctx, a, crown) {
+  const x = a.x, y = a.y, f = a.face || 1, fl = a.flash > 0;
+  E(ctx, x, y, 5, 2, '#00000055');
+  E(ctx, x, y - 4, 5, 4, fl ? '#fff' : '#ffd23a'); E(ctx, x + f * 3, y - 9, 3, 3, fl ? '#fff' : '#ffd23a');
+  R(ctx, x + f * 5 - (f < 0 ? 2 : 0), y - 9, 2, 1, '#ff8a1a'); R(ctx, x + f * 3 - 3, y - 13, 6, 2, '#9aa4b0'); R(ctx, x + f * 4, y - 10, 1, 1, '#111');
+  ctx.strokeStyle = '#e0e8f0'; ctx.lineWidth = 1.5; ctx.beginPath(); const sa = a.sw > 0 ? 0.2 : -1.1; ctx.moveTo(x + f * 4, y - 4); ctx.lineTo(x + f * (4 + Math.cos(sa) * 7), y - 4 + Math.sin(sa) * 7); ctx.stroke();
+  if (crown) { R(ctx, x + f * 3 - 3, y - 16, 6, 2, '#ffd23a'); R(ctx, x + f * 3 - 3, y - 18, 1, 2, '#ffd23a'); R(ctx, x + f * 3, y - 18, 1, 2, '#ffd23a'); R(ctx, x + f * 3 + 2, y - 18, 1, 2, '#ffd23a'); R(ctx, x + f * 3 - 1, y - 16, 1, 1, '#3ac0ff'); }
+  else if (a.hp < a.max) bar(ctx, x, y - 17, 10, a.hp / a.max, '#5aff7a');
 }
 export function drawLaneProp(G, ctx, e, t) {
   const x = e.x, y = e.y, fl = e.flash > 0;
@@ -383,16 +396,17 @@ export function drawLanesHud(G, ctx, W, H) {
   row(x1, '🏠 YOUR BASE', S.home.hp / S.home.max, G.time - S.home.hitT < 0.3 ? '#ffcf4a' : '#5aff7a');
   row(x2, shielded(S) ? '🛡️ RIVAL BASE' : '🏰 RIVAL BASE (open!)', S.core.hp / S.core.maxHp, '#ff5a3a');
   // lane map: bases, towers, squads, rivals, you
-  const m = G.world.mini, s = 0.65, mw = Math.round(m.width * s), mh = Math.round(m.height * s), mx = W - mw - 8, my = 34, f = s / 16;
+  const m = G.world.mini, s = 0.56, mw = Math.round(m.width * s), mh = Math.round(m.height * s), mx = W - mw - 8, my = 34, f = s / 16;
   ctx.globalAlpha = 0.88; R(ctx, mx - 2, my - 2, mw + 4, mh + 4, '#000'); ctx.imageSmoothingEnabled = false; ctx.drawImage(m, mx, my, mw, mh); ctx.globalAlpha = 1;
   const dot = (x, y, c, r = 1.5) => R(ctx, mx + x * f - r, my + y * f - r, r * 2, r * 2, c);
-  for (const a of S.allies) dot(a.x, a.y, '#ffd23a', 1);
+  for (const a of S.allies) dot(a.x, a.y, '#ffd23a', a.big ? 2.5 : 1);
   for (const e of G.enemies) if (e.raid && !e.dead) dot(e.x, e.y, '#ff7a5a', 1);
   for (const tw of S.towers) if (!tw.dead) dot(tw.x, tw.y, '#3ac0ff', 2);
   for (const e of S.foe) if (!e.dead) dot(e.x, e.y, '#ff3a3a', 2);
   for (const c of S.champs) if (c.e && !c.e.dead) dot(c.e.x, c.e.y, '#ff9aff', 2);
   if (S.lord && !S.lord.dead) dot(S.lord.x, S.lord.y, '#ff3aff', 3);
   dot(S.home.x, S.home.y, '#5aff7a', 3); if (!S.core.dead) dot(S.core.x, S.core.y, '#ff3a3a', 3);
+  drawJungleHud(G, ctx, W, y, { dot });
   dot(G.p.x, G.p.y, Math.sin(G.time * 8) > -0.3 ? '#fff' : '#6aff5a', 2);
   if (S.rc > 0) { ctx.textAlign = 'center'; ctx.fillStyle = '#7ad0ff'; ctx.font = 'bold 10px Rubik, sans-serif'; itext(ctx, S.force ? `🏠 Recalling… ${Math.max(0, 1.6 - S.rc).toFixed(1)}s` : '🏠 Recalling… move to stay', W / 2, y + 20); }
 }

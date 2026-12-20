@@ -169,17 +169,19 @@ export class World {
     c.strokeStyle = '#ffffff22'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(6 * TS, cy * TS + 8); c.lineTo(57 * TS, cy * TS + 8); c.stroke(); c.restore();
     this.buildMini();
   }
-  // Lane Siege: a square field cut through dense rock. Your base bottom-left, theirs top-right, joined by
-  // three lanes (round the top, straight down the middle, round the bottom) and two jungle cut-throughs.
-  // this.lanes holds each lane's path as points from your base to theirs (lanes.js walks them).
+  // Lane Siege: a wide field cut through dense rock. Your base bottom-left, theirs top-right, joined by three lanes
+  // (round the top, straight down the middle, round the bottom). A river runs corner to corner across mid, and the
+  // rock between the lanes is jungle: clearings for the neutral camps (jungle.js), tied to the lanes by trails.
+  // this.lanes holds each lane's path as points from your base to theirs (lanes.js walks them); this.camps the camp spots.
   buildLanes(seed) {
-    const W = (this.w = 84), H = (this.h = 60); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
+    const W = (this.w = 112), H = (this.h = 80); this.pw = W * TS; this.ph = H * TS; this.seed = seed; this.arena = true;
     const g = (this.g = new Uint8Array(W * H).fill(2)); this.hgt = new Uint8Array(W * H);
     this.rw = new Uint8Array(W * H); this.st = new Uint8Array(W * H); this.sk = new Uint8Array(W * H); this.cham = new Uint8Array(W * H);
     this.rooms = []; this.secrets = []; this.stairs = []; this.lava = []; this.bub = []; this.pillars = [];
     const open = (x, y, r) => { for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (i > 1 && j > 1 && i < W - 2 && j < H - 2 && (i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 <= r * r) g[j * W + i] = 3; };
-    const A = [8, H - 8], B = [W - 8, 8];
-    const pts = { top: [A, [7, 7], B], mid: [A, B], bot: [A, [W - 7, H - 7], B] };
+    const line = (x0, y0, x1, y1, r) => { const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, r); };
+    const A = [9, H - 9], B = [W - 9, 9];
+    const pts = { top: [A, [8, 8], B], mid: [A, B], bot: [A, [W - 8, H - 8], B] };
     this.lanes = {};
     for (const k in pts) { // walk each lane's corners tile by tile, carving as we go
       const out = [], c = pts[k];
@@ -189,27 +191,44 @@ export class World {
       }
       this.lanes[k] = out;
     }
-    for (const [x0, y0, x1, y1] of [[8, 24, 30, 30], [W - 30, H - 30, W - 8, H - 24], [24, 8, 30, 24], [W - 24, H - 8, W - 30, H - 24]]) { // jungle cut-throughs
-      const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, 1.6);
+    this.river = [[8, 8], [W - 8, H - 8]]; line(8, 8, W - 8, H - 8, 2.6);
+    const riv = []; for (let i = 0; i <= 96; i++) riv.push([8 + i, 8 + (i * (H - 16)) / 96]);
+    // the jungle: your side's camps, and theirs mirrored through the middle. River camps and the two epic pits sit on the river.
+    const mine = [['ember', 24, 46], ['bloom', 64, 60], ['boars', 20, 30]], river = [['zip', 44, 32], ['zip', 68, 48], ['stone', 30, 22], ['storm', 82, 58]];
+    this.camps = [];
+    for (const [k, x, y] of mine) { this.camps.push({ k, side: 'mine', x, y }, { k, side: 'theirs', x: W - x, y: H - y }); }
+    for (const [k, x, y] of river) this.camps.push({ k, side: 'river', x, y });
+    for (const c of this.camps) {
+      const big = c.k === 'stone' || c.k === 'storm';
+      open(c.x, c.y, big ? 5.4 : c.k === 'zip' ? 3 : 4.2);
+      // trails: to the nearest point of every lane (and the river) within reach
+      for (const k of ['top', 'mid', 'bot', 'river']) {
+        let bd = 1e9, bp = null;
+        for (const q of (k === 'river' ? riv : this.lanes[k].map(([px, py]) => [(px - 8) / TS, (py - 8) / TS]))) { const d = Math.hypot(q[0] - c.x, q[1] - c.y); if (d < bd) { bd = d; bp = q; } }
+        if (bp && bd < 22 && bd > 2) line(c.x, c.y, bp[0], bp[1], 1.7);
+      }
+      c.x = c.x * TS + 8; c.y = c.y * TS + 8;
     }
-    // crossroads that tie the lanes together: a road straight down the middle and a diagonal corner to corner,
-    // both crossing mid, so you can rotate between top, mid and bot without walking home
-    this.links = [[[W / 2, 7], [W / 2, H - 7]], [[7, 7], [W - 7, H - 7]]];
-    for (const [[x0, y0], [x1, y1]] of this.links) { const m = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= m; i++) open(x0 + ((x1 - x0) * i) / m, y0 + ((y1 - y0) * i) / m, 2.4); }
-    open(A[0], A[1], 6.5); open(B[0], B[1], 6.5);
-    for (const [x, y] of [[20, 20], [W - 20, H - 20], [30, H - 30 + 6], [W - 30, 30 - 6]]) open(x, y, 3.4); // little jungle clearings
+    open(A[0], A[1], 7); open(B[0], B[1], 7);
     this.lo = new Uint8Array(W * H); this.hi = new Uint8Array(W * H);
     this.walkable = 0; for (let i = 0; i < W * H; i++) if (g[i] !== 2) this.walkable++;
     this.spawnX = A[0] * TS + 40; this.spawnY = A[1] * TS - 24; this.home = [A[0] * TS + 8, A[1] * TS + 8]; this.away = [B[0] * TS + 8, B[1] * TS + 8];
     this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
     this.ftx = -1; this.fty = -1;
     this.render(mulberry32(seed + 99));
-    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the lanes
+    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the river, the lanes and the camp clearings
     c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = '#3a8ad828'; c.lineWidth = 80; c.beginPath(); c.moveTo(8 * TS + 8, 8 * TS + 8); c.lineTo((W - 8) * TS + 8, (H - 8) * TS + 8); c.stroke();
+    c.strokeStyle = '#8ad0ff22'; c.lineWidth = 2; c.setLineDash([10, 14]);
+    for (const o of [-22, 0, 22]) { c.beginPath(); c.moveTo(8 * TS + 8 + o, 8 * TS + 8 - o); c.lineTo((W - 8) * TS + 8 + o, (H - 8) * TS + 8 - o); c.stroke(); }
+    c.setLineDash([]);
     for (const k in this.lanes) { const L = this.lanes[k]; c.strokeStyle = '#ffffff12'; c.lineWidth = k === 'mid' ? 72 : 60; c.beginPath(); L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
       c.strokeStyle = '#ffffff26'; c.lineWidth = 2; c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]); }
-    c.strokeStyle = '#ffe08a10'; c.lineWidth = 48; // the connecting roads, a little warmer than the lanes
-    for (const [[x0, y0], [x1, y1]] of this.links) { c.beginPath(); c.moveTo(x0 * TS + 8, y0 * TS + 8); c.lineTo(x1 * TS + 8, y1 * TS + 8); c.stroke(); }
+    for (const q of this.camps) { // trampled grass and a ring of stones
+      const big = q.k === 'stone' || q.k === 'storm', rr = big ? 70 : 50;
+      c.fillStyle = big ? '#5a3aa018' : '#00000018'; c.beginPath(); c.ellipse(q.x, q.y, rr, rr * 0.8, 0, 0, Math.PI * 2); c.fill();
+      for (let n = 0; n < 12; n++) { const a = (n / 12) * Math.PI * 2; c.fillStyle = n % 3 ? '#6a6a5a' : '#8a8a78'; c.fillRect(Math.round(q.x + Math.cos(a) * rr * 0.92) - 2, Math.round(q.y + Math.sin(a) * rr * 0.74) - 1, 4, 3); }
+    }
     c.restore();
     this.buildMini();
   }

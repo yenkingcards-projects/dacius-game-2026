@@ -33,6 +33,7 @@ import { HOLIDAYS, activeHoliday, GEAR_BONUS, HUSTLE } from './holidays.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
 import { setupPuzzles, updatePuzzles, drawPuzzles, miniPuzzles, smash } from './puzzles.js';
 import { setupLanes, updateLanes, laneGoal, laneHit, lanesTake, lanesShield, lanesProp, updateChamp, champDown, lanesRespawn, drawLanesGround, drawLaneProp, drawChamp, drawLanesHud } from './lanes.js';
+import { updateJungler, jungleTake, jungleDown, drawJungler, jgIdle } from './jungle.js';
 import { updateShadow, shadowDown, drawShadow, clashRespawn, setupClash, updateClash, clashGoal, clashHit, hideHand, clashTake, clashProp, clashBossDown, drawClashGround, drawClashProp, drawClashHud } from './clash.js';
 import { ARENA, arenaTheme, spawnArenaBoss, updateArena, updateArenaFx, arenaTake, arenaProp, drawArenaGround, drawArenaBoss, drawPylon } from './arena.js';
 import { guarded, infBite, bossTake, updateGuard, drawGuard } from './bossguard.js';
@@ -1046,6 +1047,7 @@ export class Game {
       if (e.arena) { updateArena(this, e, dt); continue; }
       if (e.prop) continue; // arena pylons stand still
       if (e.shadow) { updateShadow(this, e, dt); continue; }
+      if (e.jg) { updateJungler(this, e, dt); continue; }
       if (e.champ) { updateChamp(this, e, dt); continue; }
       if (e.boss) { this.updateDragon(e, dt); continue; }
       if (e.golden) { this.updateGolden(e, dt); continue; }
@@ -1293,6 +1295,7 @@ export class Game {
     if (e.arena) { d = arenaTake(this, e, d); if (!d) return; }
     if (e.clash) { d = clashTake(this, e, d); if (!d) return; }
     if (this.lanes && (e.ln || e.champ)) { d = lanesTake(this, e, d); if (!d) return; }
+    if (e.jg) { d = jungleTake(this, e, d); if (!d) return; }
     if (e.win) d *= e.win.mul; // stunned by its stage trick
     if (e.ward && traitHit(this, e, o)) return;
     if (e.boss && e.cfg && !e.arena) { d = bossTake(this, e, d); if (!d) return; }
@@ -1325,6 +1328,7 @@ export class Game {
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill(); if (!e.prop) killFx(this, e);
     if (e.champ) { this.dropXp(e.x, e.y, e.xp); return champDown(this, e); }
+    if (e.jg) return jungleDown(this, e);
     if (e.prop) return e.ln ? lanesProp(this, e) : e.clash ? clashProp(this, e) : e.root ? stageProp(this, e) : arenaProp(this, e);
     if (e.shadow) { this.dropXp(e.x, e.y, e.xp); return shadowDown(this, e); }
     if (e.boss && this.L.clash) { this.dragons++; return clashBossDown(this, e); }
@@ -1438,7 +1442,7 @@ export class Game {
     const ma = this.mAim;
     const pyl = this.arenaS && this.arenaS.pylons.some((q) => !q.dead); // shielded boss: aim at its pylons instead
     for (const e of this.enemies) {
-      if (e.dead || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead)) || (e.ln && lanesShield(this, e))) continue;
+      if (e.dead || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead)) || (e.ln && lanesShield(this, e)) || jgIdle(this, e)) continue;
       const dx = e.x - p.x, dy = e.y - e.hy - p.y + 11; let d2 = dx * dx + dy * dy;
       if (ma !== null) { const off = Math.abs(angDiff(Math.atan2(dy, dx), ma)); if (off > 0.75 && d2 > 1600) continue; d2 *= 1 + off * 2.5; } // stay near the cursor's direction
       if (d2 < bd) { bd = d2; best = e; }
@@ -1619,7 +1623,7 @@ export class Game {
       if (sc < bs) { bs = sc; best = e; }
     };
     for (const e of this.enemies) {
-      if (e.dead || e.golden || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead)) || (e.ln && lanesShield(this, e))) continue;
+      if (e.dead || e.golden || (pyl && e.arena) || (e.clash === 'core' && this.clash.turrets.some((q) => !q.dead)) || (e.ln && lanesShield(this, e)) || jgIdle(this, e)) continue;
       score(e);
     }
     const g = this.golden; // the Golden Demon only once it's in swinging range
@@ -2173,7 +2177,7 @@ export class Game {
       b.z += (p.zs - b.z) * Math.min(1, dt * 3);
       if (Math.random() < 0.3) { this.zHint = b.z; this.spark(b.x, b.y, 1, '#ff7a1a', 10, 0.3, 2, true); this.zHint = null; }
       const hit = b.life > 0.15 && Math.hypot(p.x - b.x, p.y - 10 - b.y) < b.r + 5;
-      if (hit) this.damagePlayer(b.dmg);
+      if (hit) { this.damagePlayer(b.dmg); if (this.ebullets[i] !== b) continue; } // a respawn (Lane Siege) clears the list
       const wall = this.world.arena && this.world.g[this.world.idx(b.x, b.y)] === 2; // in walled rings, shots burst on walls and pillars
       if (wall && Math.random() < 0.5) this.spark(b.x, b.y, 2, '#ffb05a', 30, 0.25, 2, true);
       if (hit || wall || b.life <= 0) { this.ebullets[i] = this.ebullets[this.ebullets.length - 1]; this.ebullets.pop(); }
@@ -2680,6 +2684,7 @@ export class Game {
     if (e.arena) return drawArenaBoss(this, ctx, e, t);
     if (e.shadow) return drawShadow(this, ctx, e, t);
     if (e.champ) return drawChamp(this, ctx, e, t);
+    if (e.jg) return drawJungler(this, ctx, e, t);
     if (e.prop) return e.ln ? drawLaneProp(this, ctx, e, t) : e.clash ? drawClashProp(this, ctx, e, t) : e.root ? drawRoot(this, ctx, e, t) : drawPylon(this, ctx, e, t);
     if (e.boss) {
       if (e.enraged || e.phase >= 3) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,20,0.18)'; ctx.beginPath(); ctx.arc(e.x, e.y - 50, 60, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
