@@ -7,7 +7,7 @@ import { RELICS, RELIC_SETS, setDone, relicList } from './relics.js';
 import { TREES, byId, heroTrees } from './cards.js';
 import { CH, CHARACTERS, fellowship } from './characters.js';
 import { FLOWERS } from './flowers.js';
-import { WEAPONS, weaponOpen, heroWeapons } from './weapons.js';
+import { WEAPONS, weaponOpen, heroWeapons, ALT_ULTS, heroAltUlts, altUltOpen } from './weapons.js';
 import { STORY, CH_REWARD, EPI_REWARD, STORY_LEN, storyOf, storyDone, storyCount } from './story.js';
 import { ORDER } from './characters.js';
 import { SKINS } from './shop.js';
@@ -206,6 +206,7 @@ export const DECREES = [
 export function settleRun(r) {
   const out = { scales: 0, decrees: [], unlocks: [], mastery: null, wishes: [] };
   const wasOpen = Object.keys(WEAPONS).filter((id) => weaponOpen(save, id));
+  const ultWas = heroAltUlts().filter((id) => altUltOpen(save, id));
   save.runs++; save.ducksHeld += r.ducks; save.totalKills += r.kills; save.dragonKills += r.dragons || 0;
   if (r.mode === 'hell') {
     if (r.result === 'win') save.wins++;
@@ -250,6 +251,7 @@ export function settleRun(r) {
   settleHoliday(r, out); settleBounty(r, CH, out); settleTrials(CH, out);
   out.why = [['picked up', r.scales], ['bonuses', got - r.scales], ['rewards', out.scales - got]].filter(([, n]) => n > 0);
   for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
+  for (const id of heroAltUlts()) if (!ultWas.includes(id) && altUltOpen(save, id)) { save.ultAlt = id; out.unlocks.push(`${ALT_ULTS[id].icon} New ultimate unlocked: ${ALT_ULTS[id].name}! Swap it at the weapon pick`); } // a new hero ultimate goes on at once
   save.scales += out.scales;
   persist();
   return out;

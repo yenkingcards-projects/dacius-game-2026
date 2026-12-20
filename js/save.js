@@ -37,6 +37,7 @@ const DEF = {
   peak: { heat: 0, ups: 0, mastery: 0 }, // best ever before a prestige, so % complete never goes down
   hoard: 0,             // 🐲 Dragon Hoard stars: scales melted down for a permanent multiplier (meta.js)
   gold: {},             // golden weapons owned { minigun: true } (⭐1+, meta.js buyGold)
+  ultAlt: '',           // hero ultimate swapped in for the weapon's own (weapons.js ALT_ULTS), '' = the weapon's
   lastWeapon: '',       // weapon picked last time at the portal (the picker starts on it)
   autoPick: false,      // auto-pick the best card at every level-up and chest
   dayRun: '',           // date of this hero's last run (meta.js settleRun: first run of the day pays ×1.5)

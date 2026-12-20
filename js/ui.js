@@ -102,7 +102,9 @@ export function chooseCard({ title, sub = '', cards, levels = [], reroll = null,
 }
 // Weapon picker: a grid of small tiles (every weapon always on screen, the grid scrolls if it must) and one detail pane.
 // Arrows / A D cycle, 1–9 jump, Enter or Space picks. Tap a tile to look, tap it again (or the button) to pick.
-export function chooseWeapon(list, last) {
+// ult (optional): { alts: [{ id, icon, name, open, lock }], pick } hero ultimates the hero can swap in for the weapon's own;
+// tapping one (or P) sets ult.pick ('' = the weapon's own), which the caller saves.
+export function chooseWeapon(list, last, ult) {
   return new Promise((res) => {
     let i = Math.max(0, list.findIndex((w) => w.id === last)), armed = false;
     const tile = (w, k) => `<button class="wtile" data-i="${k}" style="--tc:${w.color}">${k < 9 && !isTouch ? `<kbd>${k + 1}</kbd>` : ''}<span class="wti">${w.icon}</span><span class="wtn">${w.name}</span></button>`;
@@ -118,14 +120,23 @@ export function chooseWeapon(list, last) {
       tiles.forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
       det.style.setProperty('--tc', w.color);
       det.innerHTML = tr(`<div class="wdi">${w.icon}</div><div class="wdn">${w.name}</div>${w.tags ? `<div class="tags wtags">${w.tags.map(([ic, l]) => `<span class="tg">${ic} ${l}</span>`).join('')}</div>` : ''}<p>${w.desc}</p>
-        <div class="wdm"><span>${w.spec.icon} <b>I</b> ${w.spec.name}</span><span>${w.ult.icon} <b>P</b> ${w.ult.name}</span></div>`);
+        <div class="wdm"><span>${w.spec.icon} <b>I</b> ${w.spec.name}</span>${ultRow(w)}</div>`);
+      det.querySelectorAll('.uopt:not(.off)').forEach((b) => b.addEventListener('click', () => { if (ult.pick !== b.dataset.u) { ult.pick = b.dataset.u; sfx.card(); show(i); } }));
       go.textContent = `PICK ${w.name}`.toUpperCase();
       tiles.find((t) => +t.dataset.i === i).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
+    const alts = ult && ult.alts.length ? ult.alts : null;
+    // the P line: the weapon's own ultimate, or a row to swap in a hero ultimate (a locked one says what opens it)
+    const ultRow = (w) => !alts ? `<span>${w.ult.icon} <b>P</b> ${w.ult.name}</span>`
+      : `<div class="wult"><b>P</b><button class="uopt${!ult.pick ? ' on' : ''}" data-u="">${w.ult.icon} ${w.ult.name}</button>${alts.map((a) => a.open
+        ? `<button class="uopt${ult.pick === a.id ? ' on' : ''}" data-u="${a.id}">${a.icon} ${a.name}</button>`
+        : `<button class="uopt off" disabled>🔒 ${a.name}<small>${a.lock}</small></button>`).join('')}</div>`;
+    const cycleUlt = () => { const ids = ['', ...alts.filter((a) => a.open).map((a) => a.id)]; if (ids.length < 2) return; ult.pick = ids[(ids.indexOf(ult.pick) + 1) % ids.length]; sfx.card(); show(i); };
     const done = () => { if (!armed) return; removeEventListener('keydown', kh); sfx.card(); closePanel(); res(list[i].id); };
     const kh = (e) => {
       const k = e.key, n = parseInt(k, 10);
-      if (n >= 1 && n <= Math.min(9, list.length)) { show(n - 1); sfx.card(); }
+      if (alts && (k === 'p' || k === 'P')) cycleUlt();
+      else if (n >= 1 && n <= Math.min(9, list.length)) { show(n - 1); sfx.card(); }
       else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'd' || k === 's') { show(i + 1); sfx.card(); }
       else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'a' || k === 'w') { show(i - 1); sfx.card(); }
       else if (k === 'Enter' || k === ' ') done();

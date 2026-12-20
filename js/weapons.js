@@ -372,6 +372,16 @@ Object.assign(WEAPONS, {
   ...PARTY_WEAPONS, // the other five events (partyweapons.js)
 });
 export const weaponOpen = (save, id) => WEAPONS[id].holiday ? !!save.weapons[id] || ownsHoliday('weapons', id) : WEAPONS[id].shop ? !!save.weapons[id] : !WEAPONS[id].unlock || !!save.weapons[id] || WEAPONS[id].unlock.auto(save);
+// Hero ultimates: a second ultimate a hero can swap in for any weapon's own (weapon picker, save.ultAlt).
+//   heroes: who can use it. kind: its ULT entry (heroults.js). unlock: { desc, auto(save) }
+export const ALT_ULTS = {
+  patdown: { name: 'Western Pat Down', icon: '🖐️', kind: 'patdown', heroes: ['dacius', 'twobeard'], desc: 'Hands rain down and pat every foe nearby. You get a shield and fast feet.',
+    unlock: { desc: 'Defeat any boss', auto: (s) => s.dragonKills >= 1 } },
+};
+export const heroAltUlts = () => Object.keys(ALT_ULTS).filter((id) => ALT_ULTS[id].heroes.includes(CH.id));
+export const altUltOpen = (save, id) => !!ALT_ULTS[id] && ALT_ULTS[id].heroes.includes(CH.id) && (!!save.bighack || ALT_ULTS[id].unlock.auto(save));
+// the ultimate a run uses: the swapped-in hero ultimate if it's picked and open, else the weapon's own
+export const ultOf = (save, wid) => { const a = save && save.ultAlt; return a && altUltOpen(save, a) ? ALT_ULTS[a] : WEAPONS[wid].ult; };
 export const SHOP_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].shop);
 const EVENT_WEAPONS = Object.keys(WEAPONS).filter((id) => WEAPONS[id].holiday);
 for (const id of EVENT_WEAPONS) WEAPONS[id].desc += ' ' + gearLine(WEAPONS[id].holiday); // holiday gear bonus (holidays.js GEAR_BONUS)

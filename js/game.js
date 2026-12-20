@@ -26,7 +26,8 @@ import './partylairs.js';
 import { SPEC as HSPEC, ULT as HULT, GAD as HGAD } from './holidayfx.js';
 import './partyfx.js';
 import { startFx, killFx, lairFx } from './eventfx.js';
-import { WEAPONS, heroWeapons, borrowed, weaponOpen } from './weapons.js';
+import { WEAPONS, heroWeapons, borrowed, weaponOpen, ultOf } from './weapons.js';
+import { drawShield } from './heroults.js';
 import { SKINS } from './shop.js';
 import { HOLIDAYS, activeHoliday, GEAR_BONUS, HUSTLE } from './holidays.js';
 import { rollIngredient, INGREDIENTS, RARITY } from './kitchen.js';
@@ -187,7 +188,7 @@ export class Game {
       specMul: 1, treeMul: 1, specCdT: 0, ultGain: 1, punch: 0, punchSide: 1, swing: 0, hop: 0, mv: null, bounce: 0, chill: 0, kbMul: 1, heartDrop: 0, spin: 0,
       mArc: 1, mDmg: 1, mLeech: 0, mLunge: 0, mWave: 0, comboN: 3, // melee cards (cards.js MELEE)
     };
-    this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p);
+    this.weapon = WEAPONS[o.weapon] && heroWeapons(save).includes(o.weapon) && (weaponOpen(save, o.weapon) || o.weapon === borrowed(save)) ? o.weapon : CH.weapons[0]; this.wpn = WEAPONS[this.weapon]; this.wpn.base(this.p); this.ultDef = ultOf(save, this.weapon);
     { // 🎄 holiday gear (holidays.js): while its event is on, the Santa Suit and the event weapons each hit harder in its lair and against bosses; the Elf Uniform hustles
       const hol = activeHoliday(), sk = SKINS[save.skin], suit = hol && sk && sk.holiday === hol ? sk.gear : null;
       this.gear = hol ? GEAR_BONUS * ((suit === 'hit' ? 1 : 0) + (this.wpn.holiday === hol ? 1 : 0)) : 0;
@@ -195,7 +196,7 @@ export class Game {
       this.hustle = suit === 'hustle';
       if (this.hustle) { this.p.speed *= 1 + HUSTLE.speed; this.p.dashCd *= 1 - HUSTLE.cd; this.p.specMul *= 1 - HUSTLE.cd; }
     }
-    this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {};
+    this.ult = 0; this.ults = 0; this.ultFx = null; this.ings = {}; this.shieldHp = 0; this.shieldT = 0; this.zoomT = 0;
     this.lvl = 1; this.xp = 0; this.xpNeed = need(1); this.rage = 0; this.rageOn = false; this.rageT = 0;
     this.kills = 0; this.ducksRun = 0; this.levelDucks = 0; this.levelIdx = 0; this.infinite = false;
     this.particles = []; for (let i = 0; i < PCAP; i++) this.particles.push({ life: 0 }); this.pi = 0;
@@ -236,7 +237,7 @@ export class Game {
 
   // ───────── flow ─────────
   async start() {
-    UI.setAbilities(WEAPONS[this.weapon]); this.tskill = null; this.p.treeCdT = 0; this.updateTreeSkill(true);
+    UI.setAbilities({ spec: WEAPONS[this.weapon].spec, ult: this.ultDef }); this.tskill = null; this.p.treeCdT = 0; this.updateTreeSkill(true);
     for (const id of this.queued) { const c = byId[id]; if (c) await this.take(c, true); }
     if (bountyOn(CH.id, this.mode)) { // 🎯 today's Daily Bounty: its twist is on for this run (trials.js)
       const c = byId[todayBounty().twist]; this.bounty = true;
@@ -432,7 +433,7 @@ export class Game {
       await UI.say('dacius', isTouch ? `Left thumb moves. I aim myself. Full ${CH.power.name}? Hit the big button.` : `WASD moves. I aim myself. Full ${CH.power.name}? Press L.`);
       save.seenRunTip = true;
     }
-    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${WEAPONS[this.weapon].ult.icon} Ultimate` : `I ${WEAPONS[this.weapon].spec.name} · P ${WEAPONS[this.weapon].ult.name}`), 4500); save.seenAbil = true; }
+    if (i === 0 && !save.seenAbil) { setTimeout(() => UI.toast(isTouch ? `${WEAPONS[this.weapon].spec.icon} Special · ${this.ultDef.icon} Ultimate` : `I ${WEAPONS[this.weapon].spec.name} · P ${this.ultDef.name}`), 4500); save.seenAbil = true; }
     if (i === 0 && !this.guitar && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('🎸 A guitar hides nearby…'), 3500);
     if (i === 1 && this.mode === 'hell' && CH.id === 'dacius') setTimeout(() => UI.toast('💿 A CD hides nearby…'), 3500);
     if (i === 0 && this.gear) setTimeout(() => UI.toast(`${HOLIDAYS[activeHoliday()].icon} Holiday gear: +${Math.round(this.gear * 100)}% damage ${this.gearLair ? 'here' : 'to bosses'}`), 5500);
@@ -700,7 +701,7 @@ export class Game {
     UI.hud(this);
   }
   updatePlayer(dt) {
-    const p = this.p, hs = this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
+    const p = this.p, hs = this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1) * this.zoom();
     const mx = input.mx, my = input.my;
     this.zHint = p.zs;
     this.mAim = this.mouseAim(); this.castA = input.castAim; input.castAim = null; // a released skill shot's angle, this frame only
@@ -944,7 +945,7 @@ export class Game {
     // stuck for 10s (hasn't left a 24px circle)? it reappears further away
     if (Math.hypot(e.x - e.ax, e.y - e.ay) > 24) { e.ax = e.x; e.ay = e.y; e.stuckT = 0; }
     else if ((e.stuckT += dt) >= 10) { this.relocateGolden(e); return; }
-    const ps = p.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1);
+    const ps = p.speed * this.mod.haste * (this.rageOn ? 1.2 : 1) * (p.car > 0 ? 1.9 : 1) * this.zoom();
     const s = ps * 1.4 * (e.slowT > 0 ? 0.5 : 1);
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, f = d > 18 && W.steer(e.x, e.y);
     const vx = f ? f[0] : dx / d, vy = f ? f[1] : dy / d;
@@ -1319,7 +1320,7 @@ export class Game {
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
     if (!this.ultFx && this.ult < 100) {
       this.ult = Math.min(100, this.ult + (e.boss ? 100 : e.elite ? 6 : 1.1) * p.ultGain);
-      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${WEAPONS[this.weapon].ult.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
+      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill(); if (!e.prop) killFx(this, e);
@@ -1379,6 +1380,7 @@ export class Game {
       this._smite = false;
     }
   }
+  zoom() { return this.zoomT > this.time ? 1.4 : 1; } // hero ultimate speed boost (heroults.js)
   damagePlayer(d, ignoreInv) {
     const p = this.p;
     if ((!ignoreInv && p.inv > 0) || p.dashT > 0 || p.mv || (this.ultFx && (this.ultFx.k === 'fury' || this.ultFx.k === 'dance' || this.ultFx.k === 'stall')) || this.endTimer > 0 || this.o.god) return;
@@ -1386,6 +1388,11 @@ export class Game {
     d = Math.max(1, d * this.mod.dmgTaken - p.armor);
     if (this.treas && treasureSoak(this)) return;
     d = this.fold('hurt', d); if (d <= 0) return;
+    if (this.shieldHp > 0 && this.shieldT > this.time) { // a hero ultimate's shield (heroults.js) soaks hits first
+      const a = Math.min(d, this.shieldHp); this.shieldHp -= a; d -= a;
+      if (this.shieldHp <= 0) { this.ring(p.x, p.y, 30, '#9ad8ff'); this.burst(p.x, p.y - 12, 12, '#bfe8ff', 110, 0.4); sfx.hit(); }
+      if (d <= 0) { if (!ignoreInv) p.inv = 0.3; this.spark(p.x, p.y - 14, 3, '#bfe8ff', 60, 0.3, 2, true); return; }
+    }
     p.hp -= d; if (!ignoreInv) p.inv = 0.5;
     this.rage = Math.min(100, this.rage + 3 * p.rageGain * (this.bonus('wrath', 6) ? 3 : 1));
     this.shake = Math.max(this.shake, 3); this.hurtFlash = 0.5; sfx.hurt();
@@ -1982,12 +1989,12 @@ export class Game {
   }
   // R: weapon ultimate (charged by kills)
   ultimate() {
-    const p = this.p, W = WEAPONS[this.weapon];
+    const p = this.p, U = this.ultDef;
     this.ult = 0; this.ults++; sfx.rage(); this.shake = 8;
     smash(this, p.x, p.y, 140, 'ult');
-    UI.banner(`${W.ult.icon} ${W.ult.name.toUpperCase()}!`, '', 1400, 'rage');
-    const uk = W.ult.kind;
-    this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: W.ult.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
+    UI.banner(`${U.icon} ${U.name.toUpperCase()}!`, '', 1400, 'rage');
+    const uk = U.kind;
+    this.ultFx = uk === 'rain' ? { k: 'ducks', t: 2.4, acc: 0, spr: U.drop || 'bomb' } : uk === 'fury' ? { k: 'fury', t: 3, acc: 0 } : uk === 'quake' ? { k: 'quake', t: 1.9, acc: 0, n: 0 }
       : uk === 'missiles' ? { k: 'missiles', t: 2.6, acc: 0 } : uk === 'dance' ? { k: 'dance', t: 3, acc: 0 } : uk === 'stall' ? { k: 'stall', t: 3.5, acc: 0 } : uk === 'bounce' ? { k: 'bounce', t: 1.3, acc: 0, n: 0 } : uk === 'storm' ? { k: 'storm', t: 4, acc: 0 } : uk === 'sweep' ? { k: 'sweep', t: 3, acc: 0, a: p.aim } : HULT[uk] ? { k: uk, t: HULT[uk].t, acc: 0 } : { k: 'freeze', t: 4, acc: 0 };
     if (HULT[uk] && HULT[uk].start) HULT[uk].start(this);
     if (uk === 'freeze') { for (const e of this.enemies) if (!e.boss && !e.dead) e.frz = this.time + 4; if (this.golden) this.golden.stun = 3; this.heal(p.maxHp * 0.3, true); this.ring(p.x, p.y, 200, '#bfefff'); }
@@ -2420,6 +2427,7 @@ export class Game {
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
     if (this.ultFx && HULT[this.ultFx.k] && HULT[this.ultFx.k].draw) HULT[this.ultFx.k].draw(this, ctx, this.ultFx, t);
+    if ((this.shieldHp > 0 && this.shieldT > this.time) || this.zoomT > this.time) drawShield(this, ctx, t);
     for (const T of this.texts) {
       if (T.life <= 0) continue;
       ctx.globalAlpha = Math.min(1, T.life * 3);
