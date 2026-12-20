@@ -178,7 +178,7 @@ export class Game {
     this.levels = (this.mode === 'arena' ? arenaRun() : MODES[this.mode].levels).map((L, i) => ({ ...L, name: ((CH.levelNames || {})[this.mode] || [])[i] || L.name }));
     this.owned = {}; this.w = { ducks: 0, flamers: 0, pound: 0, rockets: 0, grenade: 0, aura: 0, lightning: 0, laugh: 0, noscope: 0, cards: 0 };
     this.mod = { dmgDealt: 1, dmgTaken: 1, spawnMul: 1, xpMul: 1, duckRate: 1, eliteMul: 1, haste: 1, hpMul: 1, meteor: false, chests: false };
-    startFx(); this.slow = 1; this.extraDucks = 0; this.duckBonus = 0; this.orbs = [];
+    startFx(this); this.slow = 1; this.extraDucks = 0; this.duckBonus = 0; this.orbs = [];
     this.hitstop = 0; this.slowT = 0; this.lastStop = -9; this.mAim = null; this.vw = 0; this.vh = 0;
     this.p = {
       x: 0, y: 0, r: 6, hp: 100, maxHp: 100, speed: 74, dmgMul: 1, fireRate: 7, projectiles: 1, spread: 0.07, pierce: 0, crit: 0.05, critMul: 2,

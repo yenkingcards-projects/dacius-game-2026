@@ -11,10 +11,18 @@ export const TITLES = [
   { at: 5, id: 'royal', name: 'Royal Night', bg: ['#12041c', '#4a0a5a'], p: ['#ff9aff', '#ffd84a'], glow: '#c05aff', logo: '#ffb0ff', shade: '#4a0a5a', move: 'swirl' },
   { at: 7, id: 'diamond', name: 'Diamond', bg: ['#03121e', '#0a4a6a'], p: ['#e0ffff', '#7ad8ff'], glow: '#7ad8ff', logo: '#e0ffff', shade: '#0a3a5a', move: 'fall' },
   { at: 10, id: 'gold', name: 'Solid Gold', bg: ['#2a1800', '#8a5a00'], p: ['#fff0a0', '#ffcf3a'], glow: '#ffcf3a', logo: '#fff0a0', shade: '#7a4a00', move: 'up', rays: true },
+  // month-only: earned on that month's event pass (calendar.js), never by prestige
+  { ev: 'grill', id: 'tgrill', name: 'Backyard Sunset', bg: ['#2a0c14', '#c8501a'], p: ['#ffcf4a', '#ff7a1a'], glow: '#ff8a2a', logo: '#ffe08a', shade: '#7a2a0a', move: 'up' },
+  { ev: 'starfire', id: 'tstar', name: 'Starfire Night', bg: ['#02041a', '#1a1a5a'], p: ['#ff5a4a', '#ffffff'], glow: '#5a7aff', logo: '#ffffff', shade: '#8a1418', move: 'fall', rays: true },
+  { ev: 'midway', id: 'tfair', name: 'Midway Lights', bg: ['#1a0418', '#5a1a4a'], p: ['#ffd24c', '#ff90c4'], glow: '#ff5a9a', logo: '#fff0a0', shade: '#7a1430', move: 'swirl' },
+  { ev: 'recess', id: 'tschool', name: 'Chalkboard', bg: ['#0a1a10', '#1e3a28'], p: ['#ffffff', '#ffe08a'], glow: '#a8f48a', logo: '#f4fff0', shade: '#0a2a18', move: 'drift', bands: ['#ffffff', '#7ae0ff'] },
+  { ev: 'haunt', id: 'tspooky', name: 'Haunted Moon', bg: ['#08040e', '#2a1438'], p: ['#ffa02a', '#a8f04a'], glow: '#ff8a1a', logo: '#ffcf7a', shade: '#3a0a4a', move: 'drift', bands: ['#a8f04a', '#ff8a1a'] },
+  { ev: 'gobble', id: 'tharvest', name: 'Harvest Gold', bg: ['#1a0c04', '#6a3410'], p: ['#e0b850', '#c8402a'], glow: '#e08a2a', logo: '#ffe8a0', shade: '#5a2008', move: 'fall' },
 ];
+const evOwned = (t) => !!(((meta.holOwn || {}).titles || {})[t.id]);
 
 export const bestPrestige = () => Math.max(save.prestige || 0, ...ORDER.map((id) => (peekProfile(id) || {}).prestige || 0));
-export const unlockedTitles = () => { const pr = bestPrestige(); return TITLES.filter((t) => t.at <= pr); };
+export const unlockedTitles = () => { const pr = bestPrestige(); return TITLES.filter((t) => (t.ev ? evOwned(t) : t.at <= pr)); };
 export const titleAt = (pr) => TITLES.find((t) => t.at === pr); // the one a prestige just unlocked, if any
 export function currentTitle() {
   const un = unlockedTitles();
@@ -30,7 +38,7 @@ export function styleTitle(el) {
   const T = currentTitle();
   el.style.setProperty('--tglow', T.glow); el.style.setProperty('--tlogo', T.logo); el.style.setProperty('--tshade', T.shade);
   el.dataset.theme = T.id;
-  const tag = el.querySelector('.tag1'); if (tag) { tag.dataset.base = tag.dataset.base || tag.textContent; tag.textContent = T.at ? `⭐ Prestige ${bestPrestige()} · ${T.name}` : tag.dataset.base; }
+  const tag = el.querySelector('.tag1'); if (tag) { tag.dataset.base = tag.dataset.base || tag.textContent; tag.textContent = T.ev ? `📅 ${T.name}` : T.at ? `⭐ Prestige ${bestPrestige()} · ${T.name}` : tag.dataset.base; }
   const b = document.getElementById('tTheme');
   if (b) b.classList.toggle('hidden', unlockedTitles().length < 2);
 }

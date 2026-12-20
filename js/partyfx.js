@@ -5,6 +5,7 @@ import { drawIcon } from './icons.js';
 import { SPEC, ULT, GAD } from './holidayfx.js';
 import { foes, close, dist } from './partykit.js';
 import { sfx } from './audio.js';
+import { TWIST } from './eventfx.js';
 
 const CONF = ['#ff5a4a', '#ffd24c', '#5cc44c', '#5ab4ff', '#ff90c4', '#ac66f2'], RAIN = ['#ff5a4a', '#ff9a3a', '#ffe04a', '#5cc44c', '#5ab4ff', '#ac66f2'];
 const wall = (G, x, y) => G.world.tileAt(x, y) === 2;
@@ -111,4 +112,117 @@ Object.assign(GAD, {
     tick(G, g, dt) { g.ft -= dt; if (g.ft > 0) return; const e = close(G, g, 220)[0]; if (!e) { g.ft = 0.2; return; } g.ft = 0.2; g.a = Math.atan2(e.y - e.hy - (g.y - 14), e.x - g.x); g.fl = G.time + 0.05; G.bullet(g.x + Math.cos(g.a) * 12, g.y - 14 + Math.sin(g.a) * 12, g.a + rand(-0.06, 0.06), 0.9, G.p.zs, false, { pierce: 1 }); },
     end(G, g) { G.burst(g.x, g.y - 10, 8, '#e3a83a', 70, 0.4); },
     draw(G, c, g, y) { const h = Math.max(0, 0.25 - (G.time - g.born)) * 240; E(c, g.x, y, 9, 3.5, '#0004'); for (const s of [-1, 0, 1]) { c.strokeStyle = '#140404'; c.lineWidth = 3; c.beginPath(); c.moveTo(g.x, y - 12 - h); c.lineTo(g.x + s * 7, y - h + (s ? 0 : 2)); c.stroke(); c.strokeStyle = '#6a6a76'; c.lineWidth = 1.2; c.stroke(); } drawGun(c, g.x, y - 14 - h, g.a || 0, g.fl > G.time, { len: 0.75, body: '#6a6a76', band: '#e3a83a' }); } },
+});
+
+// ── June to November (calendar.js grill … gobble) ──
+const FW = ['#ff5a4a', '#ffd24c', '#5ab4ff', '#ff90c4', '#7aff8a', '#ffffff', '#ac66f2'];
+const firework = (G, x, y, n = 26, cols = FW) => { const c = pick(cols); for (let i = 0; i < n; i++) { const q = (i / n) * TAU; G.spark(x, y - 30, 1, i % 3 ? c : '#ffffff', rand(120, 200), rand(0.5, 0.9), 3, true, 40, Math.cos(q) * 160, Math.sin(q) * 160); } };
+// a short damage boost that does not stack with itself: the same key just lasts longer
+export function boost(G, key, mul, s, icon) {
+  const was = G.gad.find((g) => g.k === 'tw_buff' && g.key === key); if (was) { was.t = Math.max(was.t, s); return; }
+  G.p.baseDmg *= mul; G.gad.push({ k: 'tw_buff', key, mul, t: s, icon, born: G.time });
+}
+const drop = (G, e, kind) => { if (G.gad.length < 100) G.gad.push({ k: 'tw_pick', kind, x: e.x + rand(-6, 6), y: e.y + rand(-4, 4), t: 12, born: G.time }); };
+const PICK = { burger: '🍔', ticket: '🎟️', star: '🌟', candy: '🍬', pie: '🥧' };
+
+Object.assign(SPEC, {
+  flip(G, a) { const p = G.p, r = 90 * p.area, n = G.meleeHit(p.x, p.y, r, p.baseDmg * 7, 40, { cone: 0.9, a, crit: true }); foes(G, p.x, p.y, r, (e) => { if (Math.cos(Math.atan2(e.y - p.y, e.x - p.x) - a) < 0.55) return; daze(G, e, 1.4); e.burnT = 3; e.burnDps = Math.max(e.burnDps || 0, p.baseDmg); G.burst(e.x, e.y - e.hy, 4, '#ffb04a', 90, 0.4); }); p.aim = a; p.swing = p.swingT0 = 0.2; G.text(p.x, p.y - 46, 0, '#ffd24c', true, 'ORDER UP!'); G.shake = 5; sfx.smash(); if (n) G.skillReward(n, '#ff7a2a', 'spec'); },
+  squirt(G, a) { const p = G.p; for (let i = 1; i <= 6; i++) { const [x, y] = ahead(G, a, i * 22); G.gad.push({ k: 'mustard', x: x + rand(-4, 4), y: y + rand(-3, 3), t: 5, tk: i * 0.04, born: G.time + i * 0.04 }); } p.aim = a; p.muzzle = 0.2; sfx.whoosh(); },
+  tonggrab(G, a) {
+    const p = G.p, L = close(G, p, 150, 12, (e) => !e.boss); if (!L.length) { p.specCdT = 1; return; } const e = L.reduce((b, q) => (q.maxHp > b.maxHp ? q : b), L[0]);
+    G.hurt(e, p.baseDmg * 8, { canCrit: true, color: '#c8d0e0' }); const [x, y] = ahead(G, a, 120); G.gad.push({ k: 'tossed', e, sx: e.x, sy: e.y, x, y, t: 0.45 }); p.aim = a; G.text(p.x, p.y - 44, 0, '#c8d0e0', true, 'GOT ONE!'); sfx.whoosh();
+  },
+  rocketvolley(G, a) { const p = G.p, L = close(G, p, 280, 8); for (let i = 0; i < 8; i++) { const e = L[i % Math.max(1, L.length)], q = e ? Math.atan2(e.y - p.y, e.x - p.x) : a + (i - 3.5) * 0.25; G.bullet(p.x, p.y - 16, q + rand(-0.3, 0.3), 1.7, p.zs, false, { look: 'rocket', pierce: 1 }); } G.text(p.x, p.y - 46, 0, '#ff5a7a', true, '3… 2… 1…'); G.shake = 5; sfx.boom(); },
+  sparkdash(G, a) { const p = G.p, ids = new Set(), ca = Math.cos(a), sa = Math.sin(a); let k = 0; p.inv = Math.max(p.inv, 0.3); p.aim = a; p.mv = { vx: ca * 540, vy: sa * 540, t: 0.24, tick: () => { G.meleeHit(p.x, p.y, 22, p.baseDmg * 7, 60, { ids, crit: true }); if (k++ % 2 === 0) G.gad.push({ k: 'sparkline', x: p.x, y: p.y, t: 3, tk: 0, born: G.time }); G.spark(p.x, p.y - 10, 2, pick(['#ffe07a', '#ffffff', '#ff9a3a']), 90, 0.5, 2, true); } }; sfx.whoosh(); },
+  candle(G, a) { const p = G.p; for (let i = 0; i < 12; i++) G.bullet(p.x, p.y - 14, a + (i - 5.5) * 0.11, 1.5, p.zs, false, { look: 'candleball', pierce: 2, bounce: 1 }); p.aim = a; p.muzzle = 0.2; G.shake = 4; sfx.boom(); },
+  sugarcloud(G, a) { const [x, y] = onTarget(G, a, 150, 90); G.gad.push({ k: 'sugarcloud', x, y, t: 5, tk: 0, born: G.time }); sfx.grow(); },
+  bell(G, a) { G.gad.push({ k: 'bellslam', x: G.p.x, y: G.p.y, a, t: 0.9, n: 0 }); },
+  balloons(G) { const p = G.p; for (let i = 0; i < 6; i++) { const q = (i / 6) * TAU; let x = p.x + Math.cos(q) * 42, y = p.y + Math.sin(q) * 30; if (wall(G, x, y)) { x = p.x; y = p.y; } G.gad.push({ k: 'balloon', x, y, t: 12, c: FW[i], born: G.time + i * 0.05 }); } sfx.grow(); },
+  erase(G, a) { const p = G.p, ids = new Set(), ca = Math.cos(a), sa = Math.sin(a); p.inv = Math.max(p.inv, 0.35); p.aim = a; p.mv = { vx: ca * 600, vy: sa * 600, t: 0.25, tick: () => { G.meleeHit(p.x, p.y, 24, p.baseDmg * 8, 80, { ids, crit: true }); G.deflect(p.x, p.y, 40, 0, Math.PI, true); G.spark(p.x, p.y - 8, 2, pick(['#ffffff', '#ffc0d0']), 60, 0.5, 3, false, 40); } }; G.text(p.x, p.y - 44, 0, '#ffffff', true, 'ERASED!'); sfx.whoosh(); },
+  dodge(G, a) { const p = G.p; p.inv = Math.max(p.inv, 0.4); p.mv = { vx: -Math.cos(a) * 380, vy: -Math.sin(a) * 380, t: 0.18 }; for (let i = 0; i < 5; i++) G.bullet(p.x, p.y - 12, a + (i - 2) * 0.32, 1.6, p.zs, false, { look: 'ball', bounce: 6, pierce: 2 }); p.aim = a; sfx.whoosh(); },
+  homework(G, a) { const [x, y] = onTarget(G, a, 150, 90); G.gad.push({ k: 'books', x, y, t: 0.7, st: 0 }); sfx.whoosh(); },
+  jacks(G) { const p = G.p; for (let i = 0; i < 3; i++) { const q = (i / 3) * TAU + 0.5; let x = p.x + Math.cos(q) * 34, y = p.y + Math.sin(q) * 26; if (wall(G, x, y)) { x = p.x; y = p.y; } G.gad.push({ k: 'jack', x, y, t: 7, ft: i * 0.15, born: G.time }); } G.text(p.x, p.y - 46, 0, '#ff8a2a', true, 'PUMPKIN PATCH!'); sfx.grow(); },
+  broomride(G, a) { const p = G.p, ids = new Set(), ca = Math.cos(a), sa = Math.sin(a); p.inv = Math.max(p.inv, 0.55); p.aim = a; p.mv = { vx: ca * 470, vy: sa * 470, t: 0.45, tick: () => { G.meleeHit(p.x, p.y, 24, p.baseDmg * 6, 70, { ids, crit: true }); G.spark(p.x - ca * 12, p.y - 6, 1, pick(['#ac66f2', '#ffd24c', '#ffffff']), 50, 0.6, 2, true, -20); } }; G.text(p.x, p.y - 44, 0, '#ac66f2', true, 'WHEEE!'); sfx.whoosh(); },
+  boo(G) { const p = G.p, r = 130 * p.area, n = G.meleeHit(p.x, p.y, r, p.baseDmg * 4, 320, { crit: true }); foes(G, p.x, p.y, r, (e) => { daze(G, e, 2); e.scared = G.time + 2; }); G.ring(p.x, p.y, r, '#f0ead8'); G.text(p.x, p.y - 48, 0, '#ffffff', true, 'BOO!'); for (let i = 0; i < 6; i++) { const q = (i / 6) * TAU; G.gad.push({ k: 'spook', x: p.x, y: p.y, vx: Math.cos(q) * 160, vy: Math.sin(q) * 110, t: 0.8 }); } G.shake = 6; sfx.roar(); if (n) G.skillReward(n, '#f0ead8', 'spec'); },
+  popcorn(G) { const p = G.p; for (let k = 0; k < 36; k++) G.bullet(p.x, p.y - 11, (k / 36) * TAU, 1.2, p.zs, false, { look: 'kernel', pierce: 2 }); G.text(p.x, p.y - 46, 0, '#ffe07a', true, 'POP!'); G.burst(p.x, p.y - 10, 18, '#fff6d0', 160, 0.5); G.shake = 5; sfx.boom(); },
+  haybale(G, a) { const p = G.p; G.gad.push({ k: 'haybale', x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 20, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, t: 2, ids: new Set() }); p.aim = a; sfx.whoosh(); },
+  drumfeast(G) { const p = G.p; G.heal(p.maxHp * 0.2); boost(G, 'feast', 1.3, 6, '🍗'); const n = splash(G, p.x, p.y, 85 * p.area, 8, 220, 0.5, '#c8783a', true); G.text(p.x, p.y - 48, 0, '#ffb04a', true, 'NOM NOM NOM'); G.shake = 8; sfx.smash(); if (n) G.skillReward(n, '#c8783a', 'spec'); },
+});
+
+Object.assign(ULT, {
+  cookoff: { t: 5, start(G) { Object.assign(G.ultFx, { x: G.p.x, y: G.p.y }); G.text(G.p.x, G.p.y - 50, 0, '#ff7a2a', true, 'FIRE UP THE GRILL!'); sfx.boom(); },
+    tick(G, f) { ringOf(G, f, 0.25, () => { const p = G.p, r = 120 * p.area, n = G.meleeHit(f.x, f.y, r, p.baseDmg * 2.2, 10, { quiet: true, crit: Math.random() < 0.2 }); foes(G, f.x, f.y, r, (e) => { e.burnT = 2; e.burnDps = Math.max(e.burnDps || 0, p.baseDmg * 1.5); if (!e.boss) e.slowE = G.time + 0.4; }); if (n && Math.random() < 0.18) drop(G, { x: f.x + rand(-r, r) * 0.6, y: f.y + rand(-r, r) * 0.4 }, 'burger'); if (Math.random() < 0.4) G.spark(f.x + rand(-r, r) * 0.7, f.y + rand(-r, r) * 0.4, 1, pick(['#ffcf4a', '#ff7a1a']), 40, 0.6, 3, true, -80); }); },
+    draw(G, c, f, t) { const r = 120 * G.p.area, y = f.y - G.world.zAt(f.x, f.y), k = Math.min(1, (5 - f.t) * 4); c.globalAlpha = 0.55 * k; E(c, f.x, y, r, r * 0.55, '#1d1420'); E(c, f.x, y, r - 4, r * 0.55 - 3, '#3a2a2a'); c.globalAlpha = 0.9 * k; c.strokeStyle = '#8a8a98'; c.lineWidth = 2; for (let i = -6; i <= 6; i++) { const x = f.x + i * r / 7, h = r * 0.55 * Math.sqrt(Math.max(0, 1 - (i / 7) ** 2)); c.beginPath(); c.moveTo(x, y - h); c.lineTo(x, y + h); c.stroke(); } for (let i = 0; i < 9; i++) { const q = i * 0.7 + t, x = f.x + Math.cos(i * 2.3) * r * 0.6, yy = y + Math.sin(i * 1.7) * r * 0.3; drawIcon(c, '🔥', x, yy + 3, 10 + Math.sin(q * 6) * 2); } c.globalAlpha = 1; } },
+  grandfinale: { t: 5, tick(G, f) { ringOf(G, f, 0.2, () => { const p = G.p, L = close(G, p, 240, 14), e = L.length ? pick(L) : null, x = e ? e.x : p.x + rand(-150, 150), y = e ? e.y : p.y + rand(-100, 100); splash(G, x, y, 48 * p.area, 7, 120, Math.random() < 0.3 ? 0.6 : 0, null, Math.random() < 0.3); firework(G, x, y, 30); G.ring(x, y, 44, pick(FW)); G.shake = Math.max(G.shake, 3); if (Math.random() < 0.5) sfx.boom(); }); },
+    draw(G, c, f, t) { const p = G.p; for (let i = 0; i < 5; i++) { const k = ((t * 1.4 + i * 0.37) % 1), x = p.x + Math.sin(i * 3.1) * 120, y = p.y - 20 - k * 160; c.globalAlpha = 1 - k; R(c, x, y, 2, 8, pick(FW)); } c.globalAlpha = 1; } },
+  bigtop: { t: 5, start(G) { Object.assign(G.ultFx, { x: G.p.x, y: G.p.y }); G.text(G.p.x, G.p.y - 50, 0, '#ff5a5a', true, 'LADIES AND GENTLEMEN!'); sfx.boom(); },
+    tick(G, f) { ringOf(G, f, 0.3, () => { const p = G.p, r = 140 * p.area; G.meleeHit(f.x, f.y, r, p.baseDmg * 2.4, 0, { quiet: true }); foes(G, f.x, f.y, r, (e) => daze(G, e, 0.45)); const L = close(G, f, r, 6), e = L.length ? pick(L) : null; if (e) { splash(G, e.x, e.y, 34 * p.area, 6, 90, 0, null, true); G.text(e.x, e.y - e.hy - 14, 0, pick(['#ffd24c', '#ff9ad0', '#7ae0ff']), true, pick(['TA-DA!', 'HONK!', 'OOOH!', 'BRAVO!'])); confetti(G, e.x, e.y - 8, 10, 120); } }); },
+    draw(G, c, f, t) { const r = 140 * G.p.area, y = f.y - G.world.zAt(f.x, f.y), k = Math.min(1, (5 - f.t) * 3); c.globalAlpha = k; for (let i = 0; i < 16; i++) { const q = (i / 16) * TAU, x = f.x + Math.cos(q) * r, yy = y + Math.sin(q) * r * 0.6; R(c, x - 2, yy - 34, 4, 34, i % 2 ? '#ffffff' : '#e0302a'); R(c, x - 1, yy - 38, 2, 4, '#ffd24c'); } c.strokeStyle = '#ffd24c'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i <= 32; i++) { const q = (i / 32) * TAU; c.lineTo(f.x + Math.cos(q) * r, y + Math.sin(q) * r * 0.6 - 30 + Math.sin(i * 1.6 + t * 3) * 2); } c.stroke(); c.globalAlpha = 1; } },
+  popquiz: { t: 2.2, start(G) { const p = G.p; G.ultFx.done = false; foes(G, p.x, p.y, 280, (e) => { if (!e.boss) e.frz = Math.max(e.frz || 0, G.time + 1.4); else e.slowE = G.time + 1.4; }); G.text(p.x, p.y - 50, 0, '#ffffff', true, 'PENCILS DOWN!'); sfx.chord(); },
+    tick(G, f) { if (f.done || f.t > 1.1) return; f.done = true; const p = G.p; let n = 0; foes(G, p.x, p.y, 280, (e) => { n++; G.hurt(e, p.baseDmg * 14, { canCrit: true, color: '#ffffff' }); G.bolts.push({ pts: [[e.x + rand(-8, 8), e.y - 160], [e.x + rand(-6, 6), e.y - 90], [e.x, e.y - e.hy]], t: 0.2, c: '#f4f4ff', w: 3 }); if (!e.dead) G.text(e.x, e.y - e.hy - 18, 0, '#ff5a5a', true, pick(['F', 'D-', 'SEE ME'])); }); G.shake = 10; sfx.boom(); if (n) G.skillReward(n, '#ffffff', 'ult'); },
+    draw(G, c, f) { if (f.t < 1.1) return; const p = G.p, y = p.y - p.zs - 70; R(c, p.x - 34, y - 14, 68, 28, '#5a3a20'); R(c, p.x - 31, y - 11, 62, 22, '#2a4a3a'); c.fillStyle = '#f4f4ff'; c.font = 'bold 9px monospace'; c.textAlign = 'center'; c.fillText('QUIZ', p.x, y + 3); } },
+  monstermash: { t: 5, start(G) { G.ultFx.a = 0; G.text(G.p.x, G.p.y - 50, 0, '#c8f0ff', true, 'IT WAS A GRAVEYARD SMASH!'); sfx.roar(); },
+    tick(G, f, dt) { f.a += dt * 3.2; ringOf(G, f, 0.12, () => { const p = G.p; for (let i = 0; i < 6; i++) { const q = f.a + (i / 6) * TAU, r = 60 + Math.sin(f.a * 2 + i) * 20, x = p.x + Math.cos(q) * r, y = p.y + Math.sin(q) * r * 0.7; G.meleeHit(x, y, 20, p.baseDmg * 2.5, 30, { quiet: true }); foes(G, x, y, 20, (e) => daze(G, e, 0.9)); } }); },
+    draw(G, c, f, t) { const p = G.p, y0 = p.y - p.zs - 8; for (let i = 0; i < 6; i++) { const q = f.a + (i / 6) * TAU, r = 60 + Math.sin(f.a * 2 + i) * 20; c.globalAlpha = 0.85; drawIcon(c, i % 3 === 2 ? '💀' : '👻', p.x + Math.cos(q) * r, y0 + Math.sin(q) * r * 0.7 + Math.sin(t * 6 + i) * 3, 18); } c.globalAlpha = 1; } },
+  turkeytrot: { t: 4, start(G) { G.ultFx.w = 0; G.text(G.p.x, G.p.y - 50, 0, '#c8783a', true, 'GOBBLE GOBBLE!'); }, tick(G, f) { ringOf(G, f, 0.5, () => { const p = G.p, d = f.w++ % 2 ? -1 : 1; for (let i = 0; i < 5; i++) G.gad.push({ k: 'turkey', x: p.x - d * 230 - rand(0, 30), y: p.y + (i - 2) * 42 + rand(-10, 10), vx: d * 250, vy: 0, t: 1.9, ids: new Set(), born: G.time + i }); sfx.honk(); }); } },
+});
+
+Object.assign(GAD, {
+  tw_buff: { tick(G, g) { g.x = G.p.x; g.y = G.p.y; }, end(G, g) { G.p.baseDmg /= g.mul; }, draw(G, c, g, y, t) { if (g.icon) { c.globalAlpha = g.t < 1 ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 0.9; drawIcon(c, g.icon, g.x + 12, y - 40 - G.p.zs, 10); c.globalAlpha = 1; } } },
+  tw_pick: {
+    tick(G, g) { const p = G.p; if (G.time - g.born < 0.3 || Math.hypot(p.x - g.x, p.y - g.y) > 20) return; g.t = 0; g.got = true; TW_GET[g.kind](G, g); },
+    draw(G, c, g, y, t) { if (g.t < 2 && Math.sin(t * 18) < 0) return; const k = Math.min(1, (G.time - g.born) * 4); E(c, g.x, y, 6, 2.5, '#0004'); drawIcon(c, PICK[g.kind], g.x, y - 2 - Math.abs(Math.sin(t * 4 + g.born)) * 4 - (1 - k) * 14, 13); } },
+  mustard: { tick(G, g, dt) { g.tk -= dt; if (g.tk > 0) return; g.tk = 0.3; G.meleeHit(g.x, g.y, 20, G.p.baseDmg * 1.2, 0, { quiet: true }); foes(G, g.x, g.y, 20, (e) => { if (!e.boss) { e.slowE = G.time + 0.6; e.frz = Math.max(e.frz || 0, G.time + 0.2); } e.burnT = 1; e.burnDps = Math.max(e.burnDps || 0, G.p.baseDmg * 0.8); }); },
+    draw(G, c, g, y) { if (G.time < g.born) return; c.globalAlpha = Math.min(0.9, g.t * 2); E(c, g.x, y, 16, 7, '#c89a10'); E(c, g.x, y - 1, 13, 5, '#ffd21a'); E(c, g.x - 4, y - 2, 4, 1.5, '#fff6a0'); c.globalAlpha = 1; } },
+  tossed: { tick(G, g) { const e = g.e, k = 1 - g.t / 0.45; if (e.dead) { g.t = 0; return; } e.x = g.sx + (g.x - g.sx) * k; e.y = g.sy + (g.y - g.sy) * k; e.frz = Math.max(e.frz || 0, G.time + 0.1); },
+    end(G, g) { const n = splash(G, g.x, g.y, 66 * G.p.area, 11, 240, 1, '#c8d0e0', true); G.shake = 9; G.text(g.x, g.y - 40, 0, '#ffd24c', true, 'SLAM!'); sfx.boom(); if (n) G.skillReward(n, '#c8d0e0', 'spec'); },
+    draw(G, c, g, y) { const k = 1 - g.t / 0.45; drawIcon(c, '🥢', g.sx + (g.x - g.sx) * k, y - 30 - Math.sin(k * Math.PI) * 40, 16); } },
+  sparkline: { tick(G, g, dt) { g.tk -= dt; if (g.tk > 0) return; g.tk = 0.3; G.meleeHit(g.x, g.y, 16, G.p.baseDmg * 1.2, 0, { quiet: true }); foes(G, g.x, g.y, 16, (e) => { e.burnT = 1.5; e.burnDps = Math.max(e.burnDps || 0, G.p.baseDmg); }); },
+    draw(G, c, g, y, t) { c.globalAlpha = Math.min(1, g.t * 2); for (let i = 0; i < 4; i++) { const q = t * 9 + i * 1.6 + g.born; R(c, g.x + Math.cos(q) * 7, y - 6 + Math.sin(q * 1.3) * 5, 2, 2, i % 2 ? '#ffffff' : '#ffe07a'); } c.globalAlpha = 1; } },
+  sugarcloud: { tick(G, g, dt) { g.tk -= dt; if (g.tk > 0) return; g.tk = 0.25; const p = G.p, r = 64 * p.area; G.meleeHit(g.x, g.y, r, p.baseDmg, 0, { quiet: true }); foes(G, g.x, g.y, r, (e) => { if (!e.boss) { e.slowE = G.time + 0.5; e.frz = Math.max(e.frz || 0, G.time + 0.15); } }); if (Math.hypot(p.x - g.x, p.y - g.y) < r) G.heal(p.maxHp * 0.008, true); },
+    draw(G, c, g, y, t) { const r = 64 * G.p.area, k = Math.min(1, (G.time - g.born) * 3, g.t * 2); c.globalAlpha = 0.55 * k; for (let i = 0; i < 9; i++) { const q = i * 0.7 + t * 0.6; E(c, g.x + Math.cos(q) * r * 0.55, y - 12 + Math.sin(q) * r * 0.25, r * 0.42, r * 0.28, i % 2 ? '#ffb0dc' : '#ffd0ec'); } c.globalAlpha = 1; } },
+  bellslam: {
+    tick(G, g) { const p = G.p, at = [0.8, 0.5, 0.18]; if (g.n < 3 && g.t < at[g.n]) { const i = g.n++, last = i === 2, ding = last && Math.random() < 0.5, r = (36 + i * 16) * p.area, x = p.x + Math.cos(g.a) * 22, y = p.y + Math.sin(g.a) * 22; p.aim = g.a; p.swing = 0.25; const n = splash(G, x, y, r, (6 + i * 2) * (ding ? 2 : 1), 150 + i * 60, last ? 1 : 0.4, ding ? '#ffd24c' : '#ff5a5a', last); G.shake = 6 + i * 2; sfx.smash(); if (ding) { G.text(x, y - 50, 0, '#ffd24c', true, '🔔 DING DING DING!'); sfx.chord(); } else if (last) G.text(x, y - 50, 0, '#ffffff', true, 'SO CLOSE!'); if (last && n) G.skillReward(n, '#ff5a5a', 'spec'); } } },
+  balloon: { tick(G, g) { if (G.time < g.born) return; let hit = null; foes(G, g.x, g.y, 16, (e) => { hit = hit || e; }); if (!hit) return; g.t = 0; splash(G, g.x, g.y, 50 * G.p.area, 8, 180, 0.6, g.c, true); G.text(g.x, g.y - 30, 0, g.c, true, 'POP!'); sfx.boom(); },
+    draw(G, c, g, y, t) { if (G.time < g.born) return; const b = Math.sin(t * 3 + g.born * 9) * 2; R(c, g.x, y - 18 + b, 1, 18, '#ffffff88'); E(c, g.x, y - 25 + b, 6, 7.5, '#1d1420'); E(c, g.x, y - 25 + b, 5, 6.5, g.c); E(c, g.x - 2, y - 28 + b, 1.5, 2, '#ffffffaa'); } },
+  books: { tick(G, g, dt) { g.st += dt; },
+    end(G, g) { const n = splash(G, g.x, g.y, 84 * G.p.area, 14, 200, 1.2, '#5a7aff', true); G.text(g.x, g.y - 46, 0, '#ffffff', true, 'HOMEWORK!'); G.shake = 10; sfx.boom(); if (n) G.skillReward(n, '#5a7aff', 'spec'); },
+    draw(G, c, g, y) { const f = g.t / 0.7; E(c, g.x, y, 30 * (1 - f * 0.5), 11 * (1 - f * 0.5), '#0005'); for (let i = 0; i < 4; i++) drawIcon(c, i % 2 ? '📕' : '📚', g.x + (i % 2 ? 3 : -2), y - f * 170 - i * 11, 22); } },
+  jack: { tick(G, g, dt) { g.ft -= dt; if (g.ft > 0) return; const e = close(G, g, 210)[0]; g.ft = 0.55; if (!e) return; const a = Math.atan2(e.y - e.hy - (g.y - 10), e.x - g.x); g.fl = G.time + 0.08; G.bullet(g.x, g.y - 10, a, 0.9, G.p.zs, false, { look: 'spark', pierce: 1 }); },
+    end(G, g) { G.burst(g.x, g.y - 8, 10, '#ff8a2a', 80, 0.4); },
+    draw(G, c, g, y, t) { const h = Math.max(0, 0.25 - (G.time - g.born)) * 200; E(c, g.x, y, 9, 3.5, '#0004'); if (g.fl > G.time) E(c, g.x, y - 9 - h, 12, 10, '#ffcf4a55'); drawIcon(c, '🎃', g.x, y + 1 - h, 18); } },
+  spook: { tick(G, g, dt) { g.x += g.vx * dt; g.y += g.vy * dt; }, draw(G, c, g, y) { c.globalAlpha = Math.min(1, g.t * 2); drawIcon(c, '👻', g.x, y - 14, 16); c.globalAlpha = 1; } },
+  haybale: {
+    tick(G, g, dt) { roll(G, g, dt, 16); foes(G, g.x, g.y, 24, (e) => { if (!g.ids.has(e)) { g.ids.add(e); G.hurt(e, G.p.baseDmg * 9, { canCrit: true, kb: 240, kbA: Math.atan2(g.vy, g.vx), color: '#e8c86a' }); daze(G, e, 0.8); } }); if (Math.random() < 0.5) G.spark(g.x, g.y - 4, 1, pick(['#e8c86a', '#c8a040']), 40, 0.5, 2, false, 60); },
+    end(G, g) { const n = splash(G, g.x, g.y, 60 * G.p.area, 8, 200, 0.6, '#e8c86a', true) + g.ids.size; sfx.smash(); if (n) G.skillReward(n, '#e8c86a', 'spec'); },
+    draw(G, c, g, y, t) { E(c, g.x, y + 2, 18, 6, '#0005'); c.save(); c.translate(Math.round(g.x), Math.round(y - 14)); R(c, -18, -13, 36, 26, '#1d1420'); R(c, -17, -12, 34, 24, '#e0b850'); R(c, -17, -12, 34, 4, '#f4d880'); for (let i = 0; i < 5; i++) R(c, -15 + ((i * 8 + t * 260 * Math.sign(g.vx || 1)) % 34 + 34) % 34, -10, 1, 20, '#b8902a'); R(c, -6, -12, 2, 24, '#8a4a20'); R(c, 5, -12, 2, 24, '#8a4a20'); c.restore(); } },
+  turkey: {
+    tick(G, g, dt) { g.x += g.vx * dt; g.y += g.vy * dt; G.meleeHit(g.x, g.y, 14, G.p.baseDmg * 6, 200, { ids: g.ids, quiet: true }); if (Math.random() < 0.25) G.spark(g.x, g.y - 2, 1, pick(['#c8783a', '#8a4a20', '#ffd24c']), 30, 0.5, 2, false); },
+    end(G, g) { G.burst(g.x, g.y - 6, 5, '#c8783a', 60, 0.4); },
+    draw(G, c, g, y, t) { if (G.time < g.born - 5) return; E(c, g.x, y, 9, 3, '#0003'); c.save(); c.translate(Math.round(g.x), Math.round(y - Math.abs(Math.sin(t * 14 + g.born)) * 5)); if (g.vx > 0) c.scale(-1, 1); drawIcon(c, '🦃', 0, 2, 21); c.restore(); } },
+});
+
+// ── the month's twist: what foes leave behind while each event is on (eventfx.js calls TWIST[event] on every kill) ──
+const TW_GET = {
+  burger(G) { const p = G.p; G.heal(p.maxHp * 0.06); boost(G, 'sizzle', 1.15, 5, '🔥'); G.text(p.x, p.y - 44, 0, '#ff7a2a', true, '🍔 SIZZLE! +15% damage'); sfx.heart(); },
+  ticket(G) { const p = G.p, tw = G.tw || (G.tw = {}); tw.tix = (tw.tix || 0) + 1; if (tw.tix < 5) { G.text(p.x, p.y - 44, 0, '#ffd24c', true, `🎟️ ${tw.tix}/5`); sfx.card(); return; } tw.tix = 0; const r = (Math.random() * 4) | 0;
+    if (r === 0) { G.heal(p.maxHp * 0.25); G.text(p.x, p.y - 48, 0, '#7aff8a', true, 'PRIZE! A big heal'); }
+    else if (r === 1) { G.shieldHp = Math.max(G.shieldHp || 0, p.maxHp * 0.3); G.shieldT = G.time + 8; G.text(p.x, p.y - 48, 0, '#9ad0ff', true, 'PRIZE! A shield'); }
+    else if (r === 2) { boost(G, 'prize', 1.25, 8, '🏆'); G.text(p.x, p.y - 48, 0, '#ffd24c', true, 'PRIZE! +25% damage'); }
+    else { for (let k = 0; k < 20; k++) G.bullet(p.x, p.y - 11, (k / 20) * TAU, 1.6, p.zs, false, { look: 'dart', pierce: 3 }); G.text(p.x, p.y - 48, 0, '#5ab4ff', true, 'PRIZE! Darts everywhere'); }
+    confetti(G, p.x, p.y - 20, 30, 160); sfx.chord(); },
+  star(G) { const p = G.p, tw = G.tw || (G.tw = {}); tw.stars = tw.stars || 0; if (tw.stars < 10) { tw.stars++; p.baseDmg *= 1.03; } G.text(p.x, p.y - 44, 0, '#ffd24c', true, `🌟 GOLD STAR ×${tw.stars}`); sfx.card(); },
+  candy(G) { const p = G.p; if (Math.random() < 0.2) { const r = 140 * p.area; G.meleeHit(p.x, p.y, r, p.baseDmg * 3, 300, { quiet: true }); foes(G, p.x, p.y, r, (e) => daze(G, e, 1.5)); G.ring(p.x, p.y, r, '#ac66f2'); G.text(p.x, p.y - 46, 0, '#ac66f2', true, 'TRICK! BOO!'); sfx.roar(); return; }
+    const r = (Math.random() * 3) | 0; if (r === 0) { G.heal(p.maxHp * 0.1); G.text(p.x, p.y - 44, 0, '#ff8a2a', true, 'TREAT! +10% health'); } else if (r === 1) { boost(G, 'treat', 1.2, 6, '🍬'); G.text(p.x, p.y - 44, 0, '#ff8a2a', true, 'TREAT! +20% damage'); } else { G.shieldHp = Math.max(G.shieldHp || 0, p.maxHp * 0.2); G.shieldT = G.time + 6; G.text(p.x, p.y - 44, 0, '#ff8a2a', true, 'TREAT! A shield'); } sfx.heart(); },
+  pie(G) { const p = G.p, tw = G.tw || (G.tw = {}); tw.pie = tw.pie || 0; if (tw.pie < 15) { tw.pie++; p.maxHp += 4; } G.heal(6); G.text(p.x, p.y - 44, 0, '#e8a060', true, tw.pie < 15 ? `🥧 +4 MAX HEALTH (${tw.pie})` : '🥧 SO FULL'); sfx.heart(); },
+};
+const chance = (e, c) => e.boss || e.elite || Math.random() < c;
+Object.assign(TWIST, {
+  grill(G, e) { if (chance(e, 0.08)) drop(G, e, 'burger'); },
+  starfire(G, e) { if (e.boss || e.elite) { firework(G, e.x, e.y + 24, 36); for (let k = 0; k < 8; k++) G.bullet(e.x, e.y - 10, (k / 8) * TAU + rand(0, 0.4), 1.3, G.p.zs, false, { look: 'spark', pierce: 2 }); G.text(e.x, e.y - e.hy - 16, 0, '#ffe07a', true, 'KABOOM!'); sfx.boom(); }
+    else if (Math.random() < 0.05) { firework(G, e.x, e.y + 20, 20); splash(G, e.x, e.y, 40 * G.p.area, 3, 60, 0, null); } },
+  midway(G, e) { if (chance(e, 0.1)) drop(G, e, 'ticket'); },
+  recess(G, e) { if (e.boss || e.elite || Math.random() < 0.015) drop(G, e, 'star'); },
+  haunt(G, e) { if (chance(e, 0.1)) drop(G, e, 'candy'); },
+  gobble(G, e) { if (chance(e, 0.07)) drop(G, e, 'pie'); },
 });

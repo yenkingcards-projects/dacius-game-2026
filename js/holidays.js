@@ -94,15 +94,16 @@ export function passLevel(id) {
 }
 
 // ── owning things ──
-const ownBag = () => meta.holOwn || (meta.holOwn = { weapons: {}, skins: {} });
+const ownBag = () => { const b = meta.holOwn || (meta.holOwn = { weapons: {}, skins: {} }); b.titles ||= {}; return b; };
 export const ownsHoliday = (kind, id) => !!ownBag()[kind][id] || !!((save[kind] || {})[id]);
-export const owned = (r) => (r.weapon ? ownsHoliday('weapons', r.weapon) : r.skin ? ownsHoliday('skins', r.skin) : false);
+export const owned = (r) => (r.weapon ? ownsHoliday('weapons', r.weapon) : r.skin ? ownsHoliday('skins', r.skin) : r.title ? !!ownBag().titles[r.title] : false);
 const SPARE = 60; // a pass reward you already bought pays this instead
 // Hand over a reward. Saves, and returns the reward really given.
 export function give(id, r) {
   if (owned(r)) r = { cash: SPARE, spare: true };
   if (r.weapon) ownBag().weapons[r.weapon] = true;
   if (r.skin) ownBag().skins[r.skin] = true;
+  if (r.title) { ownBag().titles[r.title] = true; meta.title = r.title; }
   if (r.cash) progress(id).cash += r.cash;
   if (r.scales) save.scales += r.scales;
   if (r.ducks) save.ducksHeld += r.ducks;

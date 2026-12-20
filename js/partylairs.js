@@ -135,6 +135,129 @@ const SETS = {
   ]],
 };
 
+// ───────── June to November ─────────
+Object.assign(DECO, {
+  grill(c, W, v, col) { // a checked picnic blanket, grass, ants, fireflies at dusk
+    const [x0, w, y] = rug(c, W, col, '#ffffff'); for (let x = x0; x < x0 + w; x += 10) for (let k = 0; k < 4; k++) if (((x - x0) / 10 + k) % 2) R(c, x, y + 4 + k * 10, 10, 10, '#ffffff33');
+    each(W, 220, (x, y, s, i) => { R(c, x, y, 1, 3, i % 3 ? '#4a8a3a' : '#6ab84a'); R(c, x + 2, y + 1, 1, 2, '#3a7a2a'); }); each(W, 18, (x, y, s, i) => drawIcon(c, v ? ['🍉', '🍦', '🧺'][i % 3] : ['🌭', '🍔', '🧂'][i % 3], x, y + 6, 12)); each(W, 60, (x, y, s, i) => R(c, x, y, 1.4, 1.4, v ? '#fff3a088' : '#1d1420'));
+    top(4, (x, y, i) => { R(c, x, y + swag(x), 4, 4, i % 2 ? '#e0302a' : '#ffffff'); if (i % 6 === 0) E(c, x + 2, y + swag(x) + 8, 3, 3, v ? '#fff3a0' : '#ffd24c'); });
+  },
+  starfire(c, W, v, col) { // a night field: stars, spent rockets, a striped runner
+    const [x0, w, y] = rug(c, W, col, '#ffffff'); for (let k = 0; k < 13; k++) R(c, x0, y + 3 + k * 3, w, 1.4, k % 2 ? '#e0302a55' : '#ffffff22');
+    each(W, 150, (x, y, s, i) => R(c, x, y, 1 + (i % 4 === 0), 1 + (i % 4 === 0), i % 5 ? '#ffffff55' : '#ffd24c88')); each(W, 16, (x, y, s, i) => { c.save(); c.translate(x, y); c.rotate(s(3) * 3); R(c, -2, -6, 4, 10, PARTY[i % 6]); R(c, -2, -7, 4, 2, '#3a3446'); c.restore(); }); each(W, 8, (x, y, s, i) => drawIcon(c, v ? '🌙' : '🎆', x, y + 6, 13));
+    top(4, (x, y, i) => { R(c, x, y + swag(x), 4, 3, ['#e0302a', '#ffffff', '#3a6ad8'][i % 3]); if (i % 8 === 0) drawIcon(c, '⭐', x, y + swag(x) + 9, 8); });
+  },
+  midway(c, W, v, col) { // sawdust, tickets, popcorn, a striped tent wall and bulbs
+    const [x0, w, y] = rug(c, W, col, '#ffd24c'); for (let x = x0; x < x0 + w; x += 16) R(c, x, y + 2, 8, 40, '#ffffff22');
+    each(W, 200, (x, y, s, i) => R(c, x, y, 2, 1, i % 2 ? '#e8c878' : '#c8a050')); each(W, 40, (x, y, s, i) => { if (i % 2) { R(c, x - 3, y - 2, 7, 4, '#e0302a'); R(c, x - 2, y - 1, 5, 2, '#ff9a8a'); } else E(c, x, y, 2, 1.6, '#fff6d0'); }); each(W, 8, (x, y, s, i) => drawIcon(c, ['🎈', '🎟️', '🍭', '🧸'][i % 4], x, y + 6, 13));
+    top(6, (x, y, i) => { R(c, x, y - 2, 6, 10, i % 2 ? '#e0302a' : '#ffffff'); E(c, x + 3, y + 12, 2, 2, PARTY[i % 6]); });
+  },
+  recess(c, W, v, col) { // a gym floor or a lab: court lines, chalk, paper, books
+    const [x0, w, y] = rug(c, W, col, '#ffffff'); R(c, x0, y + 21, w, 2, '#ffffff55'); for (let x = x0 + 60; x < x0 + w; x += 120) { c.strokeStyle = '#ffffff44'; c.lineWidth = 2; c.beginPath(); c.arc(x, y + 22, 14, 0, TAU); c.stroke(); }
+    each(W, 30, (x, y, s, i) => { c.save(); c.translate(x, y); c.rotate(s(3) * 2 - 1); R(c, -5, -4, 10, 8, '#fbf6ea'); for (let k = 0; k < 3; k++) R(c, -4, -2 + k * 2, 8, 0.6, '#5ab4ff'); c.restore(); }); each(W, 12, (x, y, s, i) => drawIcon(c, v ? ['💡', '🧲', '📚'][i % 3] : ['✏️', '📚', '🏀'][i % 3], x, y + 6, 12)); each(W, 50, (x, y, s, i) => R(c, x, y, 3, 1, '#ffffff44'));
+    top(10, (x, y, i) => { R(c, x, y - 2, 9, 7, v ? '#2a4a3a' : '#3a6a4a'); R(c, x + 1, y - 1, 7, 5, v ? '#3a6a5a' : '#4a8a5a'); R(c, x + 2, y + 1, 4, 0.6, '#ffffff88'); });
+  },
+  haunt(c, W, v, col) { // dead leaves, gravestones, cobwebs, candles
+    const [x0, w, y] = rug(c, W, col, '#ffa02a'); for (let x = x0 + 18; x < x0 + w - 12; x += 44) { c.globalAlpha = 0.5; drawIcon(c, '🎃', x, y + 29, 13); c.globalAlpha = 1; }
+    each(W, 120, (x, y, s, i) => E(c, x, y, 2.4, 1.4, ['#a8501a', '#c87a2a', '#6a3418'][i % 3])); each(W, 12, (x, y, s, i) => { R(c, x - 6, y - 12, 12, 13, INK); E(c, x, y - 12, 6, 5, INK); R(c, x - 5, y - 11, 10, 11, '#8a8aa0'); E(c, x, y - 12, 5, 4, '#8a8aa0'); R(c, x - 2, y - 10, 4, 1, '#5a5a70'); R(c, x - 0.5, y - 12, 1, 5, '#5a5a70'); }); each(W, 8, (x, y, s, i) => drawIcon(c, v ? '🕯️' : '🕸️', x, y + 6, 12));
+    top(6, (x, y, i) => { if (i % 5 === 0) { line(c, [x, y - 2, x + 3, y + 10], 1, '#ffffff66'); drawIcon(c, '🦇', x + 3, y + 16, 8); } else R(c, x, y - 2, 6, 3 + (i * 3) % 6, '#2a2436'); });
+  },
+  gobble(c, W, v, col) { // a barn floor: hay, leaves, a long harvest table runner
+    const [x0, w, y] = rug(c, W, col, '#e0b850'); for (let x = x0 + 14; x < x0 + w - 12; x += 34) { c.globalAlpha = 0.6; drawIcon(c, ['🍂', '🌽', '🥧'][(x / 34 | 0) % 3], x, y + 28, 12); c.globalAlpha = 1; }
+    each(W, 260, (x, y, s, i) => line(c, [x, y, x + 3 + (i % 3), y - 1 + (i % 2) * 2], 1, i % 2 ? '#e0b85099' : '#c8a05099')); each(W, 90, (x, y, s, i) => E(c, x, y, 2.4, 1.4, v ? ['#ffffff', '#e8f0ff', '#c8a050'][i % 3] : ['#c8402a', '#e08a2a', '#e0b850'][i % 3])); each(W, 10, (x, y, s) => { R(c, x - 9, y - 7, 18, 10, '#c8a050'); R(c, x - 9, y - 7, 18, 2, '#e0c870'); R(c, x - 9, y - 3, 18, 1, '#8a6a2a'); });
+    top(4, (x, y, i) => { R(c, x, y + swag(x), 4, 3, i % 2 ? '#c8402a' : '#e08a2a'); if (i % 5 === 0) P(c, [x, y + swag(x) + 3, x + 4, y + swag(x) + 3, x + 2, y + swag(x) + 9], '#e0b850'); });
+  },
+});
+Object.assign(FOE, { grill: ['gburger', 'gdog', 'gwasp', 'ggrill'], starfire: ['sfuse', 'spop', 'sspark', 'scannon'], midway: ['mclown', 'mduck', 'mballoon', 'mbear'], recess: ['rpencil', 'rfrog', 'rplane', 'rlocker'], haunt: ['oskel', 'opump', 'obat', 'ofrank'], gobble: ['ncorn', 'nturkey', 'ncrow', 'nscare'] });
+Object.assign(GATES, {
+  grill: [{ a: '#e0302a', b: '#ffffff', top: '#ffd24c', lamp: ['#ffb02e', '#ffe14a'], door: ['#8a5a32', '#5a3820'], icon: '🍔', puff: '#c8c8d8' }, { a: '#3ac8c0', b: '#ffffff', top: '#ff90c4', lamp: ['#fff3a0', '#a8f48a'], door: ['#3a8a7a', '#1a5a4a'], icon: '🍉', puff: '#fff3a0' }],
+  starfire: [{ a: '#e0302a', b: '#ffffff', top: '#3a6ad8', lamp: ['#ffd24c', '#ff5a4a'], door: ['#2a2a7a', '#14144a'], icon: '🎆', puff: '#ffd24c' }, { a: '#14144a', b: '#3a3aa0', top: '#ffd24c', lamp: ['#fff3a0', '#7ae0ff'], door: ['#2a2a7a', '#0c0c2a'], icon: '🌟', puff: '#7ae0ff' }],
+  midway: [{ a: '#e0302a', b: '#ffd24c', top: '#5ab4ff', lamp: ['#ffe14a', '#ff5a7a'], door: ['#c42030', '#7a1420'], icon: '🎪', puff: '#ffd24c' }, { a: '#ff90c4', b: '#ffffff', top: '#ac66f2', lamp: ['#ffffff', '#ff90c4'], door: ['#ac66f2', '#6a3aa0'], icon: '🎡', puff: '#ffc0e0' }],
+  recess: [{ a: '#3a6ad8', b: '#ffd24c', top: '#e0302a', lamp: ['#ffffff', '#ffe14a'], door: ['#8a5a32', '#5a3820'], icon: '🚌', puff: '#ffffff' }, { a: '#f4f4ff', b: '#5cc44c', top: '#7ae0ff', lamp: ['#a8f48a', '#7ae0ff'], door: ['#3a8a5a', '#1a5a3a'], icon: '💡', puff: '#a8f48a' }],
+  haunt: [{ a: '#1d1420', b: '#e07018', top: '#a8f04a', lamp: ['#ffa02a', '#ffe14a'], door: ['#3a2a1a', '#1d1410'], icon: '🎃', puff: '#a8f04a' }, { a: '#2a2436', b: '#8a1428', top: '#d8e8ff', lamp: ['#d8e8ff', '#a08aff'], door: ['#4a1a3a', '#24081c'], icon: '🦇', puff: '#d8e8ff' }],
+  gobble: [{ a: '#8a3a2a', b: '#e0b850', top: '#e08a2a', lamp: ['#ffd24c', '#ff9a2a'], door: ['#8a3a2a', '#5a2018'], icon: '🦃', puff: '#e0b850' }, { a: '#5a3420', b: '#e8f0ff', top: '#c8402a', lamp: ['#fff3a0', '#ffffff'], door: ['#6a4a2a', '#3a2a14'], icon: '🌽', puff: '#ffffff' }],
+});
+Object.assign(SETS, {
+  grill: [[
+    ['The Back Gate', 'patty', ['#5a8a3a', '#c8905a', '#3a6a2a', '#0a1a08', '#ffd24c', '#e0302a']],
+    ['The Picnic Table', 'queenbee', ['#6a9a4a', '#e8c060', '#4a7a3a', '#0a1a08', '#fff3a0', '#3a6ad8'], 'The burger is down, champion. Somebody left the honey out, and now the bees are very excited.', 'Bees are friends! But not THIS one. She is grumpy.'],
+    ['The Veggie Patch', 'corncob', ['#7a6a3a', '#5cc44c', '#5a4a2a', '#100c04', '#ffe14a', '#5a8a2a'], 'The vegetables have formed an army. The colonel is in charge. He is a corn on the cob.', 'He gets SO hot that he pops! Watch out for popcorn!'],
+    ['The Ant Hill', 'antking', ['#8a6a4a', '#c8905a', '#6a4a2a', '#140c06', '#ff9a8a', '#5a3a1a'], 'The ants stole the watermelon. All of it. The king is wearing the rind as a cape.', 'He is SO small. Dash right through him!'],
+    ['The Big Grill', 'grillzilla', ['#4a3a3a', '#8a94a8', '#3a2a2a', '#0c0404', '#ff7a1a', '#1d1420'], 'There it is. The grill woke up hungry, and it is not going to wait for the burgers.', 'Everybody gets a hot dog after! Even the grill. Go, champion!'],
+  ], [
+    ['The Beach Path', 'corncob', ['#d8c088', '#3ac8c0', '#b8a068', '#0a1418', '#ffffff', '#3ac8c0']],
+    ['The Sandcastle', 'patty', ['#e0c890', '#ff9a7a', '#c0a870', '#14100a', '#ffffff', '#ff7a5a'], 'A burger on the beach. I do not think it has sun cream on.', 'His bun is getting all sandy! Ha ha!'],
+    ['The Lemonade Stand', 'antking', ['#e8d8a0', '#ffe14a', '#c8b880', '#14100a', '#ff9ab0', '#ff5a7a'], 'Somebody drank all the lemonade and blamed the ants. The ants are now very upset.', 'When the pink lemonade comes, jump on a saucer!'],
+    ['The Flower Bed', 'queenbee', ['#6a9a5a', '#ff90c4', '#4a7a4a', '#0a1408', '#fff3a0', '#ac66f2'], 'The queen bee says the flowers are hers. All of them. And the sky.', 'She runs out of stingers! THEN you get her!'],
+    ['The Sunset Barbecue', 'pitmaster', ['#8a5a4a', '#ff9a5a', '#6a3a2a', '#1a0804', '#ffcf4a', '#c84a2a'], 'The Pitmaster has been cooking since sunrise and he will not let anybody have a single rib.', 'Make him share! Then we can all eat by the fire!'],
+  ]],
+  starfire: [[
+    ['The Fireworks Shed', 'kaboom', ['#3a3a5a', '#8a5a32', '#2a2a4a', '#04040c', '#ffd24c', '#e0302a']],
+    ['The Sparkler Field', 'sparky', ['#2a3a4a', '#ffe14a', '#1a2a3a', '#02040a', '#ffffff', '#3a6ad8'], 'Bill went up with a bang. Do not go near his little cousin. He fizzes.', 'Write your name in the air with him! Then beat him!'],
+    ['The Launch Pad', 'mortar', ['#3a3448', '#ac66f2', '#2a2438', '#04020a', '#ffd24c', '#5a3aa0'], 'Mortimer has a rocket for every star in the sky. He has counted. He has not counted right.', 'Rockets go UP and then they come DOWN. Do not be where they come down!'],
+    ['The Night Sky', 'comet', ['#1a2a4a', '#7ae0ff', '#0c1a3a', '#020410', '#ffffff', '#14144a'], 'Captain Comet thinks he is the fastest thing in the sky. Show him you are faster.', 'Make a wish when he whooshes past! Then dash through him!'],
+    ['The Grand Finale', 'skydragon', ['#2a1a3a', '#ff5a4a', '#1a0c2a', '#040008', '#ffd24c', '#8a1418'], 'Every firework went up at once and they came down as a dragon. That was not in the programme.', 'OOOOH! AAAAH! Beat the dragon, champion!'],
+  ], [
+    ['The Observatory Steps', 'sparky', ['#2a2a4a', '#c8d0e0', '#1a1a3a', '#02020c', '#7ae0ff', '#2a2a7a']],
+    ['The Telescope Room', 'comet', ['#2a3050', '#ffd24c', '#1a2040', '#02040c', '#ffffff', '#3a3aa0'], 'A sparkler in the observatory. Somebody is going to get a telling off.', 'Look in the telescope! It is Captain Comet! And he is coming HERE!'],
+    ['The Rocket Garden', 'kaboom', ['#3a3a4a', '#e0302a', '#2a2a3a', '#04040a', '#ffd24c', '#5a5a74'], 'He has eaten the moon cake. He says the moon gave it to him.', 'Roll him into a pillar! BONK!'],
+    ['The Star Map', 'mortar', ['#20284a', '#7ae0ff', '#141a38', '#02040c', '#ffffff', '#14144a'], 'Mortimer is firing rockets at the stars. The stars would like him to stop.', 'When he runs out of rockets he is just a tube!'],
+    ['The Throne of Stars', 'starking', ['#1a1a3a', '#ffd24c', '#0c0c2a', '#020208', '#fff3a0', '#3a3aa0'], 'The Star King wants every star for his crown, and he has started taking ours.', 'Give them back! Then we can make wishes on them!'],
+  ]],
+  midway: [[
+    ['The Front Gate', 'jester', ['#c8a060', '#e0302a', '#a88040', '#140c04', '#ffd24c', '#e0302a']],
+    ['The Big Wheel', 'ferris', ['#b89a5a', '#5ab4ff', '#98783a', '#100c04', '#ffffff', '#3a6ad8'], 'The jester is not laughing now. The Ferris wheel came loose and it is rolling this way.', 'Make it roll into a pillar! Then it goes round and round and BONK!'],
+    ['The Fortune Tent', 'fortune', ['#7a5a8a', '#ffd24c', '#5a3a6a', '#10061a', '#e0b0ff', '#8a3ac0'], 'Madame Fortuna knew you were coming. She did not know you would win.', 'Ask her if I get a candy floss after! She will say yes!'],
+    ['The Candy Floss Stall', 'cotton', ['#e0b0c8', '#ff90c4', '#c090a8', '#180a14', '#ffffff', '#ff5a9a'], 'The candy floss machine was left on all night. Now it is a candy floss storm.', 'It is SO fluffy. Can I eat it? After you win!'],
+    ['The Big Top', 'ringboss', ['#8a3a3a', '#ffd24c', '#6a2a2a', '#140404', '#ffffff', '#c42030'], 'The Ringmaster says the show must go on. The show is you, champion, and you are not in a cage.', 'Ladies and gentlemen and DUCKS! It is the champion!'],
+  ], [
+    ['The Duck Pond Game', 'cotton', ['#7ab8d8', '#ffe14a', '#5a98b8', '#04101a', '#ffffff', '#5ab4ff']],
+    ['The Hall of Mirrors', 'jester', ['#a8b0d0', '#ffffff', '#8890b0', '#0c0e18', '#ffd24c', '#ac66f2'], 'There are forty jesters in here. Only one of them is real, and he is the worst one.', 'The real one is the one that is LAUGHING!'],
+    ['The Ring Toss', 'fortune', ['#8a6aa0', '#ff90c4', '#6a4a80', '#0c0614', '#ffffff', '#ff90c4'], 'Madame Fortuna has rigged the ring toss. Nobody can win. Except you.', 'Dodge her zaps! Then you get a prize!'],
+    ['The Top of the Wheel', 'ferris', ['#5a7ab0', '#ffd24c', '#3a5a90', '#040814', '#ffffff', '#ff5a7a'], 'We can see the whole fair from up here. The Grand Prize is waiting at the end of it.', 'Do not look down! Look at the wheel! Then BONK!'],
+    ['The Prize Booth', 'prizebear', ['#c89a6a', '#e0302a', '#a87a4a', '#140c04', '#ffd24c', '#e0302a'], 'The Grand Prize has never been won, and it has decided it does not want to be.', 'He needs a HUG. A really big one. And then a beating!'],
+  ]],
+  recess: [[
+    ['The Front Steps', 'bully', ['#8a8aa0', '#c84a3a', '#6a6a80', '#0c0c14', '#ffd24c', '#3a6ad8']],
+    ['The Lunch Room', 'lunchlady', ['#c8c0b0', '#a8c840', '#a8a090', '#10100c', '#ffffff', '#5a8a3a'], 'The bully has gone home crying. Lunch is served, and the lunch is fighting back.', 'Do NOT eat the mystery stew. It winked at me.'],
+    ['The Science Lab', 'robot', ['#a8b8c0', '#7ae0ff', '#8898a0', '#0a0c10', '#ffffff', '#3a6a8a'], 'Somebody made a robot for the science fair. It did not get first prize, and it is very upset.', 'Tell it a joke! Robots like jokes. Then unplug it!'],
+    ['The Principal’s Office', 'principal', ['#8a6a4a', '#ffd24c', '#6a4a2a', '#100804', '#ffffff', '#c42030'], 'Principal Prickle has given everybody detention. Even the teachers. Even me.', 'His ruler is SO big! Wait for him to check his clipboard!'],
+    ['The Bus Loop', 'busboss', ['#6a6a7a', '#ffd24c', '#4a4a5a', '#08080c', '#ffffff', '#1d1420'], 'The last bus home has decided it is not taking anyone home. Ever again.', 'Beep beep! Get out of the road and make him crash!'],
+  ], [
+    ['The Gym', 'principal', ['#c8a060', '#3a6ad8', '#a88040', '#100c04', '#ffffff', '#e0302a']],
+    ['The Playground', 'bully', ['#7a9a5a', '#ff9a2a', '#5a7a3a', '#081004', '#ffffff', '#3a6ad8'], 'The principal has gone for a lie down. The bully has taken the swings.', 'Every swing! That is not fair! Get him!'],
+    ['The Kitchen', 'lunchlady', ['#d8d0c0', '#a8c840', '#b8b0a0', '#10100c', '#ffffff', '#c8c0b8'], 'Lunch Lady Lou says you have to finish your peas. All of them. There are a lot of peas.', 'When the pea soup comes, jump on a tray!'],
+    ['The Robotics Club', 'robot', ['#98a8b8', '#ffd24c', '#788898', '#080a10', '#7ae0ff', '#3a3446'], 'The robot has learned how to make more robots. That is the end of the good news.', 'Its battery runs out! THEN it is just a box!'],
+    ['The Science Fair', 'volcano', ['#7a8a9a', '#ff5a8a', '#5a6a7a', '#08080c', '#ffd0e0', '#5cc44c'], 'Somebody put too much baking soda in the volcano. It has won first prize, and now it wants yours.', 'When it runs out of fizz it is just cardboard! Squish it!'],
+  ]],
+  haunt: [[
+    ['The Graveyard Gate', 'mummy', ['#4a4a5a', '#e07018', '#343444', '#06060a', '#a8f04a', '#3a2a4a']],
+    ['The Witch’s Garden', 'witch', ['#3a4a3a', '#a8f04a', '#2a3a2a', '#040804', '#e0ffb0', '#4a1a7a'], 'The mummy has come all undone. Wanda the witch says she is next, and she has a broom.', 'Her broom is for flying, not for hitting! Get her when she lands!'],
+    ['The Full Moon Hill', 'werewolf', ['#3a3a4a', '#c8a080', '#2a2a3a', '#04040a', '#fff3a0', '#5a4a3a'], 'It is a full moon, champion. Woofgang has been waiting all month for this.', 'He howls at the moon! He is a very loud doggy!'],
+    ['The Haunted House', 'ghostking', ['#4a4058', '#d8e8ff', '#343048', '#06040c', '#ffffff', '#8a1428'], 'Every door in this house opens on its own. The king of the ghosts lives at the top.', 'Boo! Ha ha! I am not scared. Are you scared? Dash through him!'],
+    ['The Pumpkin Patch', 'pumpking', ['#4a3a2a', '#ff9a2a', '#342a1a', '#080402', '#ffe14a', '#3a6a2a'], 'The Pumpkin King has lit every lantern in the land, and he wants yours too.', 'Trick or treat, Pumpkin King! It is a TRICK!'],
+  ], [
+    ['The Foggy Lane', 'werewolf', ['#4a4a58', '#d8e8ff', '#343444', '#06060c', '#ffffff', '#2a2436']],
+    ['The Old Tomb', 'mummy', ['#6a5a4a', '#e0b870', '#4a3a2a', '#0a0804', '#a8f04a', '#5a4a2a'], 'The wolf has gone home for a nap. Something in the tomb is mumbling.', 'He is all wrapped up like a present! A BAD present!'],
+    ['The Bat Cave', 'witch', ['#3a3448', '#a8f04a', '#2a2438', '#04020a', '#e0ffb0', '#1d1420'], 'Wanda has moved into the bat cave. The bats would like her to move out.', 'Bats are cute! The witch is NOT!'],
+    ['The Ghost Ballroom', 'ghostking', ['#5a5070', '#ffd24c', '#3a3450', '#08060e', '#d8e8ff', '#4a1a3a'], 'The ghosts are having a dance. You were not invited, so it is time to crash it.', 'Can I dance with a ghost? After! After you win!'],
+    ['The Castle Tower', 'drac', ['#4a3048', '#c42030', '#341a30', '#0a0408', '#ff7a8a', '#1d1420'], 'Count Draculawk has been asleep for a hundred years, and he has woken up very hungry for bread.', 'He wants bread! Give him a punch instead!'],
+  ]],
+  gobble: [[
+    ['The Cornfield', 'scareboss', ['#8a7a4a', '#e0b850', '#6a5a2a', '#0c0a04', '#ffffff', '#c8a050']],
+    ['The Crow’s Nest', 'crowqueen', ['#6a6a5a', '#3a3446', '#4a4a3a', '#08080a', '#ffd24c', '#1d1420'], 'Strawbert is all out of straw. The crows heard and they have brought their queen.', 'Caw caw caw! She is SO loud. Get her when she lands!'],
+    ['The Pumpkin Barn', 'gourd', ['#8a5a3a', '#e08a2a', '#6a3a1a', '#100804', '#ffd24c', '#8a3a2a'], 'Gordon the gourd wants to be a pie. Nobody else wants that. Least of all you.', 'When he runs out of seeds, SQUASH him!'],
+    ['The Big Field', 'harvester', ['#8a7a3a', '#e0302a', '#6a5a1a', '#0c0a04', '#ffd24c', '#5a8a2a'], 'The combine has eaten the whole field and now it is looking at the farmhouse.', 'Make it eat a pillar instead! Crunch!'],
+    ['The Harvest Table', 'tomturkey', ['#6a4a2a', '#e0b850', '#4a2a10', '#0a0402', '#ffe14a', '#c8402a'], 'Tom the turkey escaped dinner, and now he wants to eat dinner. Ours.', 'Gobble gobble! Beat him and we can have pie!'],
+  ], [
+    ['The Frosty Orchard', 'gourd', ['#7a7a6a', '#e8f0ff', '#5a5a4a', '#08080a', '#ffffff', '#8a5a32']],
+    ['The Hay Maze', 'scareboss', ['#9a8a5a', '#e0b850', '#7a6a3a', '#0e0c06', '#ffffff', '#c8a050'], 'Gordon is mashed. Strawbert is lost in the hay maze, and he is cross about it.', 'Crows! Strawbert is SO scared of crows. Ha ha!'],
+    ['The Old Windmill', 'harvester', ['#7a6a5a', '#c8402a', '#5a4a3a', '#0a0806', '#ffd24c', '#5a3420'], 'The combine has driven into the windmill. Neither of them is happy about it.', 'It jams with straw! Then it is your turn!'],
+    ['The Bare Trees', 'crowqueen', ['#5a5a5a', '#ffd24c', '#3a3a3a', '#060606', '#ffffff', '#3a3446'], 'The crow queen has taken every leaf off every tree to make her crown bigger.', 'She drops feathers! Dodge them all!'],
+    ['The Great Feast', 'cornucopia', ['#7a5a3a', '#e0b850', '#5a3a1a', '#0c0602', '#ffe14a', '#c8402a'], 'The cornucopia ate the whole feast. The table, the pies and the gravy boat.', 'Make it give it all back! Then we will say thank you!'],
+  ]],
+});
+
 for (const [id, sets] of Object.entries(SETS)) {
   const h = HOLIDAYS[id], hard = id === 'ragefest' ? 1.15 : 1;
   const levels = sets.map((rooms, v) => rooms.map(([name, arena, [floor, brick, rock, bg, ring, carpet], q, pr], i) => ({

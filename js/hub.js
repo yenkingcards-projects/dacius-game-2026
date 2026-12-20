@@ -16,7 +16,7 @@ import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.js';
 import { save, persist, persistMeta, tryCode } from './save.js';
 import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, lateClaims } from './holidays.js';
-import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu } from './merchant.js';
+import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu, calendarMenu, drawBoard } from './merchant.js';
 import { drawEventFx } from './eventfx.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
@@ -293,6 +293,7 @@ export class Hub {
       this.inter.push({ id: 'merchant', x: VENDOR.x + 13, y: VENDOR.y + 8, r: 26, label: () => { const n = unclaimed(id), L = passLevel(id); return `${h.icon} ${h.merchant} · ${n ? `🎁 ${n} reward${n > 1 ? 's' : ''} waiting` : `pass ${L.tier}/${L.max} · ${daysLeft(id)} days left`}`; } });
       this.inter.push({ id: h.mode, x: GATE.x, y: GATE.y + 6, r: 18, label: () => `${h.icon} ${h.modeName} · five rooms, five bosses${pr.wins ? ` · 🏆 ${pr.wins}` : pr.best ? ` · best ${pr.best}/5` : ''}` });
     }
+    else this.inter.push({ id: 'calendar', x: CART.x, y: CART.y + 8, r: 22, label: () => '📅 Event Calendar · what is on, what is next, and what only that month gives' });
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
   }
   built(id) { return save.bighack || !!save.built[id]; }
@@ -487,6 +488,8 @@ export class Hub {
         await deckBuilder();
       } else if (id === 'trade') {
         await tradingPost();
+      } else if (id === 'calendar') {
+        await calendarMenu();
       } else if (id === 'merchant') {
         const h = HOLIDAYS[this.event], pr = progress(this.event), who = 'vendor_' + this.event;
         if (!pr.met) { pr.met = 1; persistMeta(); await UI.say(who, h.hi); } else await UI.say(who, pick(h.lines));
@@ -574,7 +577,7 @@ export class Hub {
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
       { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
       { y: DK.y, d: () => drawCardTable(ctx, DK.x, DK.y, t) },
-      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : []),
+      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : [{ y: CART.y, d: () => drawBoard(ctx, t) }]),
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),

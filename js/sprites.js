@@ -477,7 +477,7 @@ export function buildSprites() {
   add('b_bauble', 10, 11, (g) => { E(g, 5, 6.4, 3.8, 3.8, '#e03c32'); R(g, 1.4, 6, 7.2, 1.4, '#ffd24c'); R(g, 3, 4, 2, 2, '#ff9a8a'); R(g, 4, 1, 2, 2, '#ffd24c'); }, 1, true);
   for (const [n, e, sz] of [['drop_gift', '🎁', 16], ['gad_xtree', '🎄', 30], ['gad_cookie', '🍪', 15], ['gad_gum', '🍬', 11]]) emoji(n, e, sz, sz);
   for (const k of ['xelf', 'xginger', 'xsnow', 'xbear']) art(k, k);
-  for (const [n, e, sz] of [['drop_cake', '🎂', 18], ['drop_coin', '🪙', 16]]) emoji(n, e, sz, sz);
+  for (const [n, e, sz] of [['drop_cake', '🎂', 18], ['drop_coin', '🪙', 16], ['drop_burger', '🍔', 18], ['drop_pie', '🥧', 18]]) emoji(n, e, sz, sz);
   for (const [k, [w, h, fn]] of Object.entries(SHOTS)) add(k, w, h, fn, 1, true);
   for (const k of Object.keys(PARTY_FOES)) art(k, k);
   for (const k of Object.keys(VENDORS)) add('vendor_' + k, 30, 46, VENDORS[k], 4); // the other events (partyart.js)

@@ -1,6 +1,7 @@
 // The holiday merchant in the garden: his cart, the event portal beside it, and his menu (season pass + wares).
 // Shown only while an event is on (holidays.js). CARTS[holiday id] draws the cart; he stands beside it at VENDOR; his sprite is `vendor_<holiday id>` in sprites.js.
-import { HOLIDAYS, progress, passLevel, unclaimed, claimAll, daysLeft, dealOfDay, price, buy, owned, TIER_XP } from './holidays.js';
+import { HOLIDAYS, progress, passLevel, unclaimed, claimAll, daysLeft, dealOfDay, price, buy, owned, TIER_XP, holidayOn, variantOf } from './holidays.js';
+import { TITLES } from './titles.js';
 import { WEAPONS, traits } from './weapons.js';
 import { SKINS } from './shop.js';
 import { INGREDIENTS } from './kitchen.js';
@@ -19,6 +20,7 @@ function face(id, r) {
   const h = HOLIDAYS[id];
   if (r.weapon) { const w = WEAPONS[r.weapon]; return { icon: w.icon, name: w.name, col: w.color, body: tags(traits(w)), full: w.desc, gold: true }; }
   if (r.skin) { const k = SKINS[r.skin]; return { icon: `<i class="aswatch" style="--a:${k.look.a};--t:${k.look.t}">${k.icon}</i>`, name: k.name, col: k.look.a, body: tags([['🎨', 'Costume for every hero']]), full: k.desc, gold: true }; }
+  if (r.title) { const T = TITLES.find((q) => q.id === r.title); return { icon: '🖼️', name: `${T.name} title screen`, col: T.glow, body: tags([['🖼️', 'A new title screen. Yours for good']]), full: 'A title screen you can only earn on this pass. Tap 🎨 on the title to switch to it.', gold: true }; }
   if (r.ing) { const g = INGREDIENTS[r.ing[0]]; return { icon: g.icon, name: `${r.ing[1]} ${g.name}`, col: '#c89a5a', body: tags([['🍳', 'For the kitchen']]) }; }
   const [icon, n, name, col] = r.cash ? [h.cash.icon, r.cash, h.cash.name, h.col] : r.scales ? ['🐲', r.scales, CH.words.currency.many, '#3affc0'] : ['🐤', r.ducks, 'golden ducks', '#ffcf4a'];
   return { icon, name: `${n} ${name}`, col, body: `<p class="abig">+${n}</p>` };
@@ -31,7 +33,7 @@ export function merchantMenu(id, toast) {
     const wear = (s) => () => { save.skin = save.skin === s ? 'default' : s; changed = true; persist(); return true; };
     const extra = (r) => { // an owned reward: put the costume on, or say where the weapon is
       if (r.skin) return { btns: [{ label: save.skin === r.skin ? 'Take off' : 'Wear', alt: save.skin === r.skin, go: wear(r.skin) }] };
-      return { state: r.weapon ? 'Yours · pick it at any portal' : 'Claimed' };
+      return { state: r.weapon ? 'Yours · pick it at any portal' : r.title ? 'Yours · tap 🎨 on the title' : 'Claimed' };
     };
     const pass = () => { const L = passLevel(id); return h.pass.map((r, i) => {
       const f = face(id, r), got = i < p.got, ready = !got && i < L.tier, it = { id: 't' + i, ...f, own: got, dim: !got && !ready, foot: ready ? '🎁' : String(i + 1) };
@@ -48,8 +50,39 @@ export function merchantMenu(id, toast) {
     }); };
     const bar = () => { const L = passLevel(id), d = daysLeft(id); return `<div class="xpass" style="--c:${h.col};--d:${h.col2}"><b>${L.tier}/${L.max}</b><i><u style="width:${L.need ? Math.round(L.into / L.need * 100) : 100}%"></u></i><span>${L.need ? `${L.into}/${L.need} ${h.xp.icon}` : 'Complete!'}</span><em>⏳ ${d} day${d > 1 ? 's' : ''}</em></div>`; };
     shelf({ title: h.name, chipText: () => `${h.cash.icon} ${p.cash}`, onClose: () => res(changed),
-      tabs: { pass: { label: `${h.icon} Pass`, list: pass, top: bar }, shop: { label: '🛒 Wares', list: shop, top: bar } } });
+      tabs: { pass: { label: `${h.icon} Pass`, list: pass, top: bar }, shop: { label: '🛒 Wares', list: shop, top: bar }, cal: { label: '📅 Calendar', list: calendar, top: calTop } } });
   });
+}
+
+// ── the calendar board: every event, what is on now, what comes next, and what only that month gives ──
+const DAY = 864e5, MON = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const when = (id) => { // { on, days until it starts (0 when on), year it starts in }
+  const h = HOLIDAYS[id], now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (holidayOn(id)) return { on: true, days: 0, y: now.getFullYear() };
+  for (const y of [now.getFullYear(), now.getFullYear() + 1]) { const a = new Date(y, h.from[0] - 1, h.from[1]).getTime(); if (a > today) return { on: false, days: Math.round((a - today) / DAY), y }; }
+  return { on: false, days: 365, y: now.getFullYear() + 1 };
+};
+const unique = (L) => L.filter((r) => r.weapon || r.skin || r.title);
+function calendar() {
+  return Object.keys(HOLIDAYS).map((id) => ({ id, w: when(id) })).sort((a, b) => a.w.days - b.w.days).map(({ id, w }) => {
+    const base = HOLIDAYS[id], h = base.vars ? { ...base, ...base.vars[variantOf(id, w.y)] } : base;
+    const gifts = unique(h.pass).map((r) => face(id, r)), dates = `${MON[h.from[0]]} ${h.from[1]} to ${MON[h.to[0]]} ${h.to[1]}`;
+    const state = w.on ? `On now · ${daysLeft(id)} day${daysLeft(id) > 1 ? 's' : ''} left` : `Starts in ${w.days} day${w.days > 1 ? 's' : ''}`;
+    return { id: 'c_' + id, icon: h.icon, name: h.name, col: h.col, gold: w.on, dim: !w.on, foot: w.on ? 'NOW' : MON[h.from[0]],
+      body: `${tags([['📅', dates], [w.on ? '🟢' : '⏳', state]])}<p>${h.sub || ''}</p><p><b>Only while it is on:</b></p>${tags(gifts.map((f) => ['🎁', f.name]))}`,
+      full: `${h.lair}, its own merchant and pass, and ${gifts.length} rewards you can only get during ${MON[h.from[0]]}. They stay yours after it ends.`, state: w.on ? '' : state };
+  });
+}
+const calTop = () => { const L = calendar(), on = L.find((x) => x.gold), next = L.find((x) => !x.gold); return `<p class="calnext">${on ? `${on.icon} <b>${on.name}</b> is on now. ` : ''}${next ? `Next up: ${next.icon} <b>${next.name}</b> (${next.state.toLowerCase()}).` : ''}</p>`; };
+export function calendarMenu() { return new Promise((res) => shelf({ title: '📅 Event Calendar', chipText: () => '', onClose: () => res(false), tabs: { cal: { label: '📅 Calendar', list: calendar, top: calTop } } })); }
+// the notice board that stands where the cart goes, between events
+export function drawBoard(ctx, t) {
+  const { x, y } = CART, r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  r(-22, 2, 44, 4, '#0003'); for (const s of [-18, 15]) { r(s, -30, 4, 33, '#5a3820'); r(s, -30, 1, 33, '#8a5a32'); }
+  r(-22, -40, 44, 26, '#3a2414'); r(-20, -38, 40, 22, '#c8905a'); r(-20, -38, 40, 2, '#e0b07a');
+  const L = drawBoard.c || (drawBoard.c = calendar().slice(0, 3)); L.forEach((it, i) => { r(-18 + i * 13, -35, 11, 13, '#fbf6ea'); r(-18 + i * 13, -35, 11, 3, it.col); drawIcon(ctx, it.icon, x - 12.5 + i * 13, y - 21, 8); });
+  r(-23, -43, 46, 4, '#6a3a20'); r(-23, -43, 46, 1, '#a8703c');
+  const b = Math.sin(t * 3); ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.fillStyle = '#ffe07a'; ctx.strokeText('CALENDAR', x, y - 48 + b); itext(ctx, 'CALENDAR', x, y - 48 + b);
 }
 
 const CARTS = { ...PARTY_CARTS,
