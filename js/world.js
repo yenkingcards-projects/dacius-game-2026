@@ -12,6 +12,7 @@ import { mulberry32, cv, clamp, TAU } from './util.js';
 import { R, E, P } from './sprites.js';
 import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
 import { furnish } from './interiors.js';
+import { paintLanes } from './lanepaint.js';
 
 export const TS = 16;
 export const LH = 10; // pixels per height level
@@ -217,13 +218,7 @@ export class World {
     this.ftx = -1; this.fty = -1;
     this.render(mulberry32(seed + 99));
     const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the river, the lanes and the camp clearings
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.strokeStyle = '#3a8ad828'; c.lineWidth = 80; c.beginPath(); c.moveTo(8 * TS + 8, 8 * TS + 8); c.lineTo((W - 8) * TS + 8, (H - 8) * TS + 8); c.stroke();
-    c.strokeStyle = '#8ad0ff22'; c.lineWidth = 2; c.setLineDash([10, 14]);
-    for (const o of [-22, 0, 22]) { c.beginPath(); c.moveTo(8 * TS + 8 + o, 8 * TS + 8 - o); c.lineTo((W - 8) * TS + 8 + o, (H - 8) * TS + 8 - o); c.stroke(); }
-    c.setLineDash([]);
-    for (const k in this.lanes) { const L = this.lanes[k]; c.strokeStyle = '#ffffff12'; c.lineWidth = k === 'mid' ? 72 : 60; c.beginPath(); L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
-      c.strokeStyle = '#ffffff26'; c.lineWidth = 2; c.setLineDash([6, 8]); c.stroke(); c.setLineDash([]); }
+    paintLanes(this, c, mulberry32(seed + 7)); // grass, dirt roads, the river, mud, puddles and a forest of trees (lanepaint.js)
     for (const q of this.camps) { // trampled grass and a ring of stones
       const big = q.k === 'stone' || q.k === 'storm', rr = big ? 70 : 50;
       c.fillStyle = big ? '#5a3aa018' : '#00000018'; c.beginPath(); c.ellipse(q.x, q.y, rr, rr * 0.8, 0, 0, Math.PI * 2); c.fill();
@@ -231,6 +226,10 @@ export class World {
     }
     c.restore();
     this.buildMini();
+    const wv = this.water, px = (r, gg, b) => (255 << 24) | (b << 16) | (gg << 8) | r; // minimap: forest, grass, river
+    for (let i = 0; i < W * H; i++) { const x = (i % W) * TS + 8, y = ((i / W) | 0) * TS + 8, wet = wv && Math.abs((x - wv.x0) * wv.nx + (y - wv.y0) * wv.ny) < wv.half;
+      this.base[i] = g[i] === 2 ? px(22, 52, 28) : wet ? px(58, 138, 200) : px(84, 146, 62); }
+    for (const k in this.lanes) for (const [x, y] of this.lanes[k]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (((y / TS) | 0) + dy) * W + ((x / TS) | 0) + dx; if (g[i] !== 2) this.base[i] = px(160, 128, 84); }
   }
   // Can you walk from tile i to the 4- or 8-neighbour j? Same height only, except along a stair:
   // its low end meets the ground one level down, its high end the plateau. Stair sides are railed.

@@ -2,7 +2,8 @@
 // Both bases send squads down every lane: yours are duck knights, theirs are the usual foes. Each lane has two
 // towers per side; their towers shoot your ducks first (walk in behind them), then you. Three rival heroes
 // (the other heroes, gone bad) push one lane each and respawn when beaten. Clear every tower in one lane and
-// their Warlord (a giant rival hero) steps out to guard the core. Beat it, then smash the core to win.
+// their Warlord (a giant rival hero) steps out to guard the core; if nobody clears a lane by 2:30 he marches down mid at
+// your base instead. Every 45s a Big Push (a siege captain and his squad) storms one lane: stop the captain for XP. Beat it, then smash the core to win.
 // No level-up cards here: XP is spent on cards at your base shop (walk into your base). Standing still for a
 // moment recalls you home. Dying sends you home too; if YOUR core falls, the run is over.
 // Hooks in game.js mirror Base Clash: setupLevel, updateSpawns, updateEnemies (laneGoal / laneHit, updateChamp),
@@ -15,12 +16,14 @@ import { CH, CHARACTERS, ORDER } from './characters.js';
 import { spr, heroSpriteAs } from './sprites.js';
 import { offer } from './cards.js';
 import { input } from './input.js';
+import { drawLanesLife } from './lanepaint.js';
 import { setupJungle, updateJungle, drawJungleGround, drawJungleHud, drawBlessGlow } from './jungle.js';
 
 const LANES = ['top', 'mid', 'bot'];
 // their towers down each lane: [how far along it, from your base to theirs; hp before scaling]. Outer, inner, gate.
 const TOWERS = [[0.62, 700], [0.75, 900], [0.88, 1200]];
-export const LORD_AT = 240; // their Warlord comes out once a lane is open, but not before 4:00 on the clock
+export const LORD_AT = 150; // their Warlord comes out the moment a lane is open; by 2:30 he marches on you anyway
+const PUSH_EVERY = 45; // a Big Push: one lane gets a siege squad led by a captain
 // Recall: the 🏠 button (or B) channels home; moving or getting hit cancels it.
 let want = false;
 const rcBtn = () => document.getElementById('btnRecall');
@@ -38,7 +41,7 @@ export function setupLanes(G) {
   const others = ORDER.filter((id) => id !== CH.id).sort(() => Math.random() - 0.5);
   const [hx, hy] = W.home;
   const S = (G.lanes = { paths: W.lanes, wave: 0, waveT: 3, queue: [], allies: [], towers: [], foe: [], core: null, champs: [], lord: null, lordId: others[3],
-    home: { x: hx, y: hy, hp: 2600, max: 2600, hitT: -9 }, lordAt: LORD_AT, xp: 140, price: 60, bought: 0, inBase: true, shopping: false, still: 0, rc: 0, deaths: 0, cleared: null, status: '' });
+    home: { x: hx, y: hy, hp: 2600, max: 2600, hitT: -9 }, lordAt: LORD_AT, pushT: 38, pushN: 0, push: null, xp: 140, price: 60, bought: 0, inBase: true, shopping: false, still: 0, rc: 0, deaths: 0, cleared: null, status: '' });
   want = false; if (rcBtn()) rcBtn().classList.remove('hidden');
   for (const id of others.slice(0, 4)) heroSpriteAs(CHARACTERS[id].look, 'rival@' + id);
   const prop = (x, y, kind, hp, r, lane) => {
@@ -81,7 +84,7 @@ export function updateLanes(G, dt) {
     const P = S.paths[q.k];
     if (q.ally) { const hp = (60 + S.wave * 8) * (S.jungle && S.jungle.bless > S.jungle.now ? 1.6 : 1); if (S.allies.length < 36) S.allies.push({ x: P[1][0] + rand(-6, 6), y: P[1][1] + rand(-6, 6), r: 5, hp, max: hp, cd: 0, wp: 1, lane: q.k, flash: 0, sw: 0, ally: true }); continue; }
     if (G.enemies.length >= 200) continue;
-    const j = P.length - 2, e = G.spawnEnemy(q.type, P[j][0] + rand(-6, 6), P[j][1] + rand(-6, 6), q.elite, G.rollVariant(q.type));
+    const j = q.at || P.length - 2, e = G.spawnEnemy(q.type, P[j][0] + rand(-6, 6), P[j][1] + rand(-6, 6), q.elite, G.rollVariant(q.type));
     const tough = 1.6 + 0.1 * S.wave; // lane squads are beefier than dungeon demons, and get beefier every wave
     Object.assign(e, { raid: true, lane: q.k, wp: j, xp: e.xp * 1.6, hp: e.hp * tough, maxHp: e.maxHp * tough });
   }
@@ -117,8 +120,16 @@ export function updateLanes(G, dt) {
   // rival heroes: one per lane, back after a while when beaten (a bit tougher each time)
   for (const c of S.champs) { if (c.e && !c.e.dead) continue; c.t -= dt; if (c.t <= 0 && !S.core.dead) spawnChamp(G, c); }
   // a lane cleared: the Warlord comes out
-  if (!S.cleared) { const k = LANES.find((l) => !S.foe.some((e) => e.lane === l && !e.dead)); if (k) { S.cleared = k; if (G.t < LORD_AT) UI.banner(`🗼 THE ${k.toUpperCase()} LANE IS OPEN`, `Their Warlord comes out at ${Math.floor(LORD_AT / 60)}:00. Grab buffs till then!`, 3000, 'win'); } }
-  if (S.cleared && !S.lord && G.t >= LORD_AT) spawnLord(G);
+  if (!S.cleared) { const k = LANES.find((l) => !S.foe.some((e) => e.lane === l && !e.dead)); if (k) { S.cleared = k; if (!S.lord) spawnLord(G); else if (S.lord.dead) UI.banner(`🗼 THE ${k.toUpperCase()} LANE IS OPEN`, 'Their core is open. Smash it!', 2800, 'win'); } }
+  if (!S.lord && G.t >= LORD_AT && !S.core.dead) spawnLord(G, true); // he got tired of waiting: the Warlord marches on your base
+  // Big Push: every 45s a siege squad with a captain storms one lane. Stop the captain before he reaches your towers.
+  if (!S.core.dead) { S.pushT -= dt; if (S.pushT <= 0) bigPush(G); }
+  const P0 = S.push;
+  if (P0) {
+    const cap = P0.cap;
+    if (cap.dead) { S.push = null; S.xp += 50; G.text(cap.x, cap.y - 30, 0, '#7ad0ff', true, '+50 XP'); G.pickups.push({ k: 'heart', x: cap.x, y: cap.y, v: 20, mag: true, t: 0 }); UI.banner('🛡️ PUSH STOPPED!', `You held the ${P0.k} lane`, 2200, 'win'); sfx.roar(); }
+    else if (!P0.broke && [...S.towers.filter((t) => !t.dead), S.home].some((t) => dist(t, cap) < 70)) { P0.broke = true; UI.toast(`⚠️ The captain reached your ${P0.k} tower!`); }
+  }
   // your base: heal up, shop, recall
   const atHome = dist(p, H) < 64;
   if (atHome) { if (p.hp < p.maxHp) G.heal(p.maxHp * 0.3 * dt, true); if (!S.inBase) { S.inBase = true; if (S.xp >= S.price) shop(G); } } else S.inBase = false;
@@ -170,7 +181,7 @@ export function laneGoal(G, e) {
 }
 export function laneHit(G, e, T) {
   if (T.wp || e.hitCd > 0) return;
-  e.hitCd = 0.7; const d = e.dmg * (e.elite ? 2 : 1);
+  e.hitCd = 0.7; const d = e.dmg * (e.cap ? 1 : e.elite ? 2 : 1);
   T.hp -= d; T.flash = 0.1; T.hitT = G.time;
   if (T === G.lanes.home) { G.spark(T.x + rand(-8, 8), T.y - 16, 3, '#ff5a2a', 50, 0.4, 2, true); if (G.time - (T.warnT || -9) > 6) { T.warnT = G.time; UI.toast('🏠 Your base is under attack!'); } }
 }
@@ -179,7 +190,7 @@ export function laneHit(G, e, T) {
 export function lanesTake(G, e, d) {
   if (lanesShield(G, e)) {
     const S = G.lanes;
-    if (G.time - (S.immT || -9) > 0.7) { S.immT = G.time; G.text(e.x, e.y - e.hy - 14, 0, '#7ac8ff', false, !S.cleared ? '🛡️ CLEAR A LANE' : !S.lord ? `👑 WARLORD AT ${Math.floor(LORD_AT / 60)}:00` : '🛡️ BEAT THE WARLORD'); }
+    if (G.time - (S.immT || -9) > 0.7) { S.immT = G.time; G.text(e.x, e.y - e.hy - 14, 0, '#7ac8ff', false, !S.cleared ? '🛡️ CLEAR A LANE' : '🛡️ BEAT THE WARLORD'); }
     return 0;
   }
   if (e.champ && !e.boss) e.aggro = 3; // hit a rival and it turns on you
@@ -205,13 +216,31 @@ function spawnChamp(G, c) {
   c.e = e; c.n++;
   UI.toast(`⚔️ ${CHARACTERS[c.id].short} pushes the ${c.lane} lane${c.n > 1 ? ' (stronger)' : ''}`);
 }
-function spawnLord(G) {
-  const S = G.lanes, id = S.lordId, [x, y] = G.world.away, hp = dps(G) * 70;
+function bigPush(G) {
+  const S = G.lanes, live = LANES.filter((k) => S.towers.some((t) => t.lane === k && !t.dead));
+  const k = live.length ? live[S.pushN % live.length] : 'mid', P = S.paths[k];
+  S.pushN++; S.pushT = PUSH_EVERY;
+  // they storm out from their front tower (or their base once those are gone), so the push reaches you fast
+  const near = (o) => { let bi = 0, bd = 1e9; P.forEach(([x, y], i) => { const d = Math.hypot(x - o.x, y - o.y); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  const fr = S.foe.filter((e) => e.lane === k && !e.dead).map(near);
+  const j = fr.length ? Math.max(2, Math.min(...fr) - 2) : P.length - 2;
+  const tough = 1.6 + 0.1 * S.wave;
+  for (let i = 0; i < 6; i++) S.queue.push({ k, type: pick(['imp', 'skel', 'slime']), t: 0.6 + i * 0.35, at: j });
+  const cap = G.spawnEnemy('brute', P[j][0], P[j][1], true);
+  const chp = dps(G) * 12 * (1 + 0.15 * S.pushN); // about as tough as a rival hero
+  Object.assign(cap, { raid: true, lane: k, wp: j, cap: true, xp: cap.xp * 3, hp: chp, maxHp: chp, dmg: cap.dmg * 0.7, spd: cap.spd * 1.1 });
+  S.push = { k, cap, broke: false };
+  UI.banner(`⚔️ BIG PUSH: ${k.toUpperCase()} LANE`, 'A siege captain is coming. Stop him before he reaches your towers!', 2600, 'dragon');
+  sfx.roar(); G.shake = Math.max(G.shake, 4);
+}
+function spawnLord(G, march) {
+  const S = G.lanes, id = S.lordId, [x, y] = G.world.away, hp = dps(G) * 70, name = CHARACTERS[id].short.toUpperCase();
   const e = G.spawnEnemy('skel', x - 40, y + 30);
   Object.assign(e, { champ: true, lord: true, boss: true, hero: id, spr: 'rival@' + id, hp, maxHp: hp, r: 12, hy: 30, xp: 400, dmg: 0, spd: G.p.speed * 0.6, lunge: 0, poise: 0, scaleDrop: 3, ducks: 1, st: 0, mv: 'walk', cool: 2.5, aggro: 0, sc: 1.7, home: { x, y } });
+  if (march) Object.assign(e, { march: true, lane: 'mid', wp: S.paths.mid.length - 2 });
   S.lord = e; G.boss = e;
-  UI.bossBar(true, `WARLORD ${CHARACTERS[id].short.toUpperCase()}`);
-  UI.banner(`👑 WARLORD ${CHARACTERS[id].short.toUpperCase()}`, `The ${S.cleared} lane is open. Their Warlord guards the core.`, 3200, 'dragon');
+  UI.bossBar(true, `WARLORD ${name}`);
+  UI.banner(`👑 WARLORD ${name}`, march ? 'He is marching down the MID lane at your base. Stop him!' : `The ${S.cleared} lane is open. Their Warlord guards the core.`, 3200, 'dragon');
   sfx.roar(); G.shake = Math.max(G.shake, 8);
 }
 // Rivals fight whatever is near: you (if close, or you hit them), your ducks, your towers, your core.
@@ -219,18 +248,18 @@ function spawnLord(G) {
 export function updateChamp(G, e, dt) {
   const S = G.lanes, p = G.p, W = G.world, big = e.lord ? 1.4 : 1;
   e.st += dt; e.hitCd -= dt; e.cool -= dt; e.aggro -= dt; e.kx *= 0.85; e.ky *= 0.85;
-  const dp = dist(p, e), leash = e.lord && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 240;
+  const dp = dist(p, e), leash = e.lord && !e.march && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 240;
   let tg = null;
   if (e.mv === 'walk') {
     if ((dp < (e.lord ? 230 : 140) || e.aggro > 0) && !leash) tg = p;
-    else if (!e.lord) {
+    else if (!e.lord || e.march) {
       let bd = 90; for (const a of S.allies) { const d = dist(a, e); if (d < bd) { bd = d; tg = a; } }
       if (!tg) for (const t of S.towers) if (!t.dead && dist(t, e) < 130) { tg = t; break; }
       if (!tg && dist(S.home, e) < 140) tg = S.home;
     }
     let gx, gy;
     if (tg) { gx = tg.x; gy = tg.y; }
-    else if (e.lord) { gx = e.home.x - 30; gy = e.home.y + 30; }
+    else if (e.lord && !e.march) { gx = e.home.x - 30; gy = e.home.y + 30; }
     else { const P = S.paths[e.lane]; while (e.wp > 0 && Math.hypot(P[e.wp][0] - e.x, P[e.wp][1] - e.y) < 30) e.wp--; [gx, gy] = P[e.wp]; }
     const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy) || 1;
     if (tg && tg !== p && d < e.r + (tg.r || 16) + 4) { // hit a duck, tower or your core
@@ -264,7 +293,7 @@ export function champDown(G, e) {
   S.xp += e.lord ? 200 : 70; G.scales += e.lord ? 6 : 1; G.dragons++;
   G.text(e.x, e.y - 36, 0, '#7ad0ff', true, `+${e.lord ? 200 : 70} XP`);
   G.pickups.push({ k: 'chest', x: e.x, y: e.y, v: 1, mag: true, t: 0 }, { k: 'heart', x: e.x + 12, y: e.y, v: 25, mag: true, t: 0 });
-  if (e.lord) { G.boss = null; UI.bossBar(false); UI.banner(`👑 ${name} TOPPLED`, 'Their core is open. Smash it!', 2800, 'win'); return; }
+  if (e.lord) { G.boss = null; UI.bossBar(false); UI.banner(`👑 ${name} TOPPLED`, S.cleared ? 'Their core is open. Smash it!' : 'Knock out every tower in one lane to open their core', 2800, 'win'); return; }
   const c = S.champs.find((q) => q.e === e); if (c) c.t = 22 + 4 * c.n;
   UI.banner(`⚔️ ${name} DOWN`, 'Back in a little while, and tougher', 2000, 'win');
 }
@@ -320,7 +349,7 @@ export function lanesRespawn(G) {
 // ───────── drawing ─────────
 export function drawLanesGround(G, ctx, t) {
   const S = G.lanes; if (!S) return;
-  drawJungleGround(G, ctx, t);
+  drawLanesLife(G, ctx, t); drawJungleGround(G, ctx, t);
   const H = S.home, c = CH.color || '#5aff7a', hurt = G.time - H.hitT < 0.15;
   ctx.globalAlpha = 0.18 + Math.sin(t * 2) * 0.04; E(ctx, H.x, H.y, 64, 40, '#5aff7a'); ctx.globalAlpha = 1; // the shop / heal circle
   E(ctx, H.x, H.y, 28, 11, '#00000055');
@@ -405,6 +434,7 @@ export function drawLanesHud(G, ctx, W, H) {
   for (const e of S.foe) if (!e.dead) dot(e.x, e.y, '#ff3a3a', 2);
   for (const c of S.champs) if (c.e && !c.e.dead) dot(c.e.x, c.e.y, '#ff9aff', 2);
   if (S.lord && !S.lord.dead) dot(S.lord.x, S.lord.y, '#ff3aff', 3);
+  if (S.push && Math.sin(G.time * 10) > -0.2) dot(S.push.cap.x, S.push.cap.y, '#ff2a2a', 3);
   dot(S.home.x, S.home.y, '#5aff7a', 3); if (!S.core.dead) dot(S.core.x, S.core.y, '#ff3a3a', 3);
   drawJungleHud(G, ctx, W, y, { dot });
   dot(G.p.x, G.p.y, Math.sin(G.time * 8) > -0.3 ? '#fff' : '#6aff5a', 2);

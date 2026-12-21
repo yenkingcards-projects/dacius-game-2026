@@ -2178,7 +2178,7 @@ export class Game {
   updateEBullets(dt) {
     const p = this.p;
     for (let i = this.ebullets.length - 1; i >= 0; i--) {
-      const b = this.ebullets[i];
+      const b = this.ebullets[i]; if (!b) continue; // a respawn (Lane Siege) can empty the list mid-loop
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       b.z += (p.zs - b.z) * Math.min(1, dt * 3);
       if (Math.random() < 0.3) { this.zHint = b.z; this.spark(b.x, b.y, 1, '#ff7a1a', 10, 0.3, 2, true); this.zHint = null; }
