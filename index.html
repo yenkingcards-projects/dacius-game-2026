@@ -19,6 +19,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- fonts no longer hold up the first paint -->
 <noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="css/style.css">
+<script>/* boot screen progress: every modulepreload that lands moves the bar (index.html #loader, ui.js bootDone) */
+(function () { var n = 0; document.addEventListener('load', function (e) { var l = e.target; if (!l || l.tagName !== 'LINK' || l.rel !== 'modulepreload') return; n++;
+  var b = document.getElementById('ldBar'), t = document.querySelectorAll('link[rel=modulepreload]').length || 1; if (b) b.style.transform = 'scaleX(' + Math.min(0.95, 0.08 + 0.87 * n / t) + ')'; }, true);
+  var tips = ['Warming up the minigun…', 'Counting the golden ducks…', 'Stoking the lava…', 'Waking up the dragons…', 'Polishing the silver sedan…'], i = 0;
+  window.__ldTips = setInterval(function () { var p = document.getElementById('ldTip'); if (p) p.textContent = tips[++i % tips.length]; }, 1400); })();
+</script>
 <!-- fetch every module at once instead of one import level at a time -->
 <link rel="modulepreload" href="js/main.js">
 <link rel="modulepreload" href="js/arena.js">
@@ -98,7 +104,7 @@
       <div class="stats-col">
         <div class="name">DACIUS RAGE</div>
         <div class="lv"><span id="hLv">Lv. 1</span> <span id="hCards" title="Cards from level-ups"></span></div>
-        <div class="hprow"><div class="bar hp"><i id="hHp"></i><span id="hHpT"></span></div><b id="healPop"></b></div>
+        <div class="hprow"><div class="bar hp"><i class="lag" id="hHpLag"></i><i id="hHp"></i><span id="hHpT"></span></div><b id="healPop"></b></div>
         <div class="bar xp"><i id="hXp"></i></div>
         <div class="buffs" id="hBuffs"></div>
       </div>
@@ -107,8 +113,8 @@
       <div class="rage-title">RAGE</div>
       <div class="bar rage" id="rageBar"><i id="hRage"></i></div>
       <div class="timer"><span id="hLevel"></span> · <span class="kills">☠ <span id="hTime"></span></span></div>
-      <div id="hEvent" class="hidden"></div>
-      <div id="bossbar" class="hidden"><div class="bname" id="bossname">SCORCHMAW</div><div class="bar boss"><i id="hBoss"></i></div></div>
+      <div id="hEvent" class="hidden"><b class="evi" id="evI"></b><div class="evb"><div class="evn"><span id="evN"></span><em id="evG"></em></div><div class="evp"><i id="evP"></i></div></div><div class="evt"><span id="evS"></span></div></div>
+      <div id="bossbar" class="hidden"><div class="bname" id="bossname">SCORCHMAW</div><div class="bar boss"><i class="lag" id="hBossLag"></i><i id="hBoss"></i><span id="hBossT"></span></div></div>
     </div>
     <div class="hud-tr">
       <div class="ducks"><span class="duck-ico">🐤</span><span id="hDucks">0</span></div>
@@ -154,6 +160,10 @@
   </div>
 
   <div id="overlay" class="hidden"><div id="panel"></div></div>
+  <div id="veil"></div>
+  <div id="loader" class="boot"><div class="ld-stage"><div class="ld-duck"><img src="assets/duck.svg" alt=""></div><div class="ld-shadow"></div></div>
+    <div class="ld-name" id="ldName">DACIUS RAGE</div><div class="ld-sub"><span id="ldIcon"></span> <span id="ldSub">Ducks of Damnation</span></div>
+    <div class="ld-bar"><i id="ldBar"></i></div><p class="ld-tip" id="ldTip">Warming up the minigun…</p></div>
   <div id="rotate"><div class="rot"></div><p>Turn your phone sideways</p></div>
 </div>
 <script type="module" src="js/main.js"></script>

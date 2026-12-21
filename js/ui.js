@@ -254,11 +254,18 @@ export function banner(t1, t2 = '', ms = 2400, cls = '') {
   void b.offsetWidth; b.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), ms);
 }
+// A toast that repeats the last one (same text before any number, like "🐤 +1 (5)") refreshes it instead of stacking up.
+const toastKey = (t) => String(t).replace(/[\d.,+×%()]+/g, '#').trim();
 export function toast(t) {
-  const el = document.createElement('div'); el.className = 'toast'; el.textContent = tr(t);
-  const box = $('#toasts'); box.appendChild(el);
+  const box = $('#toasts'), key = toastKey(t), last = box.lastElementChild;
+  if (last && last.dataset.k === key) {
+    last.textContent = tr(t); last.style.animation = 'none'; void last.offsetWidth; last.style.animation = ''; last.classList.add('bump');
+    clearTimeout(last._t); last._t = setTimeout(() => last.remove(), 2200); return;
+  }
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = tr(t); el.dataset.k = key;
+  box.appendChild(el);
   while (box.children.length > 4) box.firstChild.remove();
-  setTimeout(() => el.remove(), 2200);
+  el._t = setTimeout(() => el.remove(), 2200);
 }
 let promptText = null;
 export function setPrompt(t) {
@@ -309,6 +316,60 @@ export function healPop(n) {
 export function infBadge(on) { $('#infBadge').classList.toggle('hidden', !on); }
 
 const hc = {};
+// The event card under the rage bar: icon, name, what to do now, a progress bar and a draining timer ring.
+function eventCard(ev) {
+  set('hEvent', 'v', !!ev); if (!ev) { hc.evType = null; return; }
+  const D = EVENTS[ev.type], el = hc.evEl || (hc.evEl = $('#hEvent'));
+  if (hc.evType !== ev.type) { hc.evType = ev.type; set('evI', 't', D.icon); set('evN', 't', tr(D.name)); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  set('evG', 't', tr(D.goal ? D.goal(ev) : D.label(ev)));
+  set('evP', 'w', ((D.prog ? D.prog(ev) : 0) * 100).toFixed(1) + '%');
+  const s = Math.max(0, Math.ceil(ev.t)), left = Math.max(0, ev.t / (ev.T0 || ev.t || 1));
+  set('evS', 't', String(s));
+  const k = left.toFixed(3); if (hc.evK !== k) { hc.evK = k; el.style.setProperty('--left', k); }
+  const st = ev.t <= 10 ? 'urgent' : ev.type === 'hill' && ev.on ? (ev.foes ? 'cont' : 'hot') : '';
+  if (hc.evSt !== st) { hc.evSt = st; el.classList.toggle('urgent', st === 'urgent'); el.classList.toggle('cont', st === 'cont'); el.classList.toggle('hot', st === 'hot'); }
+  const m = left >= 0.5 ? 'g' : left >= 0.25 ? 's' : 'b'; if (hc.evM !== m) { hc.evM = m; el.dataset.medal = m; }
+}
+
+// ── loading screens ──
+// The boot screen is in index.html (it shows before any script). loading() puts the same screen up for a portal or a
+// new stage, waits until it has been painted, then the caller does the heavy work and calls loaded().
+const TIPS = [
+  'Dash through a foe as it lunges for a perfect dodge.',
+  'Events pay a chest and dragon scales. Finish fast for a gold medal.',
+  'King of the Hill: clear demons off the point or it captures slowly.',
+  'Bounties call guards at half health. Hit them hard and fast.',
+  'Cracked walls hide secrets. A Burst or a Jump Slam opens them.',
+  'Take golden ducks to the princess to grow new flowers.',
+  'Two cards from one skill tree unlock that tree\'s skill.',
+  'Landing a skill shot gives back up to half its cooldown.',
+  'Shrine rooms pause the fight. Solve them for a full heal and a blessing.',
+  'Big foes shrug off knockback. Keep moving around them.',
+  'The Jump Slam card shows up from level 10. It hops onto high ground.',
+  'Hell Rifts surge at two thirds and one third health. Be ready.',
+];
+let tipI = Math.floor(Math.random() * TIPS.length), ldT = 0, ldTip = 0;
+const nextTip = () => TIPS[tipI++ % TIPS.length];
+const paint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+export function loading({ title = 'Loading', sub = '', icon = '' } = {}) {
+  const el = $('#loader'); clearTimeout(ldT); clearInterval(ldTip);
+  el.classList.remove('hidden', 'out', 'boot'); el.classList.add('run');
+  $('#ldName').textContent = tr(title); $('#ldSub').textContent = tr(sub); $('#ldIcon').textContent = icon; $('#ldTip').textContent = nextTip();
+  return paint();
+}
+export function loaded() {
+  const el = $('#loader'); if (el.classList.contains('hidden')) return;
+  clearInterval(ldTip); el.classList.add('out'); clearTimeout(ldT); ldT = setTimeout(() => el.classList.add('hidden'), 450);
+}
+// first launch: the boot screen fades once the title is ready (kept up at least a moment so it never just flickers)
+export function bootDone() {
+  const el = $('#loader'); if (!el) return;
+  $('#ldBar').style.transform = 'scaleX(1)';
+  if (window.__ldTips) clearInterval(window.__ldTips);
+  setTimeout(loaded, Math.max(0, 650 - performance.now()));
+}
+// a quick fade in from black, for coming home to the garden
+export function veil() { const v = $('#veil'); v.classList.remove('go'); void v.offsetWidth; v.classList.add('go'); }
 function set(id, prop, val) {
   if (hc[id + prop] === val) return; hc[id + prop] = val;
   const el = document.getElementById(id);
@@ -317,6 +378,7 @@ function set(id, prop, val) {
 export function hud(G) {
   const p = G.p;
   set('hHp', 'w', (Math.max(0, p.hp) / p.maxHp * 100).toFixed(1) + '%');
+  set('hHpLag', 'w', (Math.max(0, p.hp) / p.maxHp * 100).toFixed(1) + '%'); // the white trail behind it shows the hit you just took
   set('hHpT', 't', `${Math.ceil(Math.max(0, p.hp))} / ${Math.round(p.maxHp)}`);
   set('hXp', 'w', Math.min(100, G.xp / G.xpNeed * 100).toFixed(1) + '%');
   set('hLv', 't', 'Lv. ' + G.lvl); set('hCards', 't', G.cap ? (G.cardsDone >= G.cap ? `🃏 MAX ${G.cap}/${G.cap}` : `🃏 ${G.cardsDone}/${G.cap}`) : `🃏 ${G.picks}`);
@@ -329,8 +391,7 @@ export function hud(G) {
   set('hLevel', 't', G.L.golden ? CH.modes.golden : `${G.levelIdx + 1}/${G.levels.length} · ${G.L.name}`);
   set('hDucks', 't', `${G.ducksRun}`);
   set('hScales', 't', `${G.scales}`);
-  const ev = G.ev ? `${EVENTS[G.ev.type].icon} ${EVENTS[G.ev.type].label(G.ev)}` : '';
-  set('hEvent', 't', ev); set('hEvent', 'v', !!ev);
+  eventCard(G.ev);
   const jl = !G.p.canJump; // Jump Slam is locked until its card (level 10)
   if (hc.jl !== jl) {
     hc.jl = jl; $('#abJump').classList.toggle('locked', jl); $('#btnJump').classList.toggle('locked', jl);
@@ -348,7 +409,7 @@ export function hud(G) {
   }
   set('abSpecCd', 'h', (sp * 100).toFixed(0) + '%'); set('abSpec', 'c', sp <= 0); set('btnSpec', 'c', sp <= 0);
   set('abUltFill', 'h', G.ult.toFixed(0) + '%'); set('abUlt', 'c', G.ult >= 100); set('btnUlt', 'c', G.ult >= 100);
-  if (G.boss) set('hBoss', 'w', Math.max(0, G.boss.hp / G.boss.maxHp * 100).toFixed(2) + '%');
+  if (G.boss) { const bp = Math.max(0, G.boss.hp / G.boss.maxHp * 100); set('hBoss', 'w', bp.toFixed(2) + '%'); set('hBossLag', 'w', bp.toFixed(1) + '%'); set('hBossT', 't', bp > 0 && bp < 1 ? '1%' : Math.ceil(bp) + '%'); }
 }
 
 export function pausePanel(G, { onResume, onQuit, onMute, muted, autoPick, onAuto }) {

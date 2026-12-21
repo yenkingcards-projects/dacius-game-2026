@@ -15,7 +15,7 @@ import { placeEgg, drawEgg, hitEgg } from './eggs.js';
 import { rollTreasure, takeTreasure, clearTreasure, treasureVuln, treasureSoak, updateTreasure, drawTreasureFx, drawTreasureProp } from './treasures.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
 import { applyMeta } from './meta.js';
-import { updateEvents, EVENTS } from './events.js';
+import { updateEvents, EVENTS, drawEventGround, drawEventTop, drawBountyMark } from './events.js';
 import { sfx, playMusic } from './audio.js';
 import * as UI from './ui.js';
 import { save, persist } from './save.js';
@@ -258,7 +258,9 @@ export class Game {
       if (j >= 0) { i0 = j; this.levels[j] = { ...this.levels[j], bossAt: 4, bossMul: 11000 / BOSSES[k].hp }; } // and as tough as the first boss, for a fresh hero
     }
     for (let i = i0; i < n; i++) {
-      this.setupLevel(i);
+      const L = this.levels[i], M = MODES[this.mode] || {}, heavy = !(L.arena || L.duel); // building a map takes a moment: show the loading screen while it does
+      if (i === i0 || heavy) await UI.loading({ title: L.name || M.name || 'Loading', sub: n > 1 ? `${M.name || ''} · ${L.deep ? 'Floor' : 'Stage'} ${i + 1}${L.deep ? '' : ` of ${n}`}` : M.name && M.name !== L.name ? M.name : '', icon: M.icon || '' });
+      this.setupLevel(i); UI.loaded();
       if (i === 0 && this.pedalboard) this.giveGuitar(true);
       await this.levelIntro(i);
       const r = await new Promise((res) => (this.levelResolve = res));
@@ -418,7 +420,7 @@ export class Game {
     else if (k === 2) { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'scale', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.heal(p.maxHp, true); UI.banner('🗺️ 80%', '+3 🐲 · full heal', 2200, 'win'); }
     else { for (let n = 0; n < 3; n++) this.pickups.push({ k: 'duck', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.pickups.push({ k: 'chest', x: p.x, y: p.y, v: 1, mag: true, t: 0 }); this.dropIng(p.x, p.y, 2); UI.banner('🗺️ 95% · MAP MASTER', `3 ${CH.words.collect.icon} · chest · rare ingredient`, 2400, 'win'); }
   }
-  note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = 0.9; T.z = this.p.zs; }
+  note(x, y) { const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length; T.x = x; T.y = y; T.s = pick(['♪', '♫', '♬']); T.c = '#d8b0ff'; T.big = true; T.life = T.l0 = 0.9; T.vx = 0; T.z = this.p.zs; }
   async levelIntro(i) {
     this.busy = true;
     if (this.L.deep) return this.deepIntro(i);
@@ -2237,10 +2239,11 @@ export class Game {
   ring(x, y, r, c) { this.rings.push({ x, y, r, c, t: 0, z: this.zHint ?? this.world.hAt(x, y) * LH }); }
   // The objective compass: a ring round the hero with a fat arrow and the distance, so you never hunt the screen edges.
   // Close by, it lets go of the hero and bounces over the target instead.
-  drawCompass(ctx, tx, ty, icon, t) {
+  drawCompass(ctx, tx, ty, icon, t, marked) { // marked: the target wears its own tag, so no arrow over it up close
     const p = this.p, py = p.y - p.zs - 10, ty2 = ty - this.world.hAt(tx, ty) * LH, d = Math.hypot(tx - p.x, ty2 - py), col = '#ff7aff', pul = Math.sin(t * 6);
     ctx.textAlign = 'center';
     if (d < 96) {
+      if (marked) return;
       const y = ty2 - 40 + pul * 3;
       ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(tx - 10, y - 2); ctx.lineTo(tx + 10, y - 2); ctx.lineTo(tx, y + 11); ctx.fill();
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(tx - 7, y); ctx.lineTo(tx + 7, y); ctx.lineTo(tx, y + 8); ctx.fill(); return;
@@ -2256,13 +2259,13 @@ export class Game {
   }
   text(x, y, v, color, big, str) {
     const T = this.texts[this.ti]; this.ti = (this.ti + 1) % this.texts.length;
-    T.x = x; T.y = y; T.s = str || (v === Infinity ? '∞' : String(Math.max(1, Math.round(v)))); T.c = v === Infinity ? '#ff9ad0' : color; T.big = big || v === Infinity; T.life = str ? 1.1 : 0.7;
+    T.x = x; T.y = y; T.s = str || (v === Infinity ? '∞' : String(Math.max(1, Math.round(v)))); T.c = v === Infinity ? '#ff9ad0' : color; T.big = big || v === Infinity; T.life = T.l0 = str ? 1.1 : 0.7; T.vx = str ? 0 : rand(-14, 14);
     T.z = this.world ? this.world.hAt(x, y + 20) * LH : 0;
   }
   updateParticles(dt) {
     const f = Math.exp(-dt * 1.83);
     for (const P of this.particles) { if (P.life <= 0) continue; P.life -= dt; P.x += P.vx * dt; P.y += P.vy * dt; P.vy += P.grav * dt; P.vx *= f; P.vy *= f; }
-    for (const T of this.texts) if (T.life > 0) { T.life -= dt; T.y -= 22 * dt; }
+    for (const T of this.texts) if (T.life > 0) { const k = T.life / (T.l0 || 1); T.life -= dt; T.y -= (8 + 44 * k * k) * dt; T.x += (T.vx || 0) * k * dt; } // shoots up, then floats
   }
 
   // ───────── draw ─────────
@@ -2294,14 +2297,7 @@ export class Game {
     if (this.L.lanes) drawLanesGround(this, ctx, t);
     // event markers on the ground
     const ev = this.ev;
-    if (ev && ev.type === 'hill') {
-      const z = ev.lv * LH, k = ev.prog / ev.need;
-      ctx.strokeStyle = ev.on ? '#ffe07a' : '#ffb02e'; ctx.lineWidth = 2; ctx.globalAlpha = 0.6 + Math.sin(t * 6) * 0.3;
-      ctx.beginPath(); ctx.ellipse(ev.x, ev.y - z, ev.r, ev.r * 0.55, 0, 0, TAU); ctx.stroke();
-      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.moveTo(ev.x, ev.y - z); ctx.ellipse(ev.x, ev.y - z, ev.r * k, ev.r * 0.55 * k, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(ev.x, ev.y - z - 26, 2, 26); ctx.fillStyle = '#ffcf3a'; ctx.fillRect(ev.x + 2, ev.y - z - 26 + Math.sin(t * 5), 12, 8);
-      ctx.fillStyle = '#c01818'; ctx.fillRect(ev.x + 5, ev.y - z - 24 + Math.sin(t * 5), 5, 4);
-    }
+    drawEventGround(this, ctx, t);
     // pickups
     for (const k of this.pickups) {
       if (!vis(k.x, k.y)) continue;
@@ -2442,12 +2438,13 @@ export class Game {
       if (T.life <= 0) continue;
       ctx.globalAlpha = Math.min(1, T.life * 3);
       if (T.big) ctx.font = 'bold 13px Rubik, sans-serif';
-      const y = T.y - (T.z || 0);
-      ctx.fillStyle = '#000'; itext(ctx, T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; itext(ctx, T.s, T.x, y);
+      const y = T.y - (T.z || 0), age = (T.l0 || 1) - T.life, sc = age < 0.12 ? 1.6 - age * 5 : 1; // pops in big, then settles
+      if (sc !== 1) { ctx.save(); ctx.translate(T.x, y); ctx.scale(sc, sc); ctx.fillStyle = '#000'; itext(ctx, T.s, 1, 1); ctx.fillStyle = T.c; itext(ctx, T.s, 0, 0); ctx.restore(); }
+      else { ctx.fillStyle = '#000'; itext(ctx, T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; itext(ctx, T.s, T.x, y); }
       if (T.big) ctx.font = 'bold 9px Rubik, sans-serif';
     }
     ctx.globalAlpha = 1;
-    if (ev) { const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t); }
+    if (ev) { drawEventTop(this, ctx, t); const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t, ev.type === 'bounty'); }
     ctx.restore();
     if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
     // screen overlays
@@ -2727,7 +2724,7 @@ export class Game {
       spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale);
       if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
       if (e.trait) drawTrait(this, ctx, e, y, y - e.fly - S[e.spr].h * e.scale);
-      if (e.bounty) { ctx.fillStyle = '#ff5aff'; ctx.font = 'bold 11px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, '💀', e.x, y - e.fly - S[e.spr].h * e.scale - 8 + Math.sin(t * 6) * 2); }
+      if (e.bounty) drawBountyMark(ctx, e, y, y - e.fly - S[e.spr].h * e.scale, t);
     }
     if (e.burnT > 0 && Math.random() < 0.15) this.spark(e.x, e.y - e.hy, 1, '#ff7a1a', 15, 0.3, 2, true, -40);
     if (e.hp < e.maxHp || e.elite || e.rift || e.v || e.trait) {

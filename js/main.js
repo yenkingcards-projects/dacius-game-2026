@@ -128,7 +128,7 @@ function toHub(result) {
   UI.hudShow(false, 'hub'); UI.bossBar(false); UI.infBadge(false);
   scene = new Hub({ run, onPortal: startRun, onSwitch: pickHero });
   clearFlags(); playMusic('hub');
-  if (result) showResults(result);
+  if (result) { UI.veil(); showResults(result); }
   else if (!save.seenIntro) intro();
 }
 async function intro() {
@@ -259,5 +259,6 @@ function frame(now) {
 }
 showTitle();
 requestAnimationFrame(frame);
+UI.bootDone();
 // Offline copy and data saver (sw.js). Not on localhost, so edits always show.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) navigator.serviceWorker.register('sw.js').catch(() => {});
