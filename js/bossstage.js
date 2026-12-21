@@ -215,6 +215,7 @@ export function drawBeast(G, ctx, e, t, bob) {
   const B = beastOf(e.cfg); if (!B) return false;
   const S = e.state, dx = G.p.x - e.x, want = S === 'breath' || S === 'lash' || S === 'gaze' ? cos(e.ang) * 99 : S === 'swoop' ? (e.sdx || 0) * 99 : S === 'dizzy' ? 0 : dx;
   if (Math.abs(want) > 8 || !e.face) e.face = want < 0 ? -1 : 1; // no flicker when you stand right under it
+  if (e.faceLock && !e.sg && !e.win) e.face = e.faceLock; // Queen Hiss turns slowly (bossmech.js back stab)
   e.pup = e.pup || new Puppet(240, 180); const g = e.pup.begin(e, t);
   if (e.flash > 0 && !e.hitP) { e.pup.kick('lean', 0.7); e.pup.kick('head', 1.8); e.pup.kick('hat', 2.4); e.pup.kick('shed', 1.2); } e.hitP = e.flash > 0;
   const sq = B.draw(e.pup, g, t, e, e.face) || {}, rim = e.win ? ['#ffe07a', 0.55 + sin(t * 12) * 0.35] : e.warn || (S === 'lash' && !e.st2) ? ['#ff5a3a', 0.5 + sin(t * 24) * 0.4] : null;

@@ -42,6 +42,7 @@ import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine, calmOn, dr
 import { blessOffer } from './perks.js';
 import { setupExplore, updateExplore, drawExplore, miniExplore } from './explore.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
+import { updateMech, mechTake, drawMechGround, drawMechOver } from './bossmech.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
 const CAP = isTouch ? 150 : 230, PCAP = isTouch ? 260 : 520, CELL = 32;
@@ -252,7 +253,11 @@ export class Game {
     }
     clearFlags();
     const n = this.levels.length;
-    for (let i = 0; i < n; i++) {
+    let i0 = 0; { // ?debug&boss=<key>: start at that boss's level, and it comes out in 4s (bossmech.js)
+      const q = new URLSearchParams(location.search), k = q.has('debug') && q.get('boss'), j = k ? this.levels.findIndex((L) => L.boss === k) : -1;
+      if (j >= 0) { i0 = j; this.levels[j] = { ...this.levels[j], bossAt: 4, bossMul: 11000 / BOSSES[k].hp }; } // and as tough as the first boss, for a fresh hero
+    }
+    for (let i = i0; i < n; i++) {
       this.setupLevel(i);
       if (i === 0 && this.pedalboard) this.giveGuitar(true);
       await this.levelIntro(i);
@@ -1123,6 +1128,7 @@ export class Game {
       const pl = (e.cfg.phases || [])[ph - 2];
       UI.banner(pl ? pl[0] : `${e.cfg.short} IS ${ph === 2 ? 'ANGRY' : 'FURIOUS'}`, pl ? pl[1] : ph === 3 ? 'New moves!' : '', 1800, 'dragon');
     }
+    updateMech(this, e, dt); // the boss's own rule (bossmech.js)
     if (updateBossStage(this, e, dt)) { e.x = clamp(e.x, 40, this.world.pw - 40); e.y = clamp(e.y, 60, this.world.ph - 20); return; } // a stage trick has it (bossstage.js)
     const set = (s, cool) => { e.state = s; e.st = 0; if (cool) e.cool = cool; e.vn = 0; e.vt = 0; e.done = false; e.warn = 0; };
     const hover = (spd) => {
@@ -1298,7 +1304,7 @@ export class Game {
     if (e.jg) { d = jungleTake(this, e, d); if (!d) return; }
     if (e.win) d *= e.win.mul; // stunned by its stage trick
     if (e.ward && traitHit(this, e, o)) return;
-    if (e.boss && e.cfg && !e.arena) { d = bossTake(this, e, d); if (!d) return; }
+    if (e.boss && e.cfg && !e.arena) { d = mechTake(this, e, d, o); if (!d) return; d = bossTake(this, e, d); if (!d) return; }
     e.hp -= d; e.flash = 0.07; o.crit = crit;
     if (this.hk.hit && e.hp > 0) this.run('hit', e, d, o);
     if (p.chill && !e.boss && Math.random() < p.chill) e.frz = Math.max(e.frz || 0, this.time + 1);
@@ -2283,7 +2289,7 @@ export class Game {
     if (B && B.warn === 2) { ctx.strokeStyle = '#ff2a1a'; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x + B.sdx * 300, B.y + B.sdy * 300); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (this.L.lair) drawLair(this, ctx, t);
-    if (this.L.arena) drawArenaGround(this, ctx); else drawStageGround(this, ctx, t);
+    if (this.L.arena) drawArenaGround(this, ctx); else { drawMechGround(this, ctx, t); drawStageGround(this, ctx, t); }
     if (this.L.clash) drawClashGround(this, ctx, t);
     if (this.L.lanes) drawLanesGround(this, ctx, t);
     // event markers on the ground
@@ -2426,7 +2432,7 @@ export class Game {
       for (let i = 1; i < b.pts.length; i++) { const [x0, y0] = b.pts[i - 1], [x1, y1] = b.pts[i]; ctx.lineTo((x0 + x1) / 2 + rand(-6, 6), (y0 + y1) / 2 + rand(-6, 6) - p.zs); ctx.lineTo(x1, y1 - zt(x1, y1 + 10)); }
       ctx.stroke();
     }
-    if (!this.L.arena) drawStageOver(this, ctx, t);
+    if (!this.L.arena) { drawMechOver(this, ctx, t); drawStageOver(this, ctx, t); }
     if (B && B.gd) drawGuard(this, ctx, B, t);
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';

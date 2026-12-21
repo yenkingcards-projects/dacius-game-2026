@@ -77,6 +77,7 @@ export const sfx = {
     }
   },
   punch() { if (!ac) return; noise(0.25, 0.45, 900); tone(140, 0.35, 'sine', 0.45, 35); tone(60, 0.5, 'square', 0.15, 30); },
+  drum(big) { if (!ac) return; tone(big ? 70 : 95, big ? 0.35 : 0.18, 'sine', big ? 0.4 : 0.26, 40); noise(big ? 0.16 : 0.07, big ? 0.22 : 0.12, big ? 500 : 900); }, // Muckmaw's beat (bossmech.js)
   whoosh() { if (!ac) return; noise(0.22, 0.15, 1800, 'bandpass'); },
   smash() { if (!ac) return; noise(0.12, 0.15, 2500); tone(500, 0.06, 'triangle', 0.06, 250); },
   honk() { if (!ac) return; const t = ac.currentTime; [0, 0.22].forEach((d) => { tone(349, 0.18, 'square', 0.12, 0, sfxG, t + d); tone(440, 0.18, 'square', 0.1, 0, sfxG, t + d); }); },
