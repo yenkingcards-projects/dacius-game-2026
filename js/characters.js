@@ -5,7 +5,7 @@
 // To add a hero: copy a block below, change the fields, and add it to ORDER. Fields:
 //   name, short (used in dialogue), icon, color, tagline, blurb (one short line for hero select)
 //   locked: text shown on hero select until any hero has won a Hell Run (heroOpen)
-//   look: armour (a aHi aLo), trim (t tHi tLo), skin skinLo, hair hairHi hairStyle (short|mullet|buzz|spiky),
+//   look: armour (a aHi aLo), trim (t tHi tLo), skin skinLo, hair hairHi hairStyle (short|mullet|buzz|spiky|bald),
 //         beard (stub|two|none) stub, mustache (true|'dungeon'), glasses, emblem (flame|cat|eagle|gem) core,
 //         shirt shirt2 (garden clothes), boots
 //   royals: queen { name, title, hair, dress, skin, glasses, book, ears }, princesses [{ name, hair, dress, skin, eyes, short, prince }]
@@ -220,7 +220,7 @@ export const CHARACTERS = {
     blurb: 'Beaten big foes become friends.', locked: 'Clear a Hell Run with any hero to unlock.',
     name: 'Thrillhouse', short: 'Thrillhouse', icon: '💎', color: '#c8ccd4',
     tagline: 'Silver knight, English teacher, six gem paths. Big zombies he beats become friends and wander off happy.',
-    look: { a: '#a0a8b4', aHi: '#e0e6ee', aLo: '#5a6270', t: '#5ad8ff', tHi: '#c0f4ff', tLo: '#2a6a8a', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3a20', hairHi: '#8a5a32', hairStyle: 'spiky', beard: 'stub', stub: '#8a6a52', emblem: 'gem', core: '#3ae07a', shirt: '#8a2a3a', shirt2: '#f2efe6', boots: '#3a3a44' },
+    look: { a: '#a0a8b4', aHi: '#e0e6ee', aLo: '#5a6270', t: '#5ad8ff', tHi: '#c0f4ff', tLo: '#2a6a8a', skin: '#eba57c', skinLo: '#c27650', hair: '#5a3a20', hairHi: '#8a5a32', hairStyle: 'bald', beard: 'stub', stub: '#8a6a52', emblem: 'gem', core: '#3ae07a', shirt: '#8a2a3a', shirt2: '#f2efe6', boots: '#3a3a44' },
     royals: { queen: { name: 'Queen <span class="scr">J</span>', title: 'Queen J', hair: '#6a3a1a', dress: '#f4f4f8', ears: true },
       princesses: [{ name: 'Princess <span class="scr">J</span>', hair: '#6a3a1a', dress: '#4a8ad8' }, { name: 'Princess <span class="scr">D</span>', hair: '#6a3a1a', dress: '#e86aa8' }] },
     words: { currency: { one: 'friend made along the way', many: 'friends made along the way', icon: '🤝' }, collect: { one: 'book', many: 'books', icon: '📖' }, foe: { one: 'zombie', many: 'zombies' }, hub: 'castle', hell: 'the Manor', chaser: 'Golden Ghoul',

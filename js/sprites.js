@@ -53,6 +53,7 @@ function head(g, angry, dungeon) { // big head, centred x=16, y 0..16
   if (LK.smile) angry = false; // BBear never frowns, not even in the dungeon
   if (hs === 'mullet') { R(g, 8, 6, 3, 11, LK.hair); R(g, 21, 6, 3, 11, LK.hair); R(g, 9, 14, 14, 3, LK.hair); }
   if (hs === 'buzz') { E(g, 16, 5.5, 7, 4, LK.hair); R(g, 12, 2, 6, 1, LK.hairHi); }
+  else if (hs === 'bald') { E(g, 16, 5.6, 6.6, 5, LK.skin); E(g, 20, 6, 2.4, 3.6, LK.skinLo); E(g, 15.5, 5.8, 5.4, 4.4, LK.skin); R(g, 12, 2, 3, 1, '#ffe6d0'); R(g, 11, 3, 1, 2, '#ffe6d0'); }
   else { E(g, 16, 5, 7.5, 5, LK.hair); R(g, 12, 0, 6, 1, LK.hairHi); R(g, 10, 2, 2, 1, LK.hairHi); }
   if (hs === 'spiky') { P(g, [9, 4, 10, -1, 13, 2], LK.hair); P(g, [13, 2, 15, -2, 17, 1], LK.hair); P(g, [17, 1, 20, -2, 21, 2], LK.hair); P(g, [20, 2, 23, 0, 23, 5], LK.hair); }
   E(g, 16, 9.5, 6.5, 6, LK.skin); E(g, 21, 10, 1.6, 4.5, LK.skinLo);
