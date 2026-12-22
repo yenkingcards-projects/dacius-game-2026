@@ -2,6 +2,7 @@
 // skill-tree mastery, Hell Tiers, Royal Decrees (achievements) and run settlement.
 import { settleHoliday } from './holidays.js';
 import { settleClash } from './warcamp.js';
+import { scanLore } from './grimoire.js';
 import { save, persist, peekProfile, tryCode } from './save.js';
 import { RELICS, RELIC_SETS, setDone, relicList } from './relics.js';
 import { TREES, byId, heroTrees } from './cards.js';
@@ -252,6 +253,8 @@ export function settleRun(r) {
   out.why = [['picked up', r.scales], ['bonuses', got - r.scales], ['rewards', out.scales - got]].filter(([, n]) => n > 0);
   for (const id of heroWeapons()) if (!wasOpen.includes(id) && weaponOpen(save, id)) out.unlocks.push(`${WEAPONS[id].icon} New weapon unlocked: ${WEAPONS[id].name}!`);
   for (const id of heroAltUlts()) if (!ultWas.includes(id) && altUltOpen(save, id)) { save.ultAlt = id; out.unlocks.push(`${ALT_ULTS[id].icon} New ultimate unlocked: ${ALT_ULTS[id].name}! Swap it at the weapon pick`); } // a new hero ultimate goes on at once
+  const pages = scanLore(); // new Grimoire pages (lore.js)
+  if (pages.length) out.unlocks.push(pages.length > 1 ? `📖 ${pages.length} new Grimoire pages (the reading stand in the garden)` : `📖 New Grimoire page: ${pages[0].title}`);
   save.scales += out.scales;
   persist();
   return out;

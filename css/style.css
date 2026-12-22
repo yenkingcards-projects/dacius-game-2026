@@ -818,3 +818,38 @@ body:not(.touch) #clashHand { bottom: 92px; }
 #veil.go { animation: veil .5s ease-out; }
 @keyframes veil { from { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ld-duck, .ld-duck img, .ld-shadow, #hEvent.urgent, #hEvent .evi { animation: none !important; } }
+
+/* ── The Grimoire (grimoire.js): a shelf of books, then an open book in two columns ── */
+#panel.grim { max-width: 980px; }
+.gshelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+@media (min-width: 900px) { .gshelf { grid-template-columns: repeat(5, 1fr); } }
+.gbook { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 172px; padding: 12px 10px 10px 18px; border: 3px solid #000; border-radius: 6px 12px 12px 6px; cursor: pointer; color: var(--text);
+  background: linear-gradient(90deg, #0008 0 8px, #fff2 8px 10px, transparent 10px), radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--tc) 62%, #1a0a06), color-mix(in srgb, var(--tc) 22%, #1a0a06) 78%); box-shadow: 0 5px 0 #000; }
+.gbook .ati { font-size: 52px; }
+.gbook b { font: 400 15px/1.15 var(--hd); text-shadow: 0 2px 0 #000; text-align: center; }
+.gbook small { font: 900 14px/1 Rubik, sans-serif; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.gbook em { position: absolute; top: 6px; right: 6px; font: 900 12px/1 Rubik, sans-serif; color: var(--ink); background: var(--good); padding: 4px 7px; border-radius: 99px; }
+.gbook.shut { filter: saturate(.25) brightness(.75); }
+.gbook:hover { filter: brightness(1.15); }
+.gbook:focus-visible, .gtabs button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ghint { margin: var(--s3) 0 0; font: 700 14px/1.3 Rubik, sans-serif; color: var(--text-2); }
+.gtabs { display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 8px; margin: calc(-1 * var(--s1)) 0 var(--s2); position: relative; touch-action: pan-x; scrollbar-width: thin; }
+.gtabs button { position: relative; flex: 0 0 44px; height: 44px; font-size: 21px; line-height: 1; padding: 0; border: 3px solid #000; border-radius: var(--r-sm); background: var(--well); color: var(--text); cursor: pointer; }
+.gtabs button.on { background: color-mix(in srgb, var(--tc) 55%, #1a0a06); box-shadow: 0 0 0 2px var(--gold) inset; }
+.gtabs button.shut px-i { opacity: .45; }
+.gtabs button.new::after { content: ''; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); border: 2px solid #000; }
+.gpage { --pap: #f3e3bd; color: #3a2212; border: 3px solid #000; border-radius: 6px; padding: 18px 26px 20px; text-align: left; box-shadow: 0 0 0 3px #7a4a26 inset, 0 0 60px #b0803a66 inset;
+  background: linear-gradient(90deg, transparent calc(50% - 26px), #7a4a2630 50%, transparent calc(50% + 26px)), var(--pap); -webkit-user-select: text; user-select: text; touch-action: pan-y; }
+.gpage:focus-visible { outline: 3px solid var(--gold); }
+.gpage h3 { margin: 0; font: 400 22px/1.1 var(--hd); color: #6a1a10; }
+.gpage h4 { margin: 3px 0 12px; font: italic 700 13px/1.3 Rubik, sans-serif; color: #7a5232; }
+.gv { columns: 2; column-gap: 52px; }
+.gv p { position: relative; margin: 0 0 7px; padding-left: 24px; font: 500 15.5px/1.4 Rubik, sans-serif; break-inside: avoid; }
+.gv p > b { position: absolute; left: 0; top: 1px; font: 400 12px/1.5 var(--hd); color: #a8660c; }
+.gv .gcray { margin: 14px 4px 4px; padding: 0; font: 700 18px/1.25 'Chalkboard SE', 'Comic Sans MS', 'Comic Neue', Rubik, cursive; color: #7a34b8; transform: rotate(-1.6deg); }
+.gshut { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; background: #cdb98e; }
+.gshut h4 { font: 700 16px/1.3 Rubik, sans-serif; color: #3a2212; }
+@media (max-width: 700px), (max-height: 460px) { .gpage { padding: 12px 14px 14px; } .gpage h3 { font-size: 18px; } }
+@media (max-width: 700px) { #panel.grim.open .btns { position: static; background: none; } .gv { columns: 1; } .gpage { background: var(--pap); } .gshelf { grid-template-columns: repeat(2, 1fr); } .gbook { min-height: 118px; } .gbook .ati { font-size: 38px; } }
+@media (max-height: 460px) { .gshelf { grid-template-columns: repeat(5, 1fr); gap: 8px; } .gbook { min-height: 98px; padding: 6px 6px 6px 14px; gap: 3px; } .gbook .ati { font-size: 28px; } .gbook b { font-size: 12px; } .gbook small { font-size: 12px; }
+  .gv { column-gap: 40px; } .grim .phead { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; } #panel.grim.open .btns { position: static; background: none; } .gshut { min-height: 170px; } .grim .btns { padding: 6px var(--s3); } .grim .ghint { margin-top: 8px; } }

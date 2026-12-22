@@ -48,6 +48,7 @@ const MKEY = KEY + ':meta';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
 export const profileKey = (id) => (id === 'dacius' ? KEY : `${KEY}:${id}`);
 export const meta = Object.assign({ hero: 'dacius' }, read(MKEY));
+// meta.lore = { got: { pageId: 1 }, seen: { pageId: 1 } }: Grimoire pages found and read, shared by all heroes (grimoire.js)
 export const save = {};
 export function peekProfile(id) { return read(profileKey(id)); }
 export function loadProfile(id) {

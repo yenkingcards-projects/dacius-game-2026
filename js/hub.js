@@ -1,5 +1,6 @@
 // The garden hub: flowers grow with every golden duck delivered to Princess A.
 // Outdoor kitchen, armour stand (the only place Dacius takes his armour off), royals, hell portal.
+import { grimoire, scanLore, unread } from './grimoire.js';
 import { deckBuilder, activeDeck, deckName } from './deck.js';
 import { warCamp } from './warcamp.js';
 import { text as itext } from './icons.js';
@@ -86,7 +87,23 @@ function drawCardTable(ctx, x, y, t) {
   r(13, -19, 8, 10, '#3a2444'); r(13, -19, 8, 1, '#ffcf4a'); r(13, -10, 8, 1, '#ffcf4a'); r(16, -15, 2, 2, '#ffcf4a');
   ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; const b = Math.sin(t * 3); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeText('CARD TABLE', x, y - 25 + b); itext(ctx, 'CARD TABLE', x, y - 25 + b);
 }
+// the Grimoire's reading stand (grimoire.js): the pages glow while there is one you have not read
+const GR = { x: 270, y: 216 };
+function drawLectern(ctx, x, y, t, n) {
+  const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
+  r(-11, 1, 22, 3, '#0003');
+  if (n) { const a = 0.16 + 0.08 * Math.sin(t * 2.4); for (const [w, h] of [[34, 22], [26, 28], [20, 16]]) { ctx.fillStyle = `rgba(255,214,110,${a})`; ctx.fillRect(x - w / 2, y - 18 - h / 2, w, h); } }
+  r(-8, -2, 16, 4, '#5a3a20'); r(-8, -2, 16, 1, '#b07a4a'); r(-3, -12, 6, 10, '#7a4a26'); r(-3, -12, 2, 10, '#b07a4a'); r(2, -12, 1, 10, '#4a2c16'); // foot and post
+  r(-12, -15, 24, 4, '#6a4022'); r(-12, -15, 24, 1, '#b07a4a'); r(-12, -11, 24, 1, '#3a2010'); // the slope
+  const f = Math.round(Math.sin(t * 1.6) > 0.96 ? 1 : 0); // a page stirs now and then
+  r(-11, -21, 22, 7, '#5f2f9e'); r(-10, -22 - f, 10, 7, '#f4ead0'); r(0, -22, 10, 7, '#e8d8b0'); r(-1, -22, 2, 7, '#c9a878');
+  for (const q of [-20, -18]) { r(-8, q - f, 6, 1, '#a08050'); r(2, q, 6, 1, '#a08050'); }
+  r(3, -17, 3, 1, '#ac66f2'); // a little purple crayon
+  if (n) for (let k = 0; k < 4; k++) { const u = (t * 0.4 + k / 4) % 1; ctx.globalAlpha = 1 - u; r(-9 + k * 6 + Math.sin(t * 2 + k) * 2, -24 - u * 16, 1, 1, k % 2 ? '#fff0a0' : '#ffcf4a'); ctx.globalAlpha = 1; }
+  ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; const b = Math.sin(t * 3); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeText('GRIMOIRE', x, y - 28 + b); ctx.fillText('GRIMOIRE', x, y - 28 + b);
+}
 const BLOCK = [
+  { x: GR.x - 11, y: GR.y - 7, w: 22, h: 8 },
   { x: DK.x - 24, y: DK.y - 12, w: 48, h: 12 },
   { x: 0, y: 0, w: PW, h: 18 }, { x: 0, y: PH - 14, w: PW, h: 14 }, { x: 0, y: 0, w: 14, h: PH }, { x: PW - 14, y: 0, w: 14, h: PH },
   { x: 36, y: 50, w: 136, h: 22 }, { x: 176, y: 40, w: 34, h: 30 }, { x: 94, y: 104, w: 44, h: 14 }, { x: 160, y: 98, w: 46, h: 12 },
@@ -287,6 +304,8 @@ export class Hub {
       { id: 'trade', x: TP.x, y: TP.y + 8, r: 22, label: () => `🛒 Trading Post · trade ${CH.words.currency.icon} ${save.scales} ${CH.words.currency.many} for weapons & food` },
       { id: 'hero', x: DOOR.x, y: DOOR.y, r: 18, label: () => `🚪 Go inside the ${HOME[CH.hub.style] || 'house'} · switch hero (playing ${CH.name})` },
     ];
+    scanLore(); this.pages = unread();
+    this.inter.push({ id: 'grimoire', x: GR.x, y: GR.y + 8, r: 20, label: () => `📖 The Grimoire · ${this.pages ? `${this.pages} new page${this.pages > 1 ? 's' : ''} to read` : 'the secret history of the golden ducks'}` });
     this.inter.push({ id: 'deck', x: DK.x, y: DK.y + 8, r: 22, label: () => `🃏 Card Table · ${activeDeck() ? `playing ${deckName()}` : 'build a deck for your runs'}` });
     if (this.event) {
       const id = this.event, h = HOLIDAYS[id], pr = progress(id);
@@ -484,6 +503,8 @@ export class Hub {
         if (await armoury()) applyHeroSprites(CH);
       } else if (id === 'garage') {
         await garage();
+      } else if (id === 'grimoire') {
+        await grimoire(); this.pages = unread();
       } else if (id === 'deck') {
         await deckBuilder();
       } else if (id === 'trade') {
@@ -576,6 +597,7 @@ export class Hub {
     const actors = [
       { y: 96, d: () => spr(ctx, 'armorstand', 253, 96) },
       { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
+      { y: GR.y, d: () => drawLectern(ctx, GR.x, GR.y, t, this.pages) },
       { y: DK.y, d: () => drawCardTable(ctx, DK.x, DK.y, t) },
       ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : [{ y: CART.y, d: () => drawBoard(ctx, t) }]),
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },

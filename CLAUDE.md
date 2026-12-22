@@ -90,6 +90,8 @@ Pushes to main each start a GitHub Pages deploy; pushing again before it finishe
 | `js/puzzles.js` | **Data + logic:** Zelda-style puzzles. Seals (`crack`, `boulder`, rune `bars` + `crystal`s) and boom `barrel`s; `BREAKS` says which skill tag breaks what; skills call `smash(G, x, y, r, tag)` |
 | `js/events.js` | **Data:** in-run `EVENTS` (Bounty, King of the Hill, Duck Stampede, Hell Rift) |
 | `js/meta.js` | **Data:** Armoury `UPGRADES`, `MASTERY`, `HEAT` tiers, `DECREES` (achievements), `settleRun()`, `completion()` (% complete, 7 equal parts), `prestige()` (⭐ max 10: resets Armoury/mastery/tiers/currency, foes tougher; the hero gets +10% dmg/+10 HP per ⭐, a free blue+ card per ⭐ (max 3) at run start, and golden weapons `buyGold`), Dragon Hoard `meltHoard()` (melt all scales for a 🐲 star: +50% scales earned, +5% dmg each, max 10, survives prestige). Buttons in Records; golden weapons in the Armoury |
+| `js/lore.js` | **Data:** the Grimoire: 9 `BOOKS`, 80 pages of verses, each with a hint and the deed that opens it. Read `docs/LORE.md` (the canon and its secrets) before writing one; read them all at `docs/lore.html` |
+| `js/grimoire.js` | The Grimoire's reading stand menu, `progressOf()` (all heroes added together) and `scanLore()` (opens pages; kept in `meta.lore`) |
 | `js/flowers.js` | **Data:** Princess A's `FLOWERS`, how many ducks each needs, and each flower's `wish` (challenge that pays scales). Replanting = garden prestige (`save.gardenStars`) |
 | `js/weapons.js` | **Data:** main `WEAPONS` (minigun, Gatling Gauntlets, Hellhammer, plus Trading Post weapons with `shop: { cost }`): stats, special (I), ultimate (P), unlock rules. Behaviour is in `game.js` (`meleeAttack`, `special`, `ultimate`, `zap`) |
 | `js/shop.js` | **Data:** Armour `SKINS` (colour overrides of the hero's `look`), bought and worn at the armour stand (Armoury, Looks tab) |
@@ -162,6 +164,8 @@ Most changes are edits to one of the **Data** files. Each one has a comment at t
 **Add a puzzle piece.** In `puzzles.js`: a `BREAKS` entry (which skill tags open it), placement in `setupPuzzles`, a `drawPuzzles` case and a `HINTS` line. Skills report hits through `smash()`: `burst` (U), `slam` (K), `skill` (I/O, skill shots, and bullets fired in the 0.8s after), `ult` (P), `boom` (barrels), `hit` (everything else).
 
 **Add a flower.** Append to `FLOWERS` in `flowers.js` with a `wish`.
+
+**Add a lore page.** A `P(...)` in a book in `lore.js` (new event: a `cart()` and a `feast()`). Ids never change. Keep it true to `docs/LORE.md`, and keep it short enough to fit 1280×720 without scrolling.
 
 **Write a hero's story.** Edit `STORY[heroId]` in `story.js`. Speakers: `queen`, `princess`, `princess2`, `casual` (hero). Heroes with no princess hear `princess` lines from the queen.
 
