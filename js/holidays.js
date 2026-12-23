@@ -17,8 +17,8 @@ export const HOLIDAYS = {
     name: 'Merry Duckmas', icon: '🎄', from: [12, 10], to: [12, 31], col: '#e03c32', col2: '#2c9a4a',
     xp: { name: 'Cheer', icon: '🌟' }, cash: { name: 'Candy Canes', icon: '🍬' },
     mode: 'yule', modeName: 'CHRISTMAS LAIR', lair: 'Christmas Lair', won: 'Christmas Is Saved!', fx: 'snow', sub: 'Five rooms, five bosses',
-    merchant: 'Zhür, Agent of the North', label: 'HOLIDAY CART', mini: '#0a2a1a',
-    hi: 'I am Zhür. I bring gifts from the far, far North. Play any mode for 🌟 Cheer and 🍬 Candy Canes. My portal pays double.',
+    merchant: 'Mr Tentacle Face, Agent of the North', label: 'HOLIDAY CART', mini: '#0a2a1a',
+    hi: 'I am Mr Tentacle Face. I bring gifts from the far, far North. Play any mode for 🌟 Cheer and 🍬 Candy Canes. My portal pays double.',
     pass: [
       { cash: 25 }, { ducks: 5 }, { weapon: 'snowcannon' }, { scales: 15 }, { skin: 'santa' },
       { cash: 40 }, { ing: ['steak', 3] }, { weapon: 'ornaments' }, { scales: 25 }, { cash: 60 },

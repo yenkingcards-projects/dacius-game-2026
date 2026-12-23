@@ -19,7 +19,7 @@ The pages players read are in `js/lore.js`; read them all at `docs/lore.html`. T
 - **The end:** the fountain duck quacks, the ducks answer, and the Echo gets the joke. Its small laugh is the first thing that is its own.
 
 ## Left open on purpose
-What the First Champion's name is, and exactly how he is related to Dacius. What the third head decides. Who set the seventh plate. What the question mark on Zhür's list means.
+What the First Champion's name is, and exactly how he is related to Dacius. What the third head decides. Who set the seventh plate. What the question mark on Mr Tentacle Face's list means.
 
 ## Voice
 Verses, 5 to 10 a page, plain words, funny first and then a turn. Each merchant speaks in their own voice. Faith is treated with respect: the lion, the valley and Barnold's prayers are sincere. No em dashes. The first letters of "Two Hands" spell BROTHER.

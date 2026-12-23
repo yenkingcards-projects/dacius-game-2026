@@ -482,7 +482,7 @@ export function buildSprites() {
   for (const [k, [w, h, fn]] of Object.entries(SHOTS)) add(k, w, h, fn, 1, true);
   for (const k of Object.keys(PARTY_FOES)) art(k, k);
   for (const k of Object.keys(VENDORS)) add('vendor_' + k, 30, 46, VENDORS[k], 4); // the other events (partyart.js)
-  add('vendor_christmas', 30, 46, (g, f) => { // Zhür: a hooded Agent of the North. Nobody has seen the rest of his face
+  add('vendor_christmas', 30, 46, (g, f) => { // Mr Tentacle Face: a hooded Agent of the North. Nobody has seen the rest of his face
     P(g, [5, 46, 6, 24, 11, 14, 19, 14, 24, 24, 25, 46], '#8a1418'); P(g, [7, 46, 8, 25, 12, 16, 18, 16, 21, 26, 21, 46], '#b82024'); R(g, 13, 22, 4, 24, '#5a0c12');
     R(g, 5, 42, 20, 4, '#fbf6ea'); R(g, 5, 45, 20, 1, '#c8c0cc'); R(g, 12, 22, 1.4, 20, '#fbf6ea'); R(g, 16.6, 22, 1.4, 20, '#fbf6ea'); R(g, 9, 33, 12, 2, '#1d1420'); R(g, 13.4, 32, 3.4, 4, '#ffd24c');
     P(g, [5, 18, 6, 6, 12, 0, 18, 0, 24, 6, 25, 18, 20, 23, 10, 23], '#8a1418'); P(g, [7, 16, 8, 7, 13, 2, 17, 2, 20, 5, 12, 6, 9, 17], '#d8383a');

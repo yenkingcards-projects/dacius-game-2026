@@ -629,7 +629,7 @@ export const BOOKS = [
       'When you have won it all back, there is one small thing to do before you go. Everybody forgets it. Lean over, and say thank you to it, down the horn.',
       'It will not echo. We tried it. It will just go in.',
     ], 'I am thankful for: my new crayon'),
-    cart('christmas', '🎄', 'The Holiday Cart', 'Zhür, Agent of the North', 'Merry Duckmas (December 10 to 31)', [
+    cart('christmas', '🎄', 'The Holiday Cart', 'Mr Tentacle Face, Agent of the North', 'Merry Duckmas (December 10 to 31)', [
       'You ask of my garden. It is… beneath the snow. I am also, in some measure, beneath the snow. Do not be concerned.',
       'I was there when it went quiet. I was the quiet. No. I was beside it. It is difficult. There are parts of me that arrived later than the others.',
       'The Echo came to the North. It said the bells again. It said the carol again. It leaned close to hear them ring. And it began to snow.',
