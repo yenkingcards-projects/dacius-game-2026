@@ -13,7 +13,7 @@ import { text as itext, drawIcon } from './icons.js';
 import { CARTS as PARTY_CARTS } from './partyart.js';
 import { TAU } from './util.js';
 
-export const CART = { x: 632, y: 224 }, VENDOR = { x: 597, y: 233 }, GATE = { x: 695, y: 224 };
+export const CART = { x: 620, y: 224 }, VENDOR = { x: 585, y: 233 }, GATE = { x: 695, y: 224 };
 
 // What a reward looks like in the menu
 function face(id, r) {

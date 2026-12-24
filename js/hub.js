@@ -78,7 +78,7 @@ function drawStall(ctx, x, y, t) {
   ctx.fillStyle = '#ffe07a'; ctx.font = 'bold 7px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeText('TRADING POST', x, y - 37 + b); itext(ctx, 'TRADING POST', x, y - 37 + b);
 }
 // the card table: build a deck before a run (deck.js)
-const DK = { x: 560, y: 250 };
+const DK = { x: 500, y: 252 }; // keep a hero-wide gap (over 12px) to the merchant, sedan and fountain
 function drawCardTable(ctx, x, y, t) {
   const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
   r(-24, 2, 48, 4, '#0003'); r(-19, -8, 4, 11, '#5a3a20'); r(15, -8, 4, 11, '#5a3a20');
