@@ -13,7 +13,7 @@ import { R, E, P } from './sprites.js';
 import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
 import { furnish } from './interiors.js';
 import { paintLanes } from './lanepaint.js';
-import { textures, tile, vary, bankTiles, veins, drawLava, drawFlames, isWet } from './light.js';
+import { textures, tile, vary, bankTiles, veins, drawLava, drawFlames, isWet, crevice } from './light.js';
 
 export const TS = 16;
 export const LH = 10; // pixels per height level
@@ -166,7 +166,7 @@ export class World {
     this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
     this.ftx = -1; this.fty = -1;
     this.render(mulberry32(seed + 99));
-    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the lane
+    const c = this.canvas.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, this.oy); // paint the lane
     c.fillStyle = '#ffffff10'; c.fillRect(6 * TS, (cy - 3) * TS, 51 * TS, 7 * TS);
     c.strokeStyle = '#ffffff22'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(6 * TS, cy * TS + 8); c.lineTo(57 * TS, cy * TS + 8); c.stroke(); c.restore();
     this.buildMini();
@@ -218,7 +218,7 @@ export class World {
     this.dist = new Uint16Array(W * H); this.fx = new Float32Array(W * H); this.fy = new Float32Array(W * H); this.q = new Int32Array(W * H);
     this.ftx = -1; this.fty = -1;
     this.render(mulberry32(seed + 99));
-    const c = this.canvas.getContext('2d'); c.save(); c.translate(0, this.oy); // paint the river, the lanes and the camp clearings
+    const c = this.canvas.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, this.oy); // paint the river, the lanes and the camp clearings
     paintLanes(this, c, mulberry32(seed + 7)); // grass, dirt roads, the river, mud, puddles and a forest of trees (lanepaint.js)
     for (const q of this.camps) { // trampled grass and a ring of stones
       const big = q.k === 'stone' || q.k === 'storm', rr = big ? 70 : 50;
@@ -495,7 +495,7 @@ export class World {
         // decorations
         if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
       }
-      if (t !== 1) this.castShadow(g, tx, ty, x, y, z);
+      if (t !== 1) { const m = this.taller(tx, ty, z); if (m) g.drawImage(crevice(m), x, y); this.castShadow(g, tx, ty, x, y, z); }
       // ledge edges on plateaus: lit on the sunny sides (north, west), dark on the far one
       if (hgt[i]) {
         if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) { R(g, x, y, TS, 1, '#fff2d0aa'); R(g, x, y + 1, TS, 1, '#fff2d030'); }
@@ -513,6 +513,11 @@ export class World {
     }
     if (!this.lanes) { vary(c, this.seed % 7); if (this.lava.length) { veins(this, g); bankTiles(this, g, this.oy); } }
     for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
+  }
+  // which of the eight neighbours stand taller than this tile, as bits: n e s w ne se sw nw
+  taller(tx, ty, z) {
+    const W = this.w, up = (a, b) => { if (a < 0 || b < 0 || a >= W || b >= this.h) return 0; const j = b * W + a; return !this.st[j] && this.hgt[j] * LH + (this.g[j] === 2 ? 6 : 0) > z + 3 ? 1 : 0; };
+    return up(tx, ty - 1) | (up(tx + 1, ty) << 1) | (up(tx, ty + 1) << 2) | (up(tx - 1, ty) << 3) | (up(tx + 1, ty - 1) << 4) | (up(tx + 1, ty + 1) << 5) | (up(tx - 1, ty + 1) << 6) | (up(tx - 1, ty - 1) << 7);
   }
   // Sun from the top left: everything taller (cliffs, rocks, walls) throws a stepped shadow south and east onto
   // this tile, longer the taller it is. Faint contact shade on the other sides. Shadows can cross two tiles.

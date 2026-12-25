@@ -3,7 +3,7 @@
 // Walls are a forest of round trees; open ground is grass; lanes are dirt roads; the river is shallow water you can
 // wade; mud patches and puddles sit along the trails. Nothing here changes how the map plays.
 import { TAU } from './util.js';
-import { textures, tile, vary } from './light.js';
+import { textures, tile, vary, caustics } from './light.js';
 
 const TS = 16;
 const R = (c, x, y, w, h, f) => { c.fillStyle = f; c.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -114,7 +114,8 @@ export function paintLanes(W, c, rng) {
 export function drawLanesLife(G, ctx, t) {
   const W = G.world, p = G.p, w = W.water; if (!w) return;
   const vx = G.cam.x, vy = G.cam.y, view = 420;
-  // river: light dashes drifting downstream
+  // river: rippling light on its bed, and light dashes drifting downstream
+  { ctx.save(); ctx.beginPath(); const e = 39, X = (s, o) => ctx.lineTo(w.x0 + w.ux * s + w.nx * o, w.y0 + w.uy * s + w.ny * o); X(0, -e); X(w.len, -e); X(w.len, e); X(0, e); ctx.clip(); const x = Math.round(vx - G.vw / 2 - 8), y = Math.round(vy - G.vh / 2 - 8); caustics(ctx, x, y, G.vw + 16, G.vh + 16, t, '#d0f4ff', 0.5, x - t * 6, y + t * 6); ctx.restore(); }
   ctx.fillStyle = '#9ad8ff88';
   const along = (p.x - w.x0) * w.ux + (p.y - w.y0) * w.uy;
   for (let s = Math.max(0, along - view); s < Math.min(w.len, along + view); s += 22) {

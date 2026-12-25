@@ -3,6 +3,7 @@
 // Everything heavy is painted once into small canvases and stamped after that. Nothing here changes how a level plays.
 import { TAU, cv, clamp, mulberry32 } from './util.js';
 import { S } from './sprites.js';
+import Glass from './glass.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rgb = (h) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -124,7 +125,75 @@ export function drawLava(W, ctx, cx, cy, vw, vh, t) {
   ctx.save(); ctx.beginPath(); ctx.rect(X, Y, w, h); ctx.clip(); ctx.translate(X, Y);
   wrap(ctx, F.a, Math.round(a * 16 + t * 5 + Math.sin(t * 0.4) * 6), Math.round(b * 16 + t * 3), w, h);
   wrap(ctx, F.b, Math.round(a * 16 - t * 3), Math.round(b * 16 + t * 2 + Math.sin(t * 0.5) * 4), w, h);
-  ctx.restore();
+  ctx.restore(); mirror(W, ctx, cx, cy, a, b, c, d, t);
+}
+
+// ── caustics ── the net of light that ripples through shallow water. 16 small pictures that loop, tinted to suit.
+const nets = new Map();
+function net(col, k) {
+  k &= 15; const key = col + k; let c = nets.get(key); if (c) return c; if (nets.size > 70) nets.clear(); const q = rgb(col), m = mesh(k); c = cv(128, 128); const g = c.getContext('2d'), d = g.createImageData(128, 128);
+  for (let i = 0; i < 16384; i++) { const o = i * 4; d.data[o] = q[0]; d.data[o + 1] = q[1]; d.data[o + 2] = q[2]; d.data[o + 3] = m[i]; } g.putImageData(d, 0, 0); nets.set(key, c); return c;
+}
+const meshes = []; // light bends into the lines between moving cells: bright where two cells meet, brightest where three do
+function mesh(k) {
+  if (meshes[k]) return meshes[k]; const N = 5, C = 128 / N, pt = [], A = (k / 16) * TAU, rnd = (n) => { const v = Math.sin(n * 91.7) * 4371.3; return v - Math.floor(v); }; for (let i = 0; i < N * N; i++) { const u = rnd(i + 1), v = rnd(i + 40), w = rnd(i + 80) < 0.5 ? 1 : -1; pt.push([0.5 + (u - 0.5) * 0.7 + Math.cos(A * w + u * 9) * 0.24, 0.5 + (v - 0.5) * 0.7 + Math.sin(A * w + v * 9) * 0.24]); }
+  const out = new Uint8Array(16384); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const X = x + Math.sin((y / 128) * TAU * 3 + A) * 2.2, Y = y + Math.sin((x / 128) * TAU * 2 - A) * 2.6, cx = Math.floor(X / C), cy = Math.floor(Y / C); let a = 1e9, b = 1e9, c = 1e9;
+    for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const p = pt[((cy + v + N) % N) * N + ((cx + u + N) % N)], d = Math.hypot((cx + u + p[0]) * C - X, ((cy + v + p[1]) * C - Y) * 1.25); if (d < a) { c = b; b = a; a = d; } else if (d < b) { c = b; b = d; } else if (d < c) c = d; }
+    const e = clamp(1 - (b - a) / 5.5, 0, 1), f = clamp(1 - (c - a) / 13, 0, 1); out[y * 128 + x] = clamp(e * e * 0.72 + f * f * 0.6, 0, 1) * 255; }
+  return (meshes[k] = out);
+}
+export function caustics(ctx, x, y, w, h, t, col, a, wx = x, wy = y) { // fills a box; wx, wy pin it to the ground
+  if (Glass.gear > 2) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = false; const k = (t * 7) % 16, i = k | 0;
+  ctx.globalAlpha = a * (1 - k + i); wrap(ctx, net(col, i), wx, wy, w, h, 128); ctx.globalAlpha = a * (k - i); wrap(ctx, net(col, i + 1), wx, wy, w, h, 128); ctx.restore(); ctx.imageSmoothingEnabled = s;
+}
+
+// ── reflections ── the bank and everyone standing near it, upside down in the lava or bog. Drawn straight after the
+// lava and before the baked map, whose lava holes cut them to shape.
+let under = null; export const mirrored = (fn) => { under = fn; };
+function mirror(W, ctx, cx, cy, x0, y0, x1, y1, t) {
+  const g = wet(W.th), hi = Glass.gear < 3; if (still.matches) t = 0;
+  if (hi) { ctx.save(); ctx.translate(-cx, -cy); ctx.imageSmoothingEnabled = false;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { // the far bank, two pixels at a time, each strip swaying a little
+      const i = y * W.w + x; if (W.g[i] !== 1 || (y > 0 && W.g[i - W.w] === 1)) continue; let n = 1; while (x + n <= x1 && W.g[i + n] === 1 && !(y > 0 && W.g[i + n - W.w] === 1)) n++;
+      const px = x * 16, py = y * 16 + 5; for (let k = 0; k < 13; k++) { ctx.globalAlpha = (g ? 0.62 : 0.3) * (1 - k / 13); const sy = y * 16 - 2 - k * 2 + W.oy; if (sy < 0) break; ctx.drawImage(W.canvas, px, sy, n * 16, 2, px + Math.round(Math.sin(t * 2.4 + k * 0.8 + x) * (0.6 + k * 0.16)), py + k * 2, n * 16, 2); }
+      x += n - 1;
+    }
+    ctx.globalAlpha = 1; if (under) under(ctx, W, t, g ? 0.6 : 0.34); ctx.restore(); }
+  const X = x0 * 16 - cx, Y = y0 * 16 - cy, w = (x1 - x0 + 1) * 16, h = (y1 - y0 + 1) * 16; caustics(ctx, X, Y, w, h, t, g ? '#d8ffb0' : '#ffd070', g ? 0.26 : 0.1, x0 * 16 + t * 3, y0 * 16 + t * 2);
+}
+// one sprite upside down from its feet, swaying with the ripples
+export function flipSprite(ctx, name, x, y, fr = 0, flip = false, scale = 1, up = 0, a = 0.4) {
+  const s = S[name]; if (!s) return; const im = s.f[fr % s.f.length][flip ? 1 : 0], w = s.w * scale, h = s.h * scale; ctx.save(); ctx.globalAlpha = a; ctx.translate(Math.round(x), Math.round(y + up)); ctx.scale(1, -0.86); ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+}
+export function flipCanvas(ctx, src, x, y, ox, oy, a = 0.4) { if (!src || !src.width) return; ctx.save(); ctx.globalAlpha = a; ctx.translate(Math.round(x), Math.round(y)); ctx.scale(1, -0.8); ctx.drawImage(src, -ox, -oy); ctx.restore(); }
+
+// ── skin light ── laid over a sprite once it is drawn: a bright rim where it turns away from us toward the sun (fresnel),
+// a warm glow through thin parts like bills, ears and wings (light passing through skin), and the colour of the ground's
+// own light (lava, bog) along its underside.
+const skins = new Map();
+export function lit(ctx, name, x, y, fr, flip, scale, a, under) {
+  const s = S[name]; if (!s || a <= 0) return; const f = fr % s.f.length, key = name + f + (flip ? 'f' : '') + under; let c = skins.get(key);
+  if (!c || c.src !== s.f[f][flip ? 1 : 0]) { if (skins.size > 500) skins.clear(); c = skin(s.f[f][flip ? 1 : 0], rgb(under)); skins.set(key, c); }
+  const w = s.w * scale, h = s.h * scale, A = ctx.globalAlpha; ctx.globalAlpha = a; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(c, Math.round(x - w / 2), Math.round(y - h), w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = A;
+}
+function skin(src, low) {
+  const W = src.width, H = src.height, c = cv(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0); const im = g.getImageData(0, 0, W, H), p = im.data, on = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) on[i] = p[i * 4 + 3] > 100 && p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2] > 105 ? 1 : 0; // the dark outline doesn't catch light
+  const A = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : on[y * W + x]), air = (x, y) => { for (let k = 0; k < 2; k++) if (A(x, y - k)) return 0; return 1; };
+  const o = g.createImageData(W, H), d = o.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!on[i]) continue; const j = i * 4; let r = 0, v = 0, b = 0;
+    const up = !A(x, y - 1) && air(x, y - 1), le = !A(x - 1, y) && !A(x - 2, y); if (up || le) { const k = up && le ? 0.8 : up ? 0.62 : 0.4; r += 255 * k; v += 236 * k; b += 196 * k; } else if (!A(x - 1, y - 1) || !A(x, y - 2)) { r += 60; v += 50; b += 36; }
+    let n = 0; while (n < 5 && A(x + 1 + n, y + 1 + n)) n++; let m = 0; while (m < 5 && A(x - 1 - m, y - 1 - m)) m++; const thin = 1 - Math.min(1, (n + m) / 5), warm = p[j] > p[j + 2] + 24; if (thin > 0) { const k = thin * (warm ? 0.5 : 0.22); r += 230 * k; v += 84 * k; b += 40 * k; }
+    if (!A(x, y + 1) && !A(x, y + 2)) { r += low[0] * 0.42; v += low[1] * 0.42; b += low[2] * 0.42; } if (!A(x + 1, y) && !A(x + 2, y)) { r += low[0] * 0.2; v += low[1] * 0.2; b += low[2] * 0.22; }
+    const q = 1 - 0.8 * clamp((p[j] * 0.3 + p[j + 1] * 0.59 + p[j + 2] * 0.11 - 90) / 110, 0, 1); d[j] = r * q; d[j + 1] = v * q; d[j + 2] = b * q; d[j + 3] = 255; }
+  g.putImageData(o, 0, 0); const out = cv(W, H); out.getContext('2d').drawImage(c, 0, 0); out.src = src; return out;
+}
+// corners and the feet of walls get less sky (ambient occlusion): one soft 16px stamp for each mix of taller neighbours
+const crev = [];
+export function crevice(m) { // bits: n e s w ne se sw nw
+  if (crev[m]) return crev[m]; const c = cv(16, 16), g = c.getContext('2d'), d = g.createImageData(16, 16), D = [(x, y) => y, (x) => 15 - x, (x, y) => 15 - y, (x) => x, (x, y) => Math.hypot(15 - x, y), (x, y) => Math.hypot(15 - x, 15 - y), (x, y) => Math.hypot(x, 15 - y), (x, y) => Math.hypot(x, y)];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let l = 1; for (let k = 0; k < 8; k++) if (m & (1 << k)) l *= 1 - (k < 4 ? 0.4 : 0.26) * clamp(1 - D[k](x, y) / 13, 0, 1) ** 1.7; const o = (y * 16 + x) * 4; d.data[o] = 10; d.data[o + 1] = 2; d.data[o + 2] = 18; d.data[o + 3] = clamp(1 - l + (l < 0.97 ? BAYER[(y & 3) * 4 + (x & 3)] * 0.035 : 0), 0, 1) * 255; }
+  g.putImageData(d, 0, 0); return (crev[m] = c);
 }
 
 // ── light ──
@@ -144,10 +213,21 @@ const SC = 4; let lm = null, lg = null;
 // How dark it is before any light: 0.5 leaves a colour as painted, less is darker, more is brighter.
 function ambient(G) { const L = G.L; if (L.lanes || L.clash) return '#828079'; if (L.fx) return '#6c6a82'; if (L.arena) return '#5a5876'; return wet(G.world.th) ? '#4a5e62' : '#5e4e66'; }
 const day = (G) => !!(G.L.lanes || G.L.clash);
+const VW = {}; // what the glass sheet (glass.js) needs to know about this frame
+function look(G, W, H, cx, cy, w, h, d) {
+  const L = G.L, g = wet(G.world.th), f = (c) => rgb(c).map((v) => v / 255); VW.lamp = lm; VW.lampK = [W / (w * SC), H / (h * SC)]; VW.cam = [cx, cy]; VW.base = f(ambient(G)); VW.sun = [-0.5, 0.62];
+  VW.fogCol = d ? [0.95, 0.92, 0.75] : L.arena || L.fx ? [0.5, 0.56, 0.95] : g ? [0.55, 0.95, 0.72] : [1, 0.6, 0.42]; VW.fog = d ? 0.35 : L.fx ? 0.4 : L.arena ? 0.6 : g ? 0.75 : 0.7; VW.relief = d ? 0.5 : 0.7; VW.bloom = d ? 0.45 : 0.6; VW.rough = g ? 0.5 : L.arena ? 0.46 : 0.66; return VW;
+}
 function glowMap(W) { // the light every lava tile gives off, painted once at an eighth of the size
   if (W.lmap) return W.lmap; const c = (W.lmap = cv(W.w * 2, W.h * 2)), g = c.getContext('2d'), s = glow(W.th.lava); g.globalCompositeOperation = 'lighter';
   for (const i of W.lava) { const x = (i % W.w) * 2 + 1, y = ((i / W.w) | 0) * 2 + 1; g.globalAlpha = 0.085; g.drawImage(s, x - 9, y - 9, 18, 18);  }
   return c;
+}
+// light thrown up by the pools dances on the banks and walls round them
+let rip = null;
+function ripple(g, Wd, qx, qy, w, h, t) {
+  if (!rip || rip.width !== w || rip.height !== h) rip = cv(w, h); const r = rip.getContext('2d'); r.globalCompositeOperation = 'source-over'; r.globalAlpha = 1; r.fillStyle = '#000'; r.fillRect(0, 0, w, h);
+  r.save(); r.scale(0.5, 0.5); caustics(r, 0, 0, w * 2, h * 2, t * 0.8, wet(Wd.th) ? '#c8ffa0' : '#ffb050', 1, -qx * 2, -qy * 2); r.restore(); r.globalCompositeOperation = 'multiply'; r.imageSmoothingEnabled = true; r.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); g.globalAlpha = 0.34; g.drawImage(rip, 0, 0);
 }
 export function drawLight(G, ctx, cx, cy, W, H, t) {
   const Wd = G.world, p = G.p, w = Math.ceil(W / SC) + 1, h = Math.ceil(H / SC) + 1, d = day(G), qx = -cx / SC, qy = -cy / SC;
@@ -155,7 +235,7 @@ export function drawLight(G, ctx, cx, cy, W, H, t) {
   const g = lg; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = ambient(G); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
   const add = (x, y, r, c, a) => { const X = x / SC + qx, Y = y / SC + qy, R = r / SC; if (a <= 0.01 || X < -R || Y < -R || X > w + R || Y > h + R) return; g.globalAlpha = a > 1 ? 1 : a; g.drawImage(glow(c), X - R, Y - R, R * 2, R * 2); };
   const fl = still.matches ? 1 : 0.94 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.03;
-  if (Wd.lava.length && !Wd.lanes) { g.globalAlpha = still.matches ? 0.9 : 0.86 + Math.sin(t * 1.7) * 0.08; g.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); }
+  if (Wd.lava.length && !Wd.lanes) { g.globalAlpha = still.matches ? 0.9 : 0.86 + Math.sin(t * 1.7) * 0.08; g.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); if (Wd.lavaSeen && Glass.gear < 2 && !still.matches) ripple(g, Wd, qx, qy, w, h, t); }
   const py = p.y - p.zs - 12;
   if (!d) { add(p.x, py, 185, G.rageOn ? '#ff8a5a' : '#ffd9a6', 0.42 * fl); add(p.x, py, 80, '#ffe8c8', 0.18); } else add(p.x, py, 110, '#fff0d0', 0.08);
   if (p.muzzle > 0) { const a = p.aim || 0; add(p.x + Math.cos(a) * 22, py + Math.sin(a) * 18, 95, '#ffc060', 0.55); }
@@ -179,6 +259,7 @@ export function drawLight(G, ctx, cx, cy, W, H, t) {
   n = 0; for (const k of G.pickups) { if (k.k === 'xp') { if (k.v < 3 || n++ > 24) continue; add(k.x, k.y - 4, 22, k.v >= 12 ? '#ff6ad8' : '#8ad0ff', 0.22); } else add(k.x, k.y - 6, 42, k.k === 'duck' ? '#ffd24a' : k.k === 'heart' ? '#ff7a8a' : '#a0ffe0', 0.32); }
   for (const o of G.props) add(o.x, o.y - 12, 66, o.k === 'relic' ? '#ffe28a' : o.k === 'guitar' ? '#b07aff' : o.k === 'cd' ? '#6ab8ff' : '#ffd8a0', o.k === 'relic' ? 0.5 : 0.22);
   for (const e of G.enemies) { if (e.golden) add(e.x, e.y - 14, 90, '#ffd24a', 0.5); else if (e.boss) add(e.x, e.y - 40, e.arena ? 120 : 150, e.enraged ? '#ff6a3a' : '#ffd0b0', e.arena ? 0.12 : 0.26); else if (e.elite) add(e.x, e.y - 10, 44, '#c89aff', 0.26); else if (e.burnT > 0) add(e.x, e.y - 8, 34, '#ff8a3a', 0.3); }
+  Glass.view = look(G, W, H, cx, cy, w, h, d);
   const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(lm, cx, cy, w * SC, h * SC);
   // heat haze over the lava and a glow round everything bright
   ctx.globalCompositeOperation = 'lighter';
@@ -193,10 +274,16 @@ export function drawLight(G, ctx, cx, cy, W, H, t) {
 
 // ── cast shadows ── the sprite's own outline, laid over on the ground away from the sun (upper left)
 const SX = 0.72, SY = 0.36;
-function dark(name, fr, flip) { const s = S[name]; if (!s) return null; const k = (fr % s.f.length) * 2 + (flip ? 1 : 0), a = (s.sf ||= []); if (a[k]) return a[k]; const src = s.f[k >> 1][k & 1], c = cv(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0a0412'; g.fillRect(0, 0, c.width, c.height); return (a[k] = c); }
+function dark(name, fr, flip) { const s = S[name]; if (!s) return null; const k = (fr % s.f.length) * 2 + (flip ? 1 : 0), a = (s.sf ||= []); if (a[k]) return a[k]; const src = s.f[k >> 1][k & 1], c = cv(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0a0412'; g.fillRect(0, 0, c.width, c.height); return (a[k] = soften(c, s.h / src.height)); }
+// crisp where the feet touch the ground, softer the further the shadow falls
+function soften(c, k) {
+  const W = c.width, H = c.height, P = 3, o = cv(W + P * 2, H + P), g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, P, P); const im = g.getImageData(0, 0, o.width, o.height), a = im.data, w = o.width, h = o.height, s = new Float32Array(w * h); for (let i = 0; i < s.length; i++) s[i] = a[i * 4 + 3];
+  for (let y = 0; y < h; y++) { const r = Math.min(3, ((h - 1 - y) * k) / 9), R = Math.ceil(r); for (let x = 0; x < w; x++) { let q = 0, n = 0; for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const e = clamp(r + 0.6 - Math.hypot(u, v), 0, 1); if (!e) continue; n += e; const X = x + u, Y = y + v; if (X >= 0 && Y >= 0 && X < w && Y < h) q += s[Y * w + X] * e; } const i = (y * w + x) * 4; a[i] = 10; a[i + 1] = 4; a[i + 2] = 18; a[i + 3] = q / n; } }
+  g.putImageData(im, 0, 0); const f = cv(w, h); f.getContext('2d').drawImage(o, 0, 0); f.pad = P; return f;
+}
 export function castSprite(ctx, name, x, y, fr = 0, flip = false, scale = 1, up = 0, a = 0.42) {
-  const c = dark(name, fr, flip); if (!c) return false; const s = S[name], w = s.w * scale, h = s.h * scale;
-  ctx.save(); ctx.globalAlpha = a; ctx.transform(1, 0, -SX, -SY, Math.round(x + up * SX), Math.round(y + up * SY) - 1); ctx.drawImage(c, -w / 2, -h, w, h); ctx.restore(); return true;
+  const c = dark(name, fr, flip); if (!c) return false; const s = S[name], z = (s.w * scale) / (c.width - c.pad * 2), w = c.width * z, h = c.height * z, sm = ctx.imageSmoothingEnabled;
+  ctx.save(); ctx.globalAlpha = a; ctx.transform(1, 0, -SX, -SY, Math.round(x + up * SX), Math.round(y + up * SY) - 1); ctx.imageSmoothingEnabled = true; ctx.drawImage(c, -w / 2, -h, w, h); ctx.restore(); ctx.imageSmoothingEnabled = sm; return true;
 }
 let sil = null;
 export function castCanvas(ctx, src, x, y, ox, oy, a = 0.42) { // for the big puppets: last frame's drawing, in one colour
@@ -258,10 +345,6 @@ export function drawFlames(W, ctx, cx, cy, vw, vh, t) {
     const e = (t * 0.9 + x * 0.13) % 1; ctx.globalAlpha = 1 - e; ctx.fillStyle = '#ffb04a'; ctx.fillRect(Math.round(x + Math.sin(e * 7 + x) * 3), Math.round(y - 8 - e * 18), 1, 1); ctx.globalAlpha = 1; }
 }
 
-// ── pace ── if frames come slowly, drop the mist and halos. If that did not help (a phone held at 30 a second to save
-// battery), put them back and leave it.
-export const pace = { q: 2, last: 0, sum: 0, n: 0, was: 0, done: false };
-export function tick(now) {
-  const P = pace, d = now - P.last; P.last = now; if (P.done || d > 250 || d <= 0) return; P.sum += d; if (++P.n < 150) return; const a = P.sum / P.n; P.sum = P.n = 0;
-  if (P.was) { if (a > P.was * 0.88) { P.q = 2; P.done = true; } else P.was = 0; return; } if (a > 23 && P.q > 0) { P.was = a; P.q = 0; }
-}
+// ── pace ── the slow-phone gears live in glass.js; the last one also drops the mist and halos here
+export const pace = { get q() { return Glass.gear > 2 ? 0 : 2; } };
+export const noiseMap = () => noise();

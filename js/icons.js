@@ -8,6 +8,7 @@
 // or '=🔥' to reuse another icon, '=🔥 r>b o>c' to reuse it with palette letters swapped.
 // Missing one? It falls back to a "?" tile and shows up in __icons() in the console.
 import { cv } from './util.js';
+import { lift } from './glass.js';
 
 const PAL = { k: '#1d1420', K: '#3c3446', g: '#6f6b80', G: '#a9abc0', w: '#fbf6ea', W: '#d5cdc4',
   r: '#e03c32', R: '#93202c', o: '#f5852a', O: '#b54c1a', y: '#ffd24c', Y: '#cf9022', v: '#ffeeb0',
@@ -420,7 +421,8 @@ export function watchIcons(root = document.body) {
 }
 
 // ── canvas text with icons in it (a drop-in for ctx.fillText) ──
-export function text(ctx, s, x, y) {
+export function text(ctx, s, x, y) { const o = lift(ctx); if (!o) return write(ctx, s, x, y); write(o, s, x, y); o.restore(); }
+function write(ctx, s, x, y) {
   if (typeof s !== 'string' || !has(s)) return ctx.fillText(s, x, y);
   const px = parseFloat(/([\d.]+)px/.exec(ctx.font)[1]), sz = Math.max(9, Math.round(px * 1.25)), parts = [];
   let at = 0, w = 0;

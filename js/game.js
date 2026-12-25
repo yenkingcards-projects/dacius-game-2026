@@ -1,5 +1,6 @@
 // The run: 3 levels (4:30 kill-quota, 4:30 kill-quota, 10 min boss), cards, rage, ducks, Scorchmaw.
 import { drawFronts } from './houses.js';
+import Glass, { over } from './glass.js';
 import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
 import { World, TS, LH } from './world.js';
@@ -2270,8 +2271,25 @@ export class Game {
   }
 
   // ───────── draw ─────────
+  // Upside-down copies of whoever stands beside lava, bog, river or on polished slabs.
+  flipOne(ctx, e, a) {
+    const p = this.p, t = this.time; if (e === p) { if (!(p.car > 0)) Lt.flipSprite(ctx, 'hero', p.x, p.y - p.zs, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, this.target || this.mAim !== null ? Math.cos(p.aim) < 0 : p.face < 0, 1, p.hop || 0, a); return; }
+    if (e.pup && e.pup.out) return Lt.flipCanvas(ctx, e.pup.out, e.x, e.y + (e.fly || 0) + (e.z || 0), e.pup.ox, e.pup.oy, a);
+    if (e.boss || e.prop || e.shadow || e.champ || e.jg || e.rift || !e.spr || !S[e.spr]) return;
+    Lt.flipSprite(ctx, e.golden ? 'golden' : e.spr, e.x, e.y - (e.zs || 0), Math.floor(t * (e.fly ? 10 : 6) + e.id) % 2, p.x < e.x, e.golden ? 1 : e.scale, e.fly || 0, a);
+  }
+  drawMirror(ctx, Wd, t, a, vis) { // in the lava: the baked map laid over next leaves only what falls on it
+    const near = (x, y) => { for (const [u, v] of [[0, 8], [0, 26], [-14, 16], [14, 16]]) { const i = Wd.idx(x + u, y + v); if (i >= 0 && Wd.g[i] === 1) return true; } return false; }; let n = 0;
+    for (const e of this.enemies) if (n < 40 && vis(e.x, e.y, 30) && (e.boss || near(e.x, e.y))) { n++; this.flipOne(ctx, e, a); } if (near(this.p.x, this.p.y)) this.flipOne(ctx, this.p, a);
+  }
+  drawPolish(ctx, vis) { // on polished slabs, and in the river of Lane Siege
+    if (Lt.pace.q < 1) return; const Wd = this.world, w = Wd.water, k = this.L.arena ? 0.2 : 0.15; let n = 0; if (this.L.clash) return;
+    const on = (e) => { if (w) { const u = (e.x - w.x0) * w.ux + (e.y - w.y0) * w.uy; return u > 0 && u < w.len && Math.abs((e.x - w.x0) * w.nx + (e.y + 4 - w.y0) * w.ny) < w.half - 4 ? 0.4 : 0; } const i = Wd.idx(e.x, e.y + 7); return i >= 0 && Wd.g[i] === 3 && Wd.idx(e.x, e.y) >= 0 ? k : 0; };
+    for (const e of this.enemies) { if (n > 40) break; if (!vis(e.x, e.y, 30)) continue; const a = on(e); if (a) { n++; this.flipOne(ctx, e, a); } } const a = on(this.p); if (a) this.flipOne(ctx, this.p, a);
+  }
   // Everything with a world position is drawn at (x, y - z) where z is its terrain height in px.
   draw(ctx, W, H) {
+    Glass.flat = !!this.cut;
     if (!this.world) { ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, W, H); return; }
     const p = this.p, Wd = this.world;
     this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
@@ -2280,9 +2298,9 @@ export class Game {
     const cx = Math.round(this.cam.x - W / 2 + sx), cy = Math.round(this.cam.y - H / 2 + sy);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + H + m + 40;
     const zt = (x, y) => Wd.hAt(x, y) * LH;
-    Wd.draw(ctx, cx, cy, W, H);
-    ctx.save(); ctx.translate(-cx, -cy);
-    Lt.tick(performance.now()); Wd.drawFx(ctx, cx, cy, W, H);
+    Lt.mirrored((c, w, tt, a) => this.drawMirror(c, w, tt, a, vis)); Wd.draw(ctx, cx, cy, W, H);
+    ctx.save(); ctx.translate(-cx, -cy); this.drawPolish(ctx, vis);
+    Wd.drawFx(ctx, cx, cy, W, H);
     const t = this.time;
     // telegraphs
     ctx.globalAlpha = 0.25 + Math.sin(t * 20) * 0.1;
@@ -2438,16 +2456,7 @@ export class Game {
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
     if (this.ultFx && HULT[this.ultFx.k] && HULT[this.ultFx.k].draw) HULT[this.ultFx.k].draw(this, ctx, this.ultFx, t);
     if ((this.shieldHp > 0 && this.shieldT > this.time) || this.zoomT > this.time) drawShield(this, ctx, t);
-    for (const T of this.texts) {
-      if (T.life <= 0) continue;
-      ctx.globalAlpha = Math.min(1, T.life * 3);
-      if (T.big) ctx.font = 'bold 13px Rubik, sans-serif';
-      const y = T.y - (T.z || 0), age = (T.l0 || 1) - T.life, sc = age < 0.12 ? 1.6 - age * 5 : 1; // pops in big, then settles
-      if (sc !== 1) { ctx.save(); ctx.translate(T.x, y); ctx.scale(sc, sc); ctx.fillStyle = '#000'; itext(ctx, T.s, 1, 1); ctx.fillStyle = T.c; itext(ctx, T.s, 0, 0); ctx.restore(); }
-      else { ctx.fillStyle = '#000'; itext(ctx, T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; itext(ctx, T.s, T.x, y); }
-      if (T.big) ctx.font = 'bold 9px Rubik, sans-serif';
-    }
-    ctx.globalAlpha = 1;
+    { const oc = this.cut ? ctx : over(ctx, W, H); this.drawTexts(oc, cx, cy, oc !== ctx); }
     if (ev) { drawEventTop(this, ctx, t); const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t, ev.type === 'bounty'); }
     ctx.restore();
     if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
@@ -2458,6 +2467,7 @@ export class Game {
     if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurtFlash * 0.35})`; ctx.fillRect(0, 0, W, H); }
     ctx.drawImage(getVignette(), 0, 0, W, H);
     if (p.hp < p.maxHp * 0.3) { ctx.globalAlpha = 0.4 + Math.sin(t * 6) * 0.2; ctx.drawImage(getVignette(), 0, 0, W, H); ctx.globalAlpha = 1; }
+    const page = ctx; if (!this.cut) ctx = over(ctx, W, H); // the map, arrows and scores stay crisp above the lighting
     // off-screen arrows
     const arrow = (tx, ty, col, label) => {
       if (vis(tx, ty, -10)) return;
@@ -2474,7 +2484,21 @@ export class Game {
     const C = this.clash; if (C) { if (this.time - C.home.hitT < 1) arrow(C.home.x, C.home.y, '#5aff7a', '🏠'); else if (!C.core.dead) arrow(C.core.x, C.core.y, '#ff5a3a', '🏰'); drawClashHud(this, ctx, W, H); }
     const LS = this.lanes; if (LS) { if (this.time - LS.home.hitT < 1) arrow(LS.home.x, LS.home.y, '#5aff7a', '🏠'); drawLanesHud(this, ctx, W, H); }
     this.drawMinimap(ctx, W, H);
-    if (this.cut) this.cut.draw(ctx, W, H);
+    if (this.cut) this.cut.draw(page, W, H);
+  }
+  drawTexts(ctx, cx, cy, own) { // damage numbers and call-outs
+    if (own) { ctx.save(); ctx.translate(-cx, -cy); } ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
+    for (const T of this.texts) {
+      if (T.life <= 0) continue;
+      ctx.globalAlpha = Math.min(1, T.life * 3);
+      if (T.big) ctx.font = 'bold 13px Rubik, sans-serif';
+      const y = T.y - (T.z || 0), age = (T.l0 || 1) - T.life, sc = age < 0.12 ? 1.6 - age * 5 : 1; // pops in big, then settles
+      if (sc !== 1) { ctx.save(); ctx.translate(T.x, y); ctx.scale(sc, sc); ctx.fillStyle = '#000'; itext(ctx, T.s, 1, 1); ctx.fillStyle = T.c; itext(ctx, T.s, 0, 0); ctx.restore(); }
+      else { ctx.fillStyle = '#000'; itext(ctx, T.s, T.x + 1, y + 1); ctx.fillStyle = T.c; itext(ctx, T.s, T.x, y); }
+      if (T.big) ctx.font = 'bold 9px Rubik, sans-serif';
+    }
+    ctx.globalAlpha = 1;
+    if (own) ctx.restore();
   }
   drawMinimap(ctx, W, H) {
     if (this.hideMap && !this.cut) drawCalm(this, ctx, W - 30, isTouch ? 64 : 54);
@@ -2540,7 +2564,7 @@ export class Game {
     const moving = input.mx || input.my, hy = y - p.hop;
     if (this.power === 'prayer' && this.rageOn) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,170,0.25)'; ctx.beginPath(); ctx.arc(p.x, hy - 16, 26, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, hy - 40, 7, 2.5, 0, 0, TAU); ctx.stroke(); }
     const bf = p.spin > 0 ? Math.floor(p.spin * 30) % 2 === 0 : flip, fl = p.dashT > 0 || !!p.mv;
-    const body = () => spr(ctx, 'hero', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, bf, fl);
+    const body = () => { spr(ctx, 'hero', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, bf, fl); Lt.lit(ctx, 'hero', p.x, hy + 1, moving ? Math.floor(p.walk) % 2 : 0, bf, 1, fl ? 0 : 0.6, this.world.th.lava); };
     if (this.mAim !== null && this.wpn.kind !== 'gun') { // where your next swing will land
       ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, hy - 4, 30, p.aim - 0.6, p.aim + 0.6); ctx.stroke();
     }
@@ -2726,7 +2750,7 @@ export class Game {
       }
       if (e.elite) { ctx.strokeStyle = `hsl(${(t * 200) % 360},100%,60%)`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(e.x, y, e.r + 3, (e.r + 3) * 0.45, 0, 0, TAU); ctx.stroke(); }
       const frz = e.frz > t0;
-      spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale);
+      spr(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.flash > 0 || (e.wind > 0 && Math.floor(t0 * 16) % 2 === 0), e.scale); if (this.enemies.length < 120) Lt.lit(ctx, e.spr, e.x, y - e.fly + bob, frz ? 0 : fr, flip, e.scale, e.flash > 0 ? 0 : 0.38, this.world.th.lava);
       if (frz) { ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; itext(ctx, e.hacked > t0 ? '💻' : '💫', e.x, y - e.fly - S[e.spr].h * e.scale - 2); }
       if (e.trait) drawTrait(this, ctx, e, y, y - e.fly - S[e.spr].h * e.scale);
       if (e.bounty) drawBountyMark(ctx, e, y, y - e.fly - S[e.spr].h * e.scale, t);
