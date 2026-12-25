@@ -11,6 +11,7 @@ import { arenaRun, ET, BOSSES as BASE_BOSSES, MODES, VARIANTS, tierName } from '
 import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
+import * as Lt from './light.js';
 import { placeEgg, drawEgg, hitEgg } from './eggs.js';
 import { rollTreasure, takeTreasure, clearTreasure, treasureVuln, treasureSoak, updateTreasure, drawTreasureFx, drawTreasureProp } from './treasures.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
@@ -271,7 +272,7 @@ export class Game {
     this.finish('win');
   }
   setupLevel(i) {
-    this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
+    this.levelIdx = i; this.L = this.levels[i]; this.t = 0; Lt.resetFx();
     if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
     clearTreasure(this);
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
@@ -2236,7 +2237,7 @@ export class Game {
     }
   }
   burst(x, y, n, color, spd, life) { this.spark(x, y, n, color, spd, life, 3, true, 60); }
-  ring(x, y, r, c) { this.rings.push({ x, y, r, c, t: 0, z: this.zHint ?? this.world.hAt(x, y) * LH }); }
+  ring(x, y, r, c) { const z = this.zHint ?? this.world.hAt(x, y) * LH; this.rings.push({ x, y, r, c, t: 0, z }); Lt.boom(this, x, y, r, c, z); }
   // The objective compass: a ring round the hero with a fat arrow and the distance, so you never hunt the screen edges.
   // Close by, it lets go of the hero and bounces over the target instead.
   drawCompass(ctx, tx, ty, icon, t, marked) { // marked: the target wears its own tag, so no arrow over it up close
@@ -2281,7 +2282,7 @@ export class Game {
     const zt = (x, y) => Wd.hAt(x, y) * LH;
     Wd.draw(ctx, cx, cy, W, H);
     ctx.save(); ctx.translate(-cx, -cy);
-    Wd.drawFx(ctx);
+    Lt.tick(performance.now()); Wd.drawFx(ctx, cx, cy, W, H);
     const t = this.time;
     // telegraphs
     ctx.globalAlpha = 0.25 + Math.sin(t * 20) * 0.1;
@@ -2377,17 +2378,17 @@ export class Game {
     if (this.hk.draw) { ctx.save(); this.run('draw', ctx); ctx.restore(); }
     drawPuzzles(this, ctx, vis); drawShrine(this, ctx, vis); drawExplore(this, ctx, vis);
     // shadows
-    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath();
-    const dl = this.dl; dl.length = 0;
+    const dl = this.dl; dl.length = 0; const py = p.y - p.zs, few = this.enemies.length < 90;
     for (const e of this.enemies) {
       if (!vis(e.x, e.y, e.boss ? 120 : 40)) continue;
       dl.push(e);
-      const rx = e.arena ? e.r * 1.7 : e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); ctx.moveTo(e.x + rx, ey); ctx.ellipse(e.x, ey, rx, rx * 0.4, 0, 0, TAU);
+      const rx = e.arena ? e.r * 1.7 : e.boss ? 40 : e.r * 1.1, ey = e.boss ? e.y : e.y - (e.zs || 0); Lt.softBlob(ctx, e.x, ey, rx, rx * 0.42, e.boss ? 0.62 : 0.55);
+      if (e.arena && e.pup) Lt.castCanvas(ctx, e.pup.out, e.x + (e.z + (e.fly || 0)) * 0.7, ey + (e.z + (e.fly || 0)) * 0.35, e.pup.ox, e.pup.oy);
+      else if (few && !e.boss && !e.prop && !e.shadow && !e.champ && !e.jg && !e.rift && e.spr) Lt.castSprite(ctx, e.golden ? 'golden' : e.spr, e.x, ey, Math.floor(t * (e.fly ? 10 : 6) + e.id) % 2, p.x < e.x, e.golden ? 1 : e.scale, e.fly || 0);
     }
-    const py = p.y - p.zs;
-    ctx.moveTo(p.x + 8, py); ctx.ellipse(p.x, py, p.car > 0 ? 17 : 8, p.car > 0 ? 4 : 3, 0, 0, TAU);
-    if (this.shadow) { const s = this.shadow; ctx.moveTo(s.x + 70, s.y); ctx.ellipse(s.x, s.y, 70, 26, 0, 0, TAU); }
-    ctx.fill();
+    Lt.softBlob(ctx, p.x, py, p.car > 0 ? 17 : 9, p.car > 0 ? 5 : 4, 0.6);
+    if (!(p.car > 0) && !(p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0)) Lt.castSprite(ctx, 'hero', p.x, py, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, this.target || this.mAim !== null ? Math.cos(p.aim) < 0 : p.face < 0, 1, p.hop || 0);
+    if (this.shadow) { const s = this.shadow; Lt.softBlob(ctx, s.x, s.y, 70, 26, 0.6); }
     // player ring
     ctx.strokeStyle = this.rageOn ? 'rgba(255,90,30,0.9)' : p.lv > 0 ? 'rgba(255,220,90,0.85)' : 'rgba(110,255,90,0.7)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(p.x, py, 11, 5, 0, 0, TAU); ctx.stroke();
@@ -2399,6 +2400,8 @@ export class Game {
       else this.drawEnemy(ctx, o, t);
     }
     Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t)), cx, cy, W, H); this._rt = t;
+    if (this.L.lanes || this.L.clash) Lt.clouds(ctx, cx, cy, W, H, t);
+    Lt.drawLight(this, ctx, cx, cy, W, H, t);
     for (const b of this.bullets) if (b.look) spr(ctx, 'b_' + b.look, b.x, b.y - b.z + 4, 0, b.vx < 0);
     ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center';
     for (const wk of this.walkers) { ctx.globalAlpha = Math.min(1, wk.t); spr(ctx, wk.spr, wk.x, wk.y - zt(wk.x, wk.y), Math.floor(t * 6) % 2, wk.vx < 0, false, wk.sc); ctx.fillStyle = '#ff9ad0'; itext(ctx, '♥', wk.x, wk.y - zt(wk.x, wk.y) - 26 + Math.sin(t * 5) * 2); }
@@ -2406,6 +2409,7 @@ export class Game {
     for (const al of this.allies) { const a = t * 1.8 + al.a; spr(ctx, 'friend', p.x + Math.cos(a) * 46, py + Math.sin(a) * 30, Math.floor(t * 8) % 2, Math.cos(a + 1.57) < 0); }
     // orbit ducks
     for (const o of this.orbs) spr(ctx, 'orbit', o.x, o.y - p.zs - 2, 0, o.f);
+    Lt.drawBooms(ctx, t);
     // additive projectiles
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = this.infinite ? '#ff9ad0' : '#ffd25a'; ctx.lineWidth = 2; ctx.beginPath();
@@ -2447,6 +2451,7 @@ export class Game {
     if (ev) { drawEventTop(this, ctx, t); const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t, ev.type === 'bounty'); }
     ctx.restore();
     if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
+    Lt.drawAir(this, ctx, cx, cy, W, H, t);
     // screen overlays
     if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${0.1 + Math.sin(t * 10) * 0.04})`; ctx.fillRect(0, 0, W, H); }

@@ -3,6 +3,7 @@
 import { save, meta, persistMeta, peekProfile } from './save.js';
 import { ORDER } from './characters.js';
 import { rand, TAU } from './util.js';
+import { glow } from './light.js';
 
 export const TITLES = [
   { at: 0, id: 'ember', name: 'Ember', bg: ['#1a0604', '#5a1404'], p: ['#ff6a1a', '#ffcf4a'], glow: '#ff4a00', logo: '#ffcf3a', shade: '#7a1a00', move: 'up' },
@@ -65,6 +66,17 @@ export class TitleFx {
     const { W, H } = this, T = this.T, t = this.t;
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1]);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = 'lighter';
+    // slow drifting haze, then a fire-bright horizon behind two jagged ridges
+    for (let k = 0; k < 7; k++) { const x = ((k * 0.37 + t * (0.006 + k * 0.0012)) % 1.4 - 0.2) * W, y = H * (0.25 + (k % 3) * 0.2) + Math.sin(t * 0.3 + k) * 14, r = H * (0.5 + (k % 4) * 0.12); c.globalAlpha = 0.09; c.drawImage(glow(T.glow), x - r * 1.5, y - r * 0.6, r * 3, r * 1.2); }
+    for (let k = 0; k < 4; k++) { const f = 0.3 + 0.06 * Math.sin(t * (1.7 + k * 0.6) + k * 2), x = W * (0.12 + k * 0.26), r = H * 0.62; c.globalAlpha = f; c.drawImage(glow(k % 2 ? T.p[1] : T.glow), x - r * 1.3, H * 0.92 - r * 0.7, r * 2.6, r * 1.4); }
+    c.restore();
+    for (let q = 0; q < 2; q++) { // the ridges: far one lit, near one black
+      const at = (x) => H * (0.83 + q * 0.08) - Math.abs(Math.sin(x * (0.021 - q * 0.006) + q * 4)) * H * 0.1 - Math.abs(Math.sin(x * 0.057 + q)) * H * 0.045;
+      c.fillStyle = T.bg[0]; c.globalAlpha = q ? 1 : 0.72; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, Math.round(at(x))); c.lineTo(W + 6, H); c.fill();
+      c.globalAlpha = q ? 0.5 : 0.28; c.fillStyle = T.glow; for (let x = 0; x < W; x += 3) c.fillRect(x, Math.round(at(x)), 3, 1);
+    }
+    c.globalAlpha = 1;
     if (T.bands) { // aurora ribbons
       c.globalCompositeOperation = 'lighter';
       T.bands.forEach((col, k) => { c.globalAlpha = 0.12; c.fillStyle = col; for (let x = 0; x < W; x += 4) { const y = H * (0.22 + k * 0.12) + Math.sin(x * 0.012 + t * 0.6 + k * 2) * 22; c.fillRect(x, y, 4, 40 + Math.sin(x * 0.03 + t) * 14); } });
@@ -80,6 +92,7 @@ export class TitleFx {
       c.fillStyle = e.s > 2 ? T.p[1] : T.p[0];
       if (tw) c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + e.w * 5);
       c.fillRect(e.x, e.y, e.s, e.s);
+      if (e.s > 1.9) { const al = c.globalAlpha, r = e.s * 5; c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * 0.4; c.drawImage(glow(T.glow), e.x + e.s / 2 - r, e.y + e.s / 2 - r, r * 2, r * 2); c.globalAlpha = al; c.globalCompositeOperation = 'source-over'; }
     }
     c.globalAlpha = 1;
   }

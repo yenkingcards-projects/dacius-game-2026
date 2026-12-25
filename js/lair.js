@@ -230,7 +230,7 @@ function paint(c, W, carpet) {
   const r = (x, y, w, h, k) => { c.fillStyle = k; c.fillRect(x, y, w, h); }, x1 = W.gate[0] * TS + 5 * TS, y = W.cy - 22;
   r(3 * TS, y, x1 - 3 * TS, 44, '#0003'); r(3 * TS, y + 2, x1 - 3 * TS, 40, carpet); r(3 * TS, y + 5, x1 - 3 * TS, 2, '#ffffff88'); r(3 * TS, y + 37, x1 - 3 * TS, 2, '#ffffff88');
   for (let x = 3 * TS + 10; x < x1 - 10; x += 34) { r(x + 6, y + 18, 2, 8, '#ffffff66'); r(x + 3, y + 21, 8, 2, '#ffffff66'); r(x + 4, y + 19, 6, 6, '#ffffff33'); }
-  for (let i = 0; i < 70; i++) { const s = (n) => ((Math.sin(i * 12.9 + n) * 43758.5) % 1 + 1) % 1, x = s(1) * W.pw, q = s(2) * W.ph; if (W.g[W.idx(x, q)] === 2) continue; c.globalAlpha = 0.55; E(c, x, q, 5 + s(3) * 9, 3 + s(4) * 4, '#f4faff'); c.globalAlpha = 1; }
+  for (let i = 0; i < 70; i++) { const s = (n) => ((Math.sin(i * 12.9 + n) * 43758.5) % 1 + 1) % 1, x = s(1) * W.pw, q = s(2) * W.ph; if (W.g[W.idx(x, q)] === 2) continue; const rx = 5 + s(3) * 9, ry = 3 + s(4) * 3; E(c, x + 2, q + 2, rx + 1, ry, '#0a10283a'); for (let k = 0; k < 4; k++) E(c, x + (s(5 + k) - 0.5) * rx, q + (s(9 + k) - 0.5) * ry, rx * 0.7, ry * 0.75, '#a9bfe0'); for (let k = 0; k < 4; k++) E(c, x - 1 + (s(5 + k) - 0.5) * rx, q - 1.5 + (s(9 + k) - 0.5) * ry, rx * 0.62, ry * 0.62, '#eef5ff'); R(c, x - rx * 0.3, q - ry * 0.5, 2, 1, '#ffffff'); }
   for (let x = 4 * TS; x < 37 * TS; x += 3) { const k = (x / TS) % 6 / 6, yy = 8 * TS + 2 + Math.sin(k * Math.PI) * 10; r(x, yy, 4, 4, x % 2 ? '#2c7d3e' : '#3fa457'); if (Math.round(x / 3) % 5 === 0) r(x, yy + 3, 3, 3, XMAS[Math.round(x / 15) % 4]); }
 }
 

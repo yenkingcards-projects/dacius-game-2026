@@ -13,6 +13,7 @@ import { R, E, P } from './sprites.js';
 import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
 import { furnish } from './interiors.js';
 import { paintLanes } from './lanepaint.js';
+import { textures, tile, vary, bankTiles, veins, drawLava, drawFlames, isWet } from './light.js';
 
 export const TS = 16;
 export const LH = 10; // pixels per height level
@@ -453,6 +454,7 @@ export class World {
     g.fillStyle = th.bg; g.fillRect(0, 0, c.width, c.height);
     g.translate(0, LH * 2); // room for raised tiles on the top row
     this.oy = LH * 2;
+    const tex = textures(th); this.flames = []; this.shrooms = []; this.lmap = null; // light.js
     const zOf = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? 0 : hgt[ty * W + tx] * LH);
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
       const i = ty * W + tx, t = this.g[i], z = hgt[i] * LH, x = tx * TS, y = ty * TS - z;
@@ -468,13 +470,13 @@ export class World {
           if (fh > 0) { R(g, x, y + 10, TS, fh, th.brick[1]); R(g, x, y + 12, TS, 1, th.brick[2]); R(g, x + 7, y + 10, 1, 2, th.brick[2]); R(g, x + 2, y + 12, 1, 3, th.brick[2]); R(g, x + 12, y + 12, 1, 3, th.brick[2]); R(g, x, y + 9 + fh, TS, 1, th.brick[2]); }
           continue;
         }
-        R(g, x, y - 6, TS, TS, th.rock[0]);
-        for (let k = 0; k < 3; k++) R(g, x + ((rng() * 14) | 0), y - 6 + ((rng() * 14) | 0), 2, 1, th.rock[1]);
+        tile(g, tex.rock, x, y - 6, x, y - 6, TS, TS);
         if (hgt[i]) R(g, x, y - 6, TS, TS, `rgba(255,230,200,${0.05 * hgt[i]})`);
-        if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff22');
+        if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff38');
+        if (!this.solid(tx - 1, ty)) R(g, x, y - 6, 1, TS, '#ffffff22'); if (!this.solid(tx + 1, ty)) R(g, x + TS - 1, y - 6, 1, TS, '#00000050');
         if (fh > 0) {
-          R(g, x, y + 10, TS, fh, th.rock[1]); R(g, x, y + 9 + fh, TS, 1, th.rock[2]);
-          if (rng() < 0.5) R(g, x + ((rng() * 14) | 0), y + 11, 1, Math.max(2, fh - 2), th.rock[2]);
+          tile(g, tex.rock, x, y + 10, x + 90, y + 10, TS, fh); R(g, x, y + 10, TS, fh, '#0a041070'); R(g, x, y + 9, TS, 1, '#fff2d055'); R(g, x, y + 9 + fh, TS, 1, th.rock[2]);
+          for (let k = 0; k < fh; k += 2) R(g, x, y + 10 + k, TS, 2, `rgba(0,0,0,${(0.3 * k / fh).toFixed(2)})`);
         }
         continue;
       }
@@ -482,22 +484,14 @@ export class World {
       if (t === 3) {
         R(g, x, y, TS, TS, th.floor[(tx + ty) % 2]);
         R(g, x, y, TS, 1, th.floor[2]); R(g, x, y, 1, TS, th.floor[2]);
-        if (rng() < 0.25) R(g, x + 3 + ((rng() * 9) | 0), y + 3 + ((rng() * 9) | 0), 2, 1, th.floor[2]);
+        R(g, x + 1, y + 1, TS - 1, 1, '#ffffff14'); R(g, x + 1, y + 1, 1, TS - 1, '#ffffff0e'); R(g, x + 1, y + TS - 1, TS - 1, 1, '#0000001e'); // bevelled slabs, a few worn or cracked
+        { const q = rng(); if (q < 0.25) R(g, x + 3 + ((rng() * 9) | 0), y + 3 + ((rng() * 9) | 0), 2, 1, th.floor[2]); if (q < 0.16) R(g, x + 1, y + 1, TS - 1, TS - 1, q < 0.08 ? '#ffffff0a' : '#00000016'); if (q > 0.93) { let u = x + 2 + rng() * 5, v = y + 1; for (let k = 0; k < 12; k++) { R(g, u | 0, v, 1, 1, th.floor[2]); R(g, (u | 0) + 1, v, 1, 1, '#ffffff12'); u += rng() * 2 - 0.6; v++; } } }
         if (hgt[i]) R(g, x, y, TS, TS, RAISE[hgt[i]]);
       } else if (t === 1) {
-        R(g, x, y, TS, TS, th.lava);
-        for (let k = 0; k < 3; k++) E(g, x + rng() * TS, y + rng() * TS, 1 + rng() * 3, 1 + rng() * 2, th.lava2);
-        if (rng() < 0.5) R(g, x + rng() * 12, y + rng() * 12, 3, 2, th.crust);
+        // left open: the banks are painted at the end and the lava flows underneath (light.js)
       } else {
-        R(g, x, y, TS, TS, th.ground[(rng() * th.ground.length) | 0]);
-        for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 15) | 0), 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? th.ground[2] : th.rock[0]);
-        if (rng() < 0.12) { g.strokeStyle = th.rock[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + rng() * 16); g.lineTo(x + 8, y + rng() * 16); g.lineTo(x + 14, y + rng() * 16); g.stroke(); }
+        tile(g, tex.ground, x, y, x, ty * TS, TS, TS);
         if (hgt[i]) { R(g, x, y, TS, TS, RAISE[hgt[i]]); if ((tx + ty) % 3 === 0) R(g, x + 5, y + 9, 2, 1, '#ffffff22'); }
-        g.fillStyle = 'rgba(255,110,20,0.35)';
-        if (this.tile(tx - 1, ty) === 1) g.fillRect(x, y, 4, TS);
-        if (this.tile(tx + 1, ty) === 1) g.fillRect(x + TS - 4, y, 4, TS);
-        if (this.tile(tx, ty - 1) === 1) g.fillRect(x, y, TS, 4);
-        if (this.tile(tx, ty + 1) === 1) g.fillRect(x, y + TS - 4, TS, 4);
         // decorations
         if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
       }
@@ -512,12 +506,12 @@ export class World {
       if (zFront < z && !st[i + W]) {
         const fh = z - zFront;
         R(g, x, y + TS, TS, fh, th.rock[1]);
-        for (let k = 3; k < fh; k += 4) R(g, x, y + TS + k, TS, 1, th.rock[2]);
-        R(g, x + ((tx * 7) % 13), y + TS, 1, fh, th.rock[2]);
+        tile(g, tex.rock, x, y + TS, x + 40, y + TS, TS, fh);
         for (let k = 0; k < fh; k += 2) R(g, x, y + TS + k, TS, Math.min(2, fh - k), `rgba(0,0,0,${(0.1 + 0.45 * k / fh).toFixed(2)})`); // darker towards its foot
         R(g, x, y + TS - 2, TS, 2, '#fff2d09a'); R(g, x, y + TS, TS, 1, '#000000a0'); // sunlit lip, then the drop
       }
     }
+    if (!this.lanes) { vary(c, this.seed % 7); if (this.lava.length) { veins(this, g); bankTiles(this, g, this.oy); } }
     for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
   }
   // Sun from the top left: everything taller (cliffs, rocks, walls) throws a stepped shadow south and east onto
@@ -581,7 +575,10 @@ export class World {
     if (k === 0) { E(g, x, y, 3, 2.5, '#e8e2d0'); R(g, x - 2, y - 1, 1, 1, '#2a0a0a'); R(g, x + 1, y - 1, 1, 1, '#2a0a0a'); }
     else if (k === 1) { R(g, x - 4, y, 8, 1, '#d8d2c0'); R(g, x - 1, y - 3, 1, 6, '#d8d2c0'); }
     else if (k === 2) { E(g, x, y, 4, 3, th.rock[1]); E(g, x - 1, y - 1, 3, 2, th.rock[0]); }
-    else if (k === 3) { P(g, [x - 2, y + 2, x, y - 6, x + 2, y + 2], '#ff7a3a'); P(g, [x + 1, y + 2, x + 3, y - 3, x + 4, y + 2], '#ffb05a'); }
+    else if (k === 3) { // a little fire, or a clump of glowing mushrooms in the bog (both move and give light: light.js)
+      if (isWet(th)) { const c = rng() < 0.5 ? '#5affc8' : '#c88aff'; for (const [a, b, r] of [[0, 0, 3.4], [-5, 2, 2.2], [4, 3, 2]]) { R(g, x + a, y + b - 3, 1, 4, '#d8d0b8'); E(g, x + a + 0.5, y + b - 4, r, r * 0.7, c); R(g, x + a - 1, y + b - 5, 1, 1, '#ffffff'); } this.shrooms.push([x, y, c]); }
+      else { E(g, x + 1, y + 2, 6, 2.6, '#0000006a'); for (const [a, b] of [[-5, 1], [-2, 3], [3, 3], [5, 0]]) { R(g, x + a, y + b, 3, 2, th.rock[1]); R(g, x + a, y + b, 3, 1, th.rock[0]); } this.flames.push([x + 1, y + 1]); }
+    }
     else if (k === 4) { // duck banner
       R(g, x, y - 18, 1, 20, '#5a3a20'); R(g, x + 1, y - 18, 8, 11, '#a01818'); P(g, [x + 1, y - 7, x + 9, y - 7, x + 5, y - 4], '#a01818');
       E(g, x + 5, y - 13, 2.2, 1.7, '#ffcc2a'); E(g, x + 6, y - 15, 1.2, 1.2, '#ffcc2a');
@@ -622,7 +619,7 @@ export class World {
   get explored() { return this.revealed / Math.max(1, this.walkable); }
 
   draw(ctx, cx, cy, W, H) {
-    ctx.fillStyle = this.th.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = this.th.bg; ctx.fillRect(0, 0, W, H); drawLava(this, ctx, cx, cy, W, H, performance.now() / 1000);
     let sx = cx, sy = cy + this.oy, dx = 0, dy = 0, w = W, h = H;
     if (sx < 0) { dx = -sx; w += sx; sx = 0; }
     if (sy < 0) { dy = -sy; h += sy; sy = 0; }
@@ -640,7 +637,8 @@ export class World {
     }
     for (let i = this.bub.length - 1; i >= 0; i--) { const b = this.bub[i]; b.t += dt; if (b.ember) b.y -= 22 * dt; if (b.t > b.max) this.bub.splice(i, 1); }
   }
-  drawFx(ctx) {
+  drawFx(ctx, cx, cy, W, H) {
+    drawFlames(this, ctx, cx, cy, W, H, performance.now() / 1000);
     for (const b of this.bub) {
       const k = b.t / b.max;
       if (b.ember) { ctx.fillStyle = k < 0.5 ? '#ffd040' : '#ff6a1a'; ctx.fillRect(b.x, b.y, 1, 1); }

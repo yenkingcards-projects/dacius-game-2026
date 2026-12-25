@@ -588,8 +588,8 @@ export function drawArenaBoss(G, ctx, e, t) {
   const k = e.akey, x = e.x, y = e.y - e.z - (e.fly ? e.fly + Math.sin(t * 4) * 2 : 0), top = EXTRA.top[k] || ART.TOP[k], mid = y - top / 2, f = Math.cos(e.face) < 0 ? -1 : 1;
   const open = e.guard === 'open' || e.guard === 'break', hot = e.guard === 'break' ? '#7ac8ff' : '#ffe07a';
   const glow = (c, r) => { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, mid, r, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; };
-  if (open) glow(e.guard === 'break' ? `rgba(120,200,255,${0.16 + Math.sin(t * 10) * 0.06})` : `rgba(255,220,90,${0.14 + Math.sin(t * 10) * 0.05})`, top * 0.62);
-  if (e.enraged) glow('rgba(255,60,20,0.14)', top * 0.66);
+  if (open) glow(e.guard === 'break' ? `rgba(120,200,255,${0.09 + Math.sin(t * 10) * 0.03})` : `rgba(255,220,90,${0.08 + Math.sin(t * 10) * 0.03})`, top * 0.62);
+  if (e.enraged) glow('rgba(255,60,20,0.09)', top * 0.66);
   for (const g of e.ghosts) { const c = e.pup.out; ctx.globalAlpha = Math.max(0, g.t * 1.6); ctx.drawImage(c, Math.round(g.x - e.pup.ox), Math.round(g.y - e.fly - e.pup.oy)); }
   ctx.globalAlpha = 1;
   const g = e.pup.begin(e, t);

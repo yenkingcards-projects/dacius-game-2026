@@ -20,6 +20,7 @@ import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, late
 import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu, calendarMenu, drawBoard } from './merchant.js';
 import { drawEventFx } from './eventfx.js';
 import { sfx } from './audio.js';
+import { textures, tile, vary, glow, softBlob, castSprite, clouds, sunbeams } from './light.js';
 import { input, consume } from './input.js';
 import * as UI from './ui.js';
 import { queenTalk } from './queen.js';
@@ -348,18 +349,19 @@ export class Hub {
   bake() {
     const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
     const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7), H = { ...HUBDEF, ...CH.hub };
+    const lush = ['garden', 'hall', 'swamp'].includes(H.style || 'garden'), tex = textures({ ground: H.grass, rock: [H.grassFx[1], H.grassFx[0], H.hedge[2]], lava: lush ? '#3a9a3a' : '#ff6a1a', grass: lush, plain: true }).ground;
     // grass
     for (let y = 0; y < PH; y += 16) for (let x = 0; x < PW; x += 16) {
-      R(g, x, y, 16, 16, H.grass[(rng() * 3) | 0]);
-      for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? H.grassFx[0] : H.grassFx[1]);
+      tile(g, tex, x, y, x, y, 16, 16);
     }
     // patio
     R(g, 22, 30, 240, 120, H.patio[0]);
-    for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, H.patio[1]); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) R(g, x, y, 1, 6, H.patio[1]); }
+    for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, H.patio[1]); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) { R(g, x, y, 1, 6, H.patio[1]); const q = rng(); R(g, x + 1, y + 1, Math.min(11, 261 - x), 5, q < 0.3 ? '#ffffff14' : q < 0.6 ? '#0000001c' : '#00000000'); R(g, x + 1, y + 1, Math.min(11, 261 - x), 1, '#ffffff1e'); } }
+    R(g, 262, 34, 5, 121, '#0a081a44'); R(g, 26, 150, 241, 5, '#0a081a55');
     // paths
     for (const [x0, y0, x1, y1, w] of PATHS) {
       const x = Math.min(x0, x1) - w / 2, y = Math.min(y0, y1) - w / 2, ww = Math.abs(x1 - x0) + w, hh = Math.abs(y1 - y0) + w;
-      R(g, x, y, ww, hh, H.path[0]);
+      R(g, x - 1, y - 1, ww + 2, hh + 2, H.path[1]); R(g, x + 1, y + hh, ww, 2, '#0a081a3a'); R(g, x, y, ww, hh, H.path[0]);
       for (let k = 0; k < (ww * hh) / 60; k++) { const sx = x + rng() * ww, sy = y + rng() * hh; R(g, sx, sy, 4, 3, H.path[1]); R(g, sx, sy, 4, 1, H.path[2]); }
     }
     // flowers
@@ -376,7 +378,9 @@ export class Hub {
     decor(g, rng, H.style);
     const hedge = (x, y, w, h) => { R(g, x, y, w, h, H.hedge[0]); for (let k = 0; k < (w * h) / 30; k++) E(g, x + rng() * w, y + rng() * h, 3, 2, rng() < 0.5 ? H.hedge[1] : H.hedge[2]); R(g, x, y + h - 3, w, 3, H.hedge[3]); };
     hedge(0, 0, PW, 16); hedge(0, PH - 14, PW, 14); hedge(0, 0, 14, PH); hedge(PW - 14, 0, 14, PH);
+    R(g, 14, 16, PW - 28, 5, '#0a081a50'); R(g, 14, 21, PW - 28, 5, '#0a081a28'); R(g, 14, 16, 5, PH - 30, '#0a081a44'); R(g, 19, 16, 4, PH - 30, '#0a081a22'); // the hedges' shade
     // kitchen
+    R(g, 40, 72, 136, 5, '#0a081a50'); R(g, 98, 124, 44, 4, '#0a081a44');
     R(g, 36, 50, 136, 22, '#8a5a3a'); R(g, 36, 50, 136, 6, '#d8d0c0'); R(g, 36, 70, 136, 2, '#5a3a20');
     for (let x = 44; x < 168; x += 22) R(g, x, 58, 16, 11, '#6a4228');
     R(g, 80, 46, 30, 10, '#3a3a40'); for (let x = 82; x < 108; x += 4) R(g, x, 47, 2, 6, '#1a1a1e'); // grill
@@ -398,10 +402,12 @@ export class Hub {
     // duck basket
     E(g, 646, 140, 8, 5, '#a0703a'); E(g, 646, 137, 7, 3, '#ffcc2a'); E(g, 650, 133, 3, 3, '#ffcc2a');
     // portal plaza: flagstones + one big arch per mode
-    R(g, 52, 306, 636, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 52, y, 636, 1, '#6a6050'); for (let x = 52 + ((y / 8) % 2) * 8; x < 688; x += 16) R(g, x, y, 1, 8, '#6a6050'); }
+    R(g, 52, 306, 636, 84, '#8a8070'); for (let y = 306; y < 390; y += 8) { R(g, 52, y, 636, 1, '#6a6050'); for (let x = 52 + ((y / 8) % 2) * 8; x < 688; x += 16) { R(g, x, y, 1, 8, '#6a6050'); const q = rng(), w = Math.min(15, 687 - x); R(g, x + 1, y + 1, w, 7, q < 0.25 ? '#ffffff16' : q < 0.6 ? '#1a10301e' : q < 0.7 ? '#6a8a4a2a' : '#00000000'); R(g, x + 1, y + 1, w, 1, '#ffffff24'); } }
+    R(g, 56, 390, 636, 5, '#0a081a50');
     for (const q of PORTALS) {
       const x = q.x, dk = '#2a1a1a';
       if (!this.built(q.id)) { ruin(g, x, q.stone, dk); continue; }
+      P(g, [x + 34, 312, x + 52, 326, x + 52, 384, x - 20, 384, x - 34, 372, x + 34, 372], '#0a081a5c'); // its shadow on the flagstones
       R(g, x - 34, 316, 16, 56, q.stone); R(g, x + 18, 316, 16, 56, q.stone); R(g, x - 34, 300, 68, 18, q.stone);
       P(g, [x - 34, 300, x, 284, x + 34, 300], q.stone);
       for (let y = 320; y < 372; y += 6) { R(g, x - 34, y, 16, 1, dk); R(g, x + 18, y, 16, 1, dk); }
@@ -409,6 +415,7 @@ export class Hub {
       E(g, x, 294, 6, 5, q.sw[2]);
     }
     // gauntlet chains
+    vary(c, 2, lush ? 0.5 : 0.16);
     // trophy shelf (garage)
     R(g, 160, 92, 46, 18, '#5a3a22'); R(g, 160, 92, 46, 2, '#8a5a32'); R(g, 160, 100, 46, 1, '#3a2414'); R(g, 160, 108, 46, 2, '#3a2414');
   }
@@ -565,10 +572,16 @@ export class Hub {
       const open = this.built(q.id) && !(this.rise && this.rise.q === q), x = q.x;
       if (!open) { this.drawRuinTag(ctx, q); continue; }
       if (open) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q.sw[1] + '30'; ctx.beginPath(); ctx.ellipse(x, PY, 34 + Math.sin(t * 3) * 3, 40, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+      if (open) { ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.42 + Math.sin(t * 2.6 + x) * 0.08; ctx.drawImage(glow(q.sw[1]), x - 62, PY - 50, 124, 116); ctx.globalAlpha = 0.5; ctx.drawImage(glow(q.sw[2]), x - 40, PY + 12, 80, 34); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; }
       ctx.save(); ctx.beginPath(); ctx.ellipse(x, PY - 2, 18, 30, 0, 0, TAU); ctx.clip();
       ctx.fillStyle = open ? q.sw[0] : '#1a1a22'; ctx.fillRect(x - 20, PY - 34, 40, 66);
       const spin = q.rev ? -1 : 1; // the arena portal swirls the other way
       if (open) for (let i = 0; i < 6; i++) { const a = spin * t * (2.4 + i * 0.4) + i; ctx.strokeStyle = q.sw[i]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, PY - 2, 4 + i * 4.5, a, a + 3.8); ctx.stroke(); }
+      if (open) { // depth: a hot heart, dark rim, and sparks spiralling in
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; const h = 15 + Math.sin(t * 4 + x) * 2; ctx.drawImage(glow(q.sw[2]), x - h, PY - 2 - h, h * 2, h * 2); ctx.globalAlpha = 1; ctx.fillStyle = q.sw[2];
+        for (let k = 0; k < 9; k++) { const f = (t * 0.45 + k / 9) % 1, a = spin * (t * 2 + k * 2.4 + f * 5), r = 30 * (1 - f); ctx.fillRect(Math.round(x + Math.cos(a) * r * 0.65), Math.round(PY - 2 + Math.sin(a) * r), f > 0.6 ? 1 : 2, f > 0.6 ? 1 : 2); }
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#08041066'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, PY - 2, 17, 29, 0, 0, TAU); ctx.stroke();
+      }
       ctx.restore();
       const lb = (CH.modes[q.id] || q.label).toUpperCase();
       ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, lb, x + 1, 281); ctx.fillStyle = open ? q.sw[2] : '#9a9aa8'; itext(ctx, lb, x, 280);
@@ -586,6 +599,7 @@ export class Hub {
     let si = 0;
     for (const r of RELICS) { if (!save.relics[r.id] || r.id === 'sedan') continue; const col = si % 7, row = (si / 7) | 0; if (row < 2) drawRelic(ctx, r.id, 165 + col * 6.2, 99 + row * 8, 0.45); si++; }
     if (save.relics.sedan) drawSedan(ctx, 471, 200, -1);
+    clouds(ctx, cx, cy, W, H, t, 0.26);
     // hub currency readout
     ctx.restore(); ctx.save();
     const wd = CH.words, ro = `${wd.currency.icon} ${save.scales}   ${wd.collect.icon} ${save.ducksHeld}`;
@@ -603,8 +617,11 @@ export class Hub {
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),
-      { y: p.y, d: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, TAU); ctx.fill(); spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
+      { y: p.y, d: () => { spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
     ];
+    for (const [x, y, rx, ry] of [[TP.x + 8, TP.y + 1, 30, 7], [GR.x + 5, GR.y + 1, 14, 5], [DK.x + 6, DK.y + 1, 26, 6], [FOUNT.x + 10, FOUNT.y + 16, 34, 12], ...(this.event ? [[CART.x + 8, CART.y + 2, 34, 7], [VENDOR.x + 5, VENDOR.y, 11, 4], [GATE.x + 9, GATE.y, 28, 7]] : [])]) softBlob(ctx, x, y, rx, ry, 0.42);
+    for (const [n, x, y] of [['queen', 588, 124], ['princess', 626, 128], ['armorstand', 253, 96]]) castSprite(ctx, n, x, y, 0, n === 'princess', 1, 0, 0.32);
+    castSprite(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk || 0) % 2 : 0, p.face < 0, 1, 0, 0.36);
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());
     // bouncing "!" over royals with something to give
     const bang = (x, y, c) => { const by = y + Math.sin(t * 5) * 2; ctx.fillStyle = '#000'; ctx.fillRect(x - 2, by - 1, 5, 9); ctx.fillStyle = c; ctx.fillRect(x - 1, by, 3, 5); ctx.fillRect(x - 1, by + 6, 3, 1); };
@@ -631,5 +648,6 @@ export class Hub {
     }
     ctx.globalAlpha = 1;
     ctx.restore();
+    sunbeams(ctx, W, H, t, cx, 0.26);
   }
 }

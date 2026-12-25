@@ -3,11 +3,11 @@
 // Walls are a forest of round trees; open ground is grass; lanes are dirt roads; the river is shallow water you can
 // wade; mud patches and puddles sit along the trails. Nothing here changes how the map plays.
 import { TAU } from './util.js';
+import { textures, tile, vary } from './light.js';
 
 const TS = 16;
 const R = (c, x, y, w, h, f) => { c.fillStyle = f; c.fillRect(Math.round(x), Math.round(y), w, h); };
 const E = (c, x, y, rx, ry, f) => { c.fillStyle = f; c.beginPath(); c.ellipse(Math.round(x), Math.round(y), rx, ry, 0, 0, TAU); c.fill(); };
-const GRASS = ['#4f8a3a', '#55923e', '#5a9a42', '#4a8236'];
 const LEAF = [ // dark, mid, light, highlight
   ['#1f4a22', '#2f6a2c', '#43893a', '#6ab04e'],
   ['#1c4426', '#2a6232', '#3a8040', '#5fa85a'],
@@ -17,12 +17,12 @@ const LEAF = [ // dark, mid, light, highlight
 
 export function paintLanes(W, c, rng) {
   const { w, h, g } = W, open = (tx, ty) => tx >= 0 && ty >= 0 && tx < w && ty < h && g[ty * w + tx] !== 2;
+  const tex = textures({ ground: ['#55923e', '#5f9f46', '#4a8236'], rock: ['#86b454', '#3f6a34', '#24421e'], lava: '#3a9a3a', grass: true });
   // 1. grass on every open tile, forest floor under the trees
   for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
     const x = tx * TS, y = ty * TS;
     if (!open(tx, ty)) { R(c, x, y - 6, TS, TS + 6, (tx + ty) % 3 ? '#16301a' : '#183420'); continue; }
-    R(c, x, y, TS, TS, GRASS[((tx * 7 + ty * 13 + ((rng() * 2) | 0)) >> 1) % GRASS.length]);
-    for (let k = 0; k < 5; k++) R(c, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? '#3e7430' : '#76b052');
+    tile(c, tex.ground, x, y, x, y, TS, TS);
     if (rng() < 0.06) { const fx = x + 3 + ((rng() * 10) | 0), fy = y + 3 + ((rng() * 10) | 0), col = ['#fff2f0', '#ffe04a', '#ff8ac8', '#8ac8ff'][(rng() * 4) | 0]; R(c, fx - 1, fy, 3, 1, col); R(c, fx, fy - 1, 1, 3, col); R(c, fx, fy, 1, 1, '#ffb02a'); }
   }
   // 2. soft shade where the forest meets the grass (sun from the top left)
@@ -43,6 +43,7 @@ export function paintLanes(W, c, rng) {
     c.strokeStyle = '#8a6a3e'; c.lineWidth = 2; c.setLineDash([9, 5]);
     for (const o of [-wd * 0.22, wd * 0.22]) { c.beginPath(); L.forEach(([x, y], i) => (i ? c.lineTo(x + o * 0.7, y + o * 0.7) : c.moveTo(x + o * 0.7, y + o * 0.7))); c.stroke(); }
     c.setLineDash([]);
+    for (const [x, y] of L) for (let n = 0; n < 26; n++) { const a = rng() * TAU, d = Math.sqrt(rng()) * wd * 0.5, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, q = rng(); R(c, px, py, 1 + rng() * 4, 1, q < 0.4 ? '#8a6a3e88' : q < 0.75 ? '#c0a06c77' : '#7a5c3488'); } // grit
     for (const [x, y] of L) for (let n = 0; n < 3; n++) { const px = x + (rng() - 0.5) * wd * 0.8, py = y + (rng() - 0.5) * wd * 0.8; R(c, px, py, 2, 1, rng() < 0.5 ? '#c8a878' : '#6a5030'); }
   }
   // 4. the river: sandy banks, shallow water, a darker channel, reeds and lily pads. Stepping stones where a lane fords it.
@@ -95,6 +96,7 @@ export function paintLanes(W, c, rng) {
     E(c, t.x + 1, cy + 2, t.r, t.r * 0.82, P[0]);
     E(c, t.x, cy, t.r * 0.9, t.r * 0.74, P[1]);
     E(c, t.x - t.r * 0.25, cy - t.r * 0.2, t.r * 0.55, t.r * 0.45, P[2]);
+    for (let k = 0; k < t.r * 3; k++) { const a = rng() * TAU, d = Math.sqrt(rng()) * 0.86, u = Math.cos(a) * d, v = Math.sin(a) * d, l = -(u + v); R(c, t.x + u * t.r * 0.9, cy + v * t.r * 0.74, 2, 1, l > 0.35 ? P[3] : l > -0.2 ? P[2] : P[0]); } // leaves, lit from the top left
     R(c, t.x - t.r * 0.45, cy - t.r * 0.45, 2, 1, P[3]); R(c, t.x - t.r * 0.2, cy - t.r * 0.55, 1, 1, P[3]);
     if (t.fruit) for (let k = 0; k < 3; k++) { const fx = t.x + (rng() - 0.5) * t.r, fy = cy + (rng() - 0.3) * t.r * 0.6; R(c, fx, fy, 2, 2, '#e8402a'); R(c, fx, fy, 1, 1, '#ff9a7a'); }
   }
@@ -105,6 +107,7 @@ export function paintLanes(W, c, rng) {
     if (rng() < 0.6) { E(c, x, y + 2, 6, 3, '#0a1a0a55'); E(c, x, y, 6, 4, '#2f6a2c'); E(c, x - 1, y - 1, 3, 2, '#55a044'); if (rng() < 0.4) R(c, x + 1, y - 1, 1, 1, '#ff5a7a'); }
     else { R(c, x, y, 2, 3, '#e8e0c8'); E(c, x + 1, y - 1, 3, 2, '#d8402a'); R(c, x, y - 2, 1, 1, '#fff'); }
   }
+  vary(W.canvas, 3, 0.55);
 }
 
 // a little motion on the baked map, only near the camera
