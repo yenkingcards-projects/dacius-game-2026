@@ -853,3 +853,8 @@ body:not(.touch) #clashHand { bottom: 92px; }
 @media (max-width: 700px) { #panel.grim.open .btns { position: static; background: none; } .gv { columns: 1; } .gpage { background: var(--pap); } .gshelf { grid-template-columns: repeat(2, 1fr); } .gbook { min-height: 118px; } .gbook .ati { font-size: 38px; } }
 @media (max-height: 460px) { .gshelf { grid-template-columns: repeat(5, 1fr); gap: 8px; } .gbook { min-height: 98px; padding: 6px 6px 6px 14px; gap: 3px; } .gbook .ati { font-size: 28px; } .gbook b { font-size: 12px; } .gbook small { font-size: 12px; }
   .gv { column-gap: 40px; } .grim .phead { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; } #panel.grim.open .btns { position: static; background: none; } .gshut { min-height: 170px; } .grim .btns { padding: 6px var(--s3); } .grim .ghint { margin-top: 8px; } }
+
+/* Boss entrance: film bars slide in for two seconds (juice.js bossEnter) */
+#app::before, #app::after { content: ''; position: absolute; left: 0; right: 0; height: 9%; background: #000; z-index: 1; pointer-events: none; transition: transform .35s cubic-bezier(.2, .9, .3, 1); }
+#app::before { top: 0; transform: translateY(-101%); } #app::after { bottom: 0; transform: translateY(101%); }
+.cine #app::before, .cine #app::after { transform: none; }

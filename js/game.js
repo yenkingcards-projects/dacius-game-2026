@@ -42,6 +42,8 @@ import { shrineOk, placeShrine, updateShrine, drawShrine, miniShrine, calmOn, dr
 import { blessOffer } from './perks.js';
 import { setupExplore, updateExplore, drawExplore, miniExplore } from './explore.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
+import { light, FX } from './light.js';
+import { juiceLevel, juiceKill, juiceBoom, juiceVolley, updateJuice, bossEnter, drawShadows, drawFallen, lightRun, drawHalos, drawAir, drawStreak } from './juice.js';
 import { updateMech, mechTake, drawMechGround, drawMechOver } from './bossmech.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
@@ -164,7 +166,7 @@ function getVignette() {
   if (vignette) return vignette;
   const c = cv(320, 180), g = c.getContext('2d');
   const gr = g.createRadialGradient(160, 90, 50, 160, 90, 190);
-  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(20,0,0,0.65)');
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(14,0,10,0.46)');
   g.fillStyle = gr; g.fillRect(0, 0, 320, 180);
   return (vignette = c);
 }
@@ -273,7 +275,7 @@ export class Game {
   setupLevel(i) {
     this.levelIdx = i; this.L = this.levels[i]; this.t = 0;
     if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
-    clearTreasure(this);
+    clearTreasure(this); juiceLevel(this);
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
@@ -638,7 +640,7 @@ export class Game {
   }
   endLevel(r) {
     if (this.endTimer > 0) return;
-    this.endTimer = r === 'clear' ? (this.lanes || this.clash ? 1 : 2) : 2.4; this.endResult = r; // base wins jump straight to the results
+    this.endTimer = r === 'clear' ? (this.lanes || this.clash ? 1 : this.jc.fin ? 2.6 : 2) : 2.4; this.endResult = r; // base wins jump straight to the results
     if (r === 'caught') { UI.banner('CAUGHT!', `${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
     else if (r === 'dead') { UI.banner('DEFEATED', '', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
     else {
@@ -666,7 +668,8 @@ export class Game {
     if (this.busy) return;
     if (this.endTimer > 0) { // level over: no card menus now; a clear auto-picks the best cards after the countdown
       this.endTimer -= dt; this.shake = Math.max(0, this.shake - dt * 20);
-      this.updatePickups(dt); this.updateParticles(dt);
+      this.updatePickups(dt); this.updateParticles(dt); updateJuice(this, dt);
+      for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].t += dt) > 0.35) this.rings.splice(i, 1);
       if (this.endTimer <= 0) {
         this.busy = true; this.shake = 0;
         const more = this.endResult === 'clear' && this.levelIdx < this.levels.length - 1;
@@ -700,7 +703,7 @@ export class Game {
     this.updateRooms(dt);
     updatePuzzles(this, dt); updateShrine(this, dt); updateExplore(this);
     if (!calm) updateEvents(this, dt);
-    this.updateParticles(dt);
+    this.updateParticles(dt); updateJuice(this, dt);
     this.world.updateFx(dt, this.cam.x - 320, this.cam.y - 200, 640, 400);
     if (!this.L.boss && !this.L.golden && (this.t >= this.L.dur || this.levelKills >= this.L.quota)) this.endLevel('clear');
     if (this.L.boss && this.boss && this.t >= this.L.dur && !this.boss.enraged) {
@@ -1041,7 +1044,7 @@ export class Game {
     this.boss = e;
     UI.bossBar(true, cfg.name);
     UI.banner(cfg.arrive || (this.mode === 'dragons' || this.mode === 'endless' && !cfg.mud ? cfg.short + ' DESCENDS' : cfg.mud ? cfg.short + ' RISES FROM THE MUD' : 'WAIT… THERE ARE DRAGONS…'), cfg.name, 3200, 'dragon');
-    playMusic('boss'); sfx.roar(); this.shake = 10;
+    playMusic('boss'); sfx.roar(); this.shake = 10; bossEnter(this);
   }
 
   // ───────── enemies ─────────
@@ -1334,7 +1337,7 @@ export class Game {
       if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
-    sfx.kill(); if (!e.prop) killFx(this, e);
+    sfx.kill(); if (!e.prop) killFx(this, e); juiceKill(this, e);
     if (e.champ) { this.dropXp(e.x, e.y, e.xp); return champDown(this, e); }
     if (e.jg) return jungleDown(this, e);
     if (e.prop) return e.ln ? lanesProp(this, e) : e.clash ? clashProp(this, e) : e.root ? stageProp(this, e) : arenaProp(this, e);
@@ -2091,7 +2094,7 @@ export class Game {
       p.shots++;
       this.bullet(gx, gy, a, 1, p.zs, this.bonus('lead', 3) && p.shots % 6 === 0);
     }
-    p.volleys++; p.muzzle = 0.05; sfx.shoot();
+    p.volleys++; p.muzzle = 0.05; sfx.shoot(); juiceVolley(this);
     if (p.psalm && p.volleys % 20 === 0) for (let k = 0; k < 16; k++) this.bullet(p.x, p.y - 11, (k / 16) * TAU, 1.5, p.zs);
   }
   bullet(x, y, a, mul = 1, z = 0, crit = false, o = {}) {
@@ -2236,7 +2239,7 @@ export class Game {
     }
   }
   burst(x, y, n, color, spd, life) { this.spark(x, y, n, color, spd, life, 3, true, 60); }
-  ring(x, y, r, c) { this.rings.push({ x, y, r, c, t: 0, z: this.zHint ?? this.world.hAt(x, y) * LH }); }
+  ring(x, y, r, c) { this.rings.push({ x, y, r, c, t: 0, z: this.zHint ?? this.world.hAt(x, y) * LH }); juiceBoom(this, x, y, r, c); }
   // The objective compass: a ring round the hero with a fat arrow and the distance, so you never hunt the screen edges.
   // Close by, it lets go of the hero and bounces over the target instead.
   drawCompass(ctx, tx, ty, icon, t, marked) { // marked: the target wears its own tag, so no arrow over it up close
@@ -2281,7 +2284,7 @@ export class Game {
     const zt = (x, y) => Wd.hAt(x, y) * LH;
     Wd.draw(ctx, cx, cy, W, H);
     ctx.save(); ctx.translate(-cx, -cy);
-    Wd.drawFx(ctx);
+    Wd.drawFx(ctx, cx, cy, W, H);
     const t = this.time;
     // telegraphs
     ctx.globalAlpha = 0.25 + Math.sin(t * 20) * 0.1;
@@ -2388,6 +2391,8 @@ export class Game {
     ctx.moveTo(p.x + 8, py); ctx.ellipse(p.x, py, p.car > 0 ? 17 : 8, p.car > 0 ? 4 : 3, 0, 0, TAU);
     if (this.shadow) { const s = this.shadow; ctx.moveTo(s.x + 70, s.y); ctx.ellipse(s.x, s.y, 70, 26, 0, 0, TAU); }
     ctx.fill();
+    drawShadows(this, ctx, dl, cx, cy, input.mx || input.my);
+    drawFallen(this, ctx);
     // player ring
     ctx.strokeStyle = this.rageOn ? 'rgba(255,90,30,0.9)' : p.lv > 0 ? 'rgba(255,220,90,0.85)' : 'rgba(110,255,90,0.7)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(p.x, py, 11, 5, 0, 0, TAU); ctx.stroke();
@@ -2406,6 +2411,8 @@ export class Game {
     for (const al of this.allies) { const a = t * 1.8 + al.a; spr(ctx, 'friend', p.x + Math.cos(a) * 46, py + Math.sin(a) * 30, Math.floor(t * 8) % 2, Math.cos(a + 1.57) < 0); }
     // orbit ducks
     for (const o of this.orbs) spr(ctx, 'orbit', o.x, o.y - p.zs - 2, 0, o.f);
+    // light: everything drawn so far is lit; shots, sparks and numbers after this glow by themselves
+    ctx.restore(); lightRun(this, ctx, W, H, cx, cy); ctx.save(); ctx.translate(-cx, -cy);
     // additive projectiles
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = this.infinite ? '#ff9ad0' : '#ffd25a'; ctx.lineWidth = 2; ctx.beginPath();
@@ -2418,6 +2425,7 @@ export class Game {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     for (const P of this.particles) { if (P.life <= 0 || P.add) continue; ctx.globalAlpha = P.life / P.max * 0.7; ctx.fillStyle = P.color; ctx.fillRect(P.x - P.size / 2, P.y - P.z - P.size / 2, P.size, P.size); }
     ctx.globalAlpha = 1;
+    drawHalos(this, ctx);
     for (const r of this.rockets) { const y = r.y - p.zs; ctx.fillStyle = '#ddd'; ctx.fillRect(r.x - 2, y - 2, 4, 4); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(r.x - 1, y - 1, 2, 2); }
     for (const n of this.nades) { const k = n.t / n.dur, x = lerp(n.sx, n.tx, k), y = lerp(n.sy - p.zs, n.ty - zt(n.tx, n.ty), k) - Math.sin(k * Math.PI) * 40; ctx.fillStyle = '#4a6a2a'; ctx.fillRect(x - 2, y - 2, 5, 5); }
     for (const s of this.shots) this.drawShot(ctx, s);
@@ -2430,6 +2438,7 @@ export class Game {
     }
     if (!this.L.arena) { drawMechOver(this, ctx, t); drawStageOver(this, ctx, t); }
     if (B && B.gd) drawGuard(this, ctx, B, t);
+    ctx.restore(); drawAir(this, ctx, W, H, cx, cy); light.bloom(ctx, W, H, this.rageOn ? 0.6 : 0.42); ctx.save(); ctx.translate(-cx, -cy); // haze and bloom, under the words
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
     if (this.ultFx && HULT[this.ultFx.k] && HULT[this.ultFx.k].draw) HULT[this.ultFx.k].draw(this, ctx, this.ultFx, t);
@@ -2448,7 +2457,7 @@ export class Game {
     ctx.restore();
     if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
     // screen overlays
-    if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (this.mod.dark && !FX.q) { const g = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${0.1 + Math.sin(t * 10) * 0.04})`; ctx.fillRect(0, 0, W, H); }
     if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurtFlash * 0.35})`; ctx.fillRect(0, 0, W, H); }
     ctx.drawImage(getVignette(), 0, 0, W, H);
@@ -2468,6 +2477,7 @@ export class Game {
     if (this.golden) arrow(this.golden.x, this.golden.y, '#ffd23a', '👹');
     const C = this.clash; if (C) { if (this.time - C.home.hitT < 1) arrow(C.home.x, C.home.y, '#5aff7a', '🏠'); else if (!C.core.dead) arrow(C.core.x, C.core.y, '#ff5a3a', '🏰'); drawClashHud(this, ctx, W, H); }
     const LS = this.lanes; if (LS) { if (this.time - LS.home.hitT < 1) arrow(LS.home.x, LS.home.y, '#5aff7a', '🏠'); drawLanesHud(this, ctx, W, H); }
+    drawStreak(this, ctx, W, H);
     this.drawMinimap(ctx, W, H);
     if (this.cut) this.cut.draw(ctx, W, H);
   }

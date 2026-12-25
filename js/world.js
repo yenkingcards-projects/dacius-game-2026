@@ -14,16 +14,19 @@ import { STYLES, bakeHouse, houseRoof, roofLife } from './houses.js';
 import { furnish } from './interiors.js';
 import { paintLanes } from './lanepaint.js';
 
+import { terrain, mottle, LAVA_F } from './terrain.js';
+import { light } from './light.js';
+
 export const TS = 16;
 export const LH = 10; // pixels per height level
 function pickSide(rng, face) { const o = ['N', 'S', 'E', 'W'].filter((s) => s !== face); return o[(rng() * o.length) | 0]; }
 export const THEMES = [
-  { name: 'Brimstone Flats', ground: ['#5a2e1c', '#64341f', '#4e2818'], rock: ['#8a5236', '#4a2a1d', '#2a160d'], lava: '#ff6a1a', lava2: '#ffb02e', crust: '#8a2a0a', bg: '#1a0805', lavaF: 0.12, wallF: 0.16, brick: ['#8a3e2a', '#5a2418', '#2a0e08'], floor: ['#4a3028', '#553830', '#3e2620'], roof: ['#6a1c12', '#8a2a18', '#3a0c06'], stair: ['#9a6a4a', '#6a4430'], rooms: ['The Ember Vault', 'Sulphur Cellar', 'Imp Barracks', 'The Scorched Chapel', 'Brimstone Pantry', 'Hall of Smoke', 'Pit Boss Smokehouse', 'Cinder Garage'] },
-  { name: 'Bone Citadel', ground: ['#3c2a34', '#43303a', '#34242d'], rock: ['#7a6a74', '#3e323c', '#1d161c'], lava: '#ff4a2a', lava2: '#ffa040', crust: '#6a1a1a', bg: '#120a10', lavaF: 0.09, wallF: 0.2, brick: ['#8a7a80', '#55484f', '#241c22'], floor: ['#3a3038', '#443840', '#2e252c'], roof: ['#3a2a44', '#55406a', '#1a1222'], stair: ['#9a8a90', '#5a4c54'], rooms: ['The Ossuary', 'Skull Library', 'Bone Throne Room', 'Crypt of Whispers', 'The Marrow Forge', 'Grim Armoury', 'Rattling Rehearsal Room', 'Crypt Café'] },
-  { name: "Dragon's Maw", ground: ['#2a1a1a', '#331f1d', '#241515'], rock: ['#5a3430', '#2d1b19', '#140a09'], lava: '#ff3c14', lava2: '#ffd040', crust: '#5a1408', bg: '#0e0504', lavaF: 0.15, wallF: 0.12, brick: ['#6a3a30', '#3e1e18', '#1a0806'], floor: ['#3a1e1a', '#442420', '#2c1612'], roof: ['#4a0e08', '#701a0e', '#220402'], stair: ['#7a4a40', '#4a2620'], rooms: ['Hoard Chamber', 'Egg Nursery', 'The Charred Den', 'Scale Shrine', 'Wyrm Larder', 'Ashen Gallery', 'Treasure Pile', 'Bone Grill'] },
-  { name: 'Gator Gulch', ground: ['#34421e', '#3c4a24', '#2e3a1a'], rock: ['#5a6a3a', '#33401f', '#1a220e'], lava: '#4a9a3a', lava2: '#9ad84a', crust: '#2a4a12', bg: '#0a1206', lavaF: 0.16, wallF: 0.14, brick: ['#6a5a3a', '#433a26', '#1e1a10'], floor: ['#3a3a26', '#44442e', '#30301e'], roof: ['#3a5a22', '#4e7a2e', '#1a2a10'], stair: ['#7a7a5a', '#4a4a32'], rooms: ['Gator Nursery', 'Bait Barrel Shed', 'Chomp\'s Throne', 'Sunken Boathouse', 'Crawdad Kitchen', 'Mossy Chapel', 'Turtle Shell Pile', 'Muddy Garage'] },
-  { name: 'Toadstool Bog', ground: ['#3a3424', '#423c2a', '#342e1e'], rock: ['#6a5a40', '#3e3424', '#1d1810'], lava: '#6aa03a', lava2: '#c0e05a', crust: '#3a4a12', bg: '#0e0c06', lavaF: 0.14, wallF: 0.16, brick: ['#7a6a50', '#4a4030', '#221c12'], floor: ['#3a3428', '#443c2e', '#2e2820'], roof: ['#8a2a2a', '#c04a3a', '#3a1010'], stair: ['#8a7a5a', '#5a4c34'], rooms: ['Mushroom Cellar', 'Lily Pad Library', 'Tadpole Pool', 'Croak Choir Hall', 'Fly Pantry', 'Toad Spa', 'Spore Garden', 'Puddle Arcade'] },
-  { name: 'The Mire Heart', ground: ['#1e2a1a', '#24321e', '#182414'], rock: ['#3a4a34', '#1e2a1a', '#0c140a'], lava: '#3ac06a', lava2: '#c0ff6a', crust: '#1a3a12', bg: '#060c04', lavaF: 0.17, wallF: 0.12, brick: ['#3a5a3a', '#223a22', '#0e1a0e'], floor: ['#1e2c1e', '#263626', '#182418'], roof: ['#1a4a2a', '#2a6a3a', '#0a220e'], stair: ['#5a6a4a', '#323e2a'], rooms: ['Hydra Nest', 'Bone Bayou', 'Drowned Chapel', 'Will-o-Wisp Hall', 'Sunken Treasury', 'Rotten Dock', 'Moss Throne', 'Hag\'s Pantry'] },
+  { name: 'Brimstone Flats', amb: '#b8949c', ground: ['#5a2e1c', '#64341f', '#4e2818'], rock: ['#8a5236', '#4a2a1d', '#2a160d'], lava: '#ff6a1a', lava2: '#ffb02e', crust: '#8a2a0a', bg: '#1a0805', lavaF: 0.12, wallF: 0.16, brick: ['#8a3e2a', '#5a2418', '#2a0e08'], floor: ['#4a3028', '#553830', '#3e2620'], roof: ['#6a1c12', '#8a2a18', '#3a0c06'], stair: ['#9a6a4a', '#6a4430'], rooms: ['The Ember Vault', 'Sulphur Cellar', 'Imp Barracks', 'The Scorched Chapel', 'Brimstone Pantry', 'Hall of Smoke', 'Pit Boss Smokehouse', 'Cinder Garage'] },
+  { name: 'Bone Citadel', amb: '#a298ba', ground: ['#3c2a34', '#43303a', '#34242d'], rock: ['#7a6a74', '#3e323c', '#1d161c'], lava: '#ff4a2a', lava2: '#ffa040', crust: '#6a1a1a', bg: '#120a10', lavaF: 0.09, wallF: 0.2, brick: ['#8a7a80', '#55484f', '#241c22'], floor: ['#3a3038', '#443840', '#2e252c'], roof: ['#3a2a44', '#55406a', '#1a1222'], stair: ['#9a8a90', '#5a4c54'], rooms: ['The Ossuary', 'Skull Library', 'Bone Throne Room', 'Crypt of Whispers', 'The Marrow Forge', 'Grim Armoury', 'Rattling Rehearsal Room', 'Crypt Café'] },
+  { name: "Dragon's Maw", amb: '#bc9893', ground: ['#2a1a1a', '#331f1d', '#241515'], rock: ['#5a3430', '#2d1b19', '#140a09'], lava: '#ff3c14', lava2: '#ffd040', crust: '#5a1408', bg: '#0e0504', lavaF: 0.15, wallF: 0.12, brick: ['#6a3a30', '#3e1e18', '#1a0806'], floor: ['#3a1e1a', '#442420', '#2c1612'], roof: ['#4a0e08', '#701a0e', '#220402'], stair: ['#7a4a40', '#4a2620'], rooms: ['Hoard Chamber', 'Egg Nursery', 'The Charred Den', 'Scale Shrine', 'Wyrm Larder', 'Ashen Gallery', 'Treasure Pile', 'Bone Grill'] },
+  { name: 'Gator Gulch', amb: '#98ada0', ground: ['#34421e', '#3c4a24', '#2e3a1a'], rock: ['#5a6a3a', '#33401f', '#1a220e'], lava: '#4a9a3a', lava2: '#9ad84a', crust: '#2a4a12', bg: '#0a1206', lavaF: 0.16, wallF: 0.14, brick: ['#6a5a3a', '#433a26', '#1e1a10'], floor: ['#3a3a26', '#44442e', '#30301e'], roof: ['#3a5a22', '#4e7a2e', '#1a2a10'], stair: ['#7a7a5a', '#4a4a32'], rooms: ['Gator Nursery', 'Bait Barrel Shed', 'Chomp\'s Throne', 'Sunken Boathouse', 'Crawdad Kitchen', 'Mossy Chapel', 'Turtle Shell Pile', 'Muddy Garage'] },
+  { name: 'Toadstool Bog', amb: '#ada698', ground: ['#3a3424', '#423c2a', '#342e1e'], rock: ['#6a5a40', '#3e3424', '#1d1810'], lava: '#6aa03a', lava2: '#c0e05a', crust: '#3a4a12', bg: '#0e0c06', lavaF: 0.14, wallF: 0.16, brick: ['#7a6a50', '#4a4030', '#221c12'], floor: ['#3a3428', '#443c2e', '#2e2820'], roof: ['#8a2a2a', '#c04a3a', '#3a1010'], stair: ['#8a7a5a', '#5a4c34'], rooms: ['Mushroom Cellar', 'Lily Pad Library', 'Tadpole Pool', 'Croak Choir Hall', 'Fly Pantry', 'Toad Spa', 'Spore Garden', 'Puddle Arcade'] },
+  { name: 'The Mire Heart', amb: '#94b4a8', ground: ['#1e2a1a', '#24321e', '#182414'], rock: ['#3a4a34', '#1e2a1a', '#0c140a'], lava: '#3ac06a', lava2: '#c0ff6a', crust: '#1a3a12', bg: '#060c04', lavaF: 0.17, wallF: 0.12, brick: ['#3a5a3a', '#223a22', '#0e1a0e'], floor: ['#1e2c1e', '#263626', '#182418'], roof: ['#1a4a2a', '#2a6a3a', '#0a220e'], stair: ['#5a6a4a', '#323e2a'], rooms: ['Hydra Nest', 'Bone Bayou', 'Drowned Chapel', 'Will-o-Wisp Hall', 'Sunken Treasury', 'Rotten Dock', 'Moss Throne', 'Hag\'s Pantry'] },
 ];
 
 function noise(rng, w, h, cell) {
@@ -453,6 +456,7 @@ export class World {
     g.fillStyle = th.bg; g.fillRect(0, 0, c.width, c.height);
     g.translate(0, LH * 2); // room for raised tiles on the top row
     this.oy = LH * 2;
+    const tex = terrain(th); this.tex = tex; this.flames = []; // living fire: [x, y] on screen, drawn and lit every frame
     const zOf = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? 0 : hgt[ty * W + tx] * LH);
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
       const i = ty * W + tx, t = this.g[i], z = hgt[i] * LH, x = tx * TS, y = ty * TS - z;
@@ -468,12 +472,13 @@ export class World {
           if (fh > 0) { R(g, x, y + 10, TS, fh, th.brick[1]); R(g, x, y + 12, TS, 1, th.brick[2]); R(g, x + 7, y + 10, 1, 2, th.brick[2]); R(g, x + 2, y + 12, 1, 3, th.brick[2]); R(g, x + 12, y + 12, 1, 3, th.brick[2]); R(g, x, y + 9 + fh, TS, 1, th.brick[2]); }
           continue;
         }
-        R(g, x, y - 6, TS, TS, th.rock[0]);
-        for (let k = 0; k < 3; k++) R(g, x + ((rng() * 14) | 0), y - 6 + ((rng() * 14) | 0), 2, 1, th.rock[1]);
+        g.drawImage(tex.rock, (tx & 3) * TS, (ty & 3) * TS, TS, TS, x, y - 6, TS, TS);
         if (hgt[i]) R(g, x, y - 6, TS, TS, `rgba(255,230,200,${0.05 * hgt[i]})`);
-        if (!this.solid(tx, ty - 1)) R(g, x, y - 6, TS, 1, '#ffffff22');
+        if (!this.solid(tx, ty - 1)) { R(g, x, y - 6, TS, 1, '#ffffff4a'); R(g, x, y - 5, TS, 1, '#ffffff1c'); }
+        if (!this.solid(tx - 1, ty)) R(g, x, y - 6, 1, TS, '#ffffff30');
+        if (!this.solid(tx + 1, ty)) R(g, x + TS - 1, y - 6, 1, TS, '#00000055');
         if (fh > 0) {
-          R(g, x, y + 10, TS, fh, th.rock[1]); R(g, x, y + 9 + fh, TS, 1, th.rock[2]);
+          R(g, x, y + 10, TS, fh, th.rock[1]); R(g, x, y + 9, TS, 1, '#ffe8c838'); R(g, x, y + 9 + fh, TS, 1, th.rock[2]);
           if (rng() < 0.5) R(g, x + ((rng() * 14) | 0), y + 11, 1, Math.max(2, fh - 2), th.rock[2]);
         }
         continue;
@@ -489,11 +494,9 @@ export class World {
         for (let k = 0; k < 3; k++) E(g, x + rng() * TS, y + rng() * TS, 1 + rng() * 3, 1 + rng() * 2, th.lava2);
         if (rng() < 0.5) R(g, x + rng() * 12, y + rng() * 12, 3, 2, th.crust);
       } else {
-        R(g, x, y, TS, TS, th.ground[(rng() * th.ground.length) | 0]);
-        for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 15) | 0), 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? th.ground[2] : th.rock[0]);
-        if (rng() < 0.12) { g.strokeStyle = th.rock[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + rng() * 16); g.lineTo(x + 8, y + rng() * 16); g.lineTo(x + 14, y + rng() * 16); g.stroke(); }
+        g.drawImage(tex.ground, (tx & 7) * TS, (ty & 7) * TS, TS, TS, x, y, TS, TS);
         if (hgt[i]) { R(g, x, y, TS, TS, RAISE[hgt[i]]); if ((tx + ty) % 3 === 0) R(g, x + 5, y + 9, 2, 1, '#ffffff22'); }
-        g.fillStyle = 'rgba(255,110,20,0.35)';
+        g.fillStyle = th.crust + '80';
         if (this.tile(tx - 1, ty) === 1) g.fillRect(x, y, 4, TS);
         if (this.tile(tx + 1, ty) === 1) g.fillRect(x + TS - 4, y, 4, TS);
         if (this.tile(tx, ty - 1) === 1) g.fillRect(x, y, TS, 4);
@@ -518,6 +521,16 @@ export class World {
         R(g, x, y + TS - 2, TS, 2, '#fff2d09a'); R(g, x, y + TS, TS, 1, '#000000a0'); // sunlit lip, then the drop
       }
     }
+    { // big soft patches over everything, then what the lava lights up (one pixel a tile, spread by the smoothing)
+      g.save(); g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'multiply'; g.drawImage(mottle(rng, W >> 1, H >> 1), 0, 0, this.pw, this.ph); g.restore();
+      const hot = cv(W, H), hg = hot.getContext('2d'); this.cut = new Uint8Array(W * H);
+      for (const i of this.lava) { const x = i % W, y = (i / W) | 0; hg.fillStyle = th.lava; hg.fillRect(x, y, 1, 1);
+        const over = (ty) => (ty < H ? zOf(x, ty) + (this.g[ty * W + x] === 2 ? 6 : 0) : 0); this.cut[i] = Math.min(TS, Math.max(0, over(y + 1), over(y + 2) - TS)); } // a cliff in front hides this much of the tile
+      this.hot = cv(W, H); const h2 = this.hot.getContext('2d'); h2.globalCompositeOperation = 'lighter'; h2.globalAlpha = 0.16;
+      for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]]) h2.drawImage(hot, ox, oy);
+    }
+    for (const i of this.stairs) { const h = hgt[i], x = (i % W) * TS, y = ((i / W) | 0) * TS - h * LH; this.flames.push([x + 1, y - 7], [x + TS * 3 - 1, y - 7]); } // a torch on both posts of every staircase
+    this.live = true;
     for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
   }
   // Sun from the top left: everything taller (cliffs, rocks, walls) throws a stepped shadow south and east onto
@@ -581,7 +594,7 @@ export class World {
     if (k === 0) { E(g, x, y, 3, 2.5, '#e8e2d0'); R(g, x - 2, y - 1, 1, 1, '#2a0a0a'); R(g, x + 1, y - 1, 1, 1, '#2a0a0a'); }
     else if (k === 1) { R(g, x - 4, y, 8, 1, '#d8d2c0'); R(g, x - 1, y - 3, 1, 6, '#d8d2c0'); }
     else if (k === 2) { E(g, x, y, 4, 3, th.rock[1]); E(g, x - 1, y - 1, 3, 2, th.rock[0]); }
-    else if (k === 3) { P(g, [x - 2, y + 2, x, y - 6, x + 2, y + 2], '#ff7a3a'); P(g, [x + 1, y + 2, x + 3, y - 3, x + 4, y + 2], '#ffb05a'); }
+    else if (k === 3) { E(g, x, y + 2, 5, 2.5, '#00000060'); for (const [a, b] of [[-4, 1], [-1, 3], [3, 2], [2, -1], [-3, -1]]) { R(g, x + a, y + b, 3, 2, th.rock[1]); R(g, x + a, y + b, 2, 1, th.rock[0]); } this.flames.push([x, y + 1, 1]); } // a little campfire
     else if (k === 4) { // duck banner
       R(g, x, y - 18, 1, 20, '#5a3a20'); R(g, x + 1, y - 18, 8, 11, '#a01818'); P(g, [x + 1, y - 7, x + 9, y - 7, x + 5, y - 4], '#a01818');
       E(g, x + 5, y - 13, 2.2, 1.7, '#ffcc2a'); E(g, x + 6, y - 15, 1.2, 1.2, '#ffcc2a');
@@ -629,6 +642,27 @@ export class World {
     if (sx + w > this.canvas.width) w = this.canvas.width - sx;
     if (sy + h > this.canvas.height) h = this.canvas.height - sy;
     if (w > 0 && h > 0) ctx.drawImage(this.canvas, sx, sy, w, h, dx, dy, w, h);
+    if (this.live && this.lava.length) this.drawLava(ctx, cx, cy, W, H);
+  }
+  // Flowing lava over the baked tiles, with a crust along every shore
+  drawLava(ctx, cx, cy, W, H) {
+    const now = performance.now() / 1000, f = ((now * 6) | 0) % LAVA_F, th = this.th, w = this.w, g = this.g, t = this.tex.lava;
+    const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(w - 1, Math.floor((cx + W) / TS)), y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(this.h - 1, Math.floor((cy + H) / TS));
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const i = ty * w + tx; if (g[i] !== 1) continue; const h = TS - this.cut[i]; if (h <= 0) continue;
+      const x = tx * TS - cx, y = ty * TS - cy; ctx.drawImage(t, f * 64 + (tx & 3) * TS, (ty & 3) * TS, TS, h, x, y, TS, h);
+      const n = g[i - w] !== 1, s = g[i + w] !== 1 && h === TS, l = g[i - 1] !== 1, r = g[i + 1] !== 1;
+      if (n) { R(ctx, x, y, TS, 3, th.rock[2]); R(ctx, x, y + 3, TS, 1, th.crust); for (let k = 0; k < 4; k++) R(ctx, x + k * 4 + ((tx * 5 + k) & 1), y + 3, 2, 1 + ((tx * 3 + k * 7 + ty) & 1), th.rock[2]); }
+      if (l) { R(ctx, x, y, 2, h, th.rock[2]); R(ctx, x + 2, y, 1, h, th.crust); } if (r) { R(ctx, x + TS - 2, y, 2, h, th.rock[2]); R(ctx, x + TS - 3, y, 1, h, th.crust); }
+      if (s) { R(ctx, x, y + TS - 1, TS, 1, th.rock[2]); R(ctx, x, y + TS - 2, TS, 1, th.lava2); }
+      ctx.fillStyle = th.rock[2]; if (n && l) ctx.fillRect(x + 2, y + 3, 3, 3); if (n && r) ctx.fillRect(x + TS - 5, y + 3, 3, 3); if (s && l) ctx.fillRect(x + 2, y + TS - 4, 3, 4); if (s && r) ctx.fillRect(x + TS - 5, y + TS - 4, 3, 4);
+    }
+  }
+  // Light the level itself gives off: lava, torches and campfires (light.js)
+  lights(t, cx, cy, W, H) {
+    if (!this.live) return;
+    if (this.lava.length) light.sheet(this.hot, 0, 0, this.pw, this.ph, 0.85 + Math.sin(t * 1.7) * 0.1);
+    for (const f of this.flames) if (f[0] > cx - 60 && f[0] < cx + W + 60 && f[1] > cy - 60 && f[1] < cy + H + 60) light.add(f[0], f[1] - 4, 52 + Math.sin(t * 11 + f[0]) * 4, '#ff9a4a', 0.62);
   }
   // lava bubbles + embers, only in view
   updateFx(dt, cx, cy, W, H) {
@@ -640,7 +674,13 @@ export class World {
     }
     for (let i = this.bub.length - 1; i >= 0; i--) { const b = this.bub[i]; b.t += dt; if (b.ember) b.y -= 22 * dt; if (b.t > b.max) this.bub.splice(i, 1); }
   }
-  drawFx(ctx) {
+  drawFx(ctx, cx = -1e9, cy = -1e9, W = 2e9, H = 2e9) {
+    const t = performance.now() / 1000;
+    for (const [x, y, big] of this.flames || []) { // three licks of flame, each a stack of pixels
+      if (x < cx - 20 || x > cx + W + 20 || y < cy - 20 || y > cy + H + 20) continue;
+      if (!big) { R(ctx, x - 2, y, 4, 2, '#3a2418'); }
+      for (let k = 0; k < 3; k++) { const c = ['#ff5a1a', '#ff9a2a', '#fff0a0'][k], hh = (big ? 9 : 7) - k * 2 + Math.sin(t * 13 + x + k * 2) * 1.5, ww = (big ? 5 : 4) - k; for (let q = 0; q < hh; q++) { const u = 1 - q / hh; R(ctx, Math.round(x - ww * u / 2 + Math.sin(t * 9 + q * 0.7 + x) * (q / hh) * 1.6), Math.round(y - q), Math.max(1, Math.round(ww * u)), 1, c); } }
+    }
     for (const b of this.bub) {
       const k = b.t / b.max;
       if (b.ember) { ctx.fillStyle = k < 0.5 ? '#ffd040' : '#ff6a1a'; ctx.fillRect(b.x, b.y, 1, 1); }

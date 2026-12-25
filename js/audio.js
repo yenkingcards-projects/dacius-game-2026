@@ -9,9 +9,14 @@ export function initAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ac = new AC();
-  master = ac.createGain(); master.gain.value = save.muted ? 0 : VOL; master.connect(ac.destination);
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.16; comp.connect(ac.destination); // big moments get loud without crackling
+  master = ac.createGain(); master.gain.value = save.muted ? 0 : VOL; master.connect(comp);
   sfxG = ac.createGain(); sfxG.gain.value = 0.55; sfxG.connect(master);
   musG = ac.createGain(); musG.gain.value = 0.2; musG.connect(master);
+  { // a short stone-hall echo behind every sound effect
+    const n = (ac.sampleRate * 0.9) | 0, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
+    const rv = ac.createConvolver(), wet = ac.createGain(); rv.buffer = b; wet.gain.value = 0.16; sfxG.connect(rv); rv.connect(wet); wet.connect(master);
+  }
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -43,7 +48,10 @@ export const sfx = {
   shoot() { if (!ac || !thr('s', 75)) return; noise(0.035, 0.06, 3200, 'highpass'); tone(170, 0.04, 'square', 0.03, 90); },
   hit() { if (!ac || !thr('h', 50)) return; tone(300, 0.04, 'square', 0.035, 150); },
   kill() { if (!ac || !thr('k', 50)) return; noise(0.07, 0.1, 1100); tone(200, 0.07, 'triangle', 0.07, 60); },
-  boom() { if (!ac || !thr('b', 90)) return; noise(0.35, 0.3, 600); tone(90, 0.3, 'sine', 0.3, 30); },
+  boom() { if (!ac || !thr('b', 90)) return; noise(0.35, 0.3, 600); tone(90, 0.3, 'sine', 0.3, 30); tone(52, 0.5, 'sine', 0.34, 24); noise(0.05, 0.16, 3600, 'highpass'); },
+  streak(n) { if (!ac || n < 5 || !thr('st', 45)) return; tone(392 * Math.pow(2, [0, 2, 4, 7, 9][n % 5] / 12 + Math.min(2, Math.floor(n / 15) * 0.5)), 0.07, 'triangle', 0.05); }, // climbs with the kill streak
+  tier(i) { if (!ac) return; const t = ac.currentTime; [0, 4, 7, 12, 16].slice(0, 3 + i).forEach((k, j) => { tone(440 * Math.pow(2, (k + i * 2) / 12), 0.16, 'square', 0.06, 0, sfxG, t + j * 0.055); }); tone(70, 0.4, 'sine', 0.3, 35); },
+  finale() { if (!ac) return; const t = ac.currentTime; noise(0.5, 0.45, 900); tone(60, 1.3, 'sine', 0.5, 22); tone(180, 0.9, 'sawtooth', 0.12, 30); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => tone(330 * Math.pow(2, n / 12), 0.5, 'triangle', 0.09, 0, sfxG, t + 0.25 + i * 0.07)); },
   quack() {
     if (!ac) return;
     const t = ac.currentTime;

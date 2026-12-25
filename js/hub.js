@@ -18,6 +18,8 @@ import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.
 import { save, persist, persistMeta, tryCode } from './save.js';
 import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, lateClaims } from './holidays.js';
 import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu, calendarMenu, drawBoard } from './merchant.js';
+import { turf } from './terrain.js';
+import { FX, light, drawGlow, castSprite } from './light.js';
 import { drawEventFx } from './eventfx.js';
 import { sfx } from './audio.js';
 import { input, consume } from './input.js';
@@ -41,6 +43,22 @@ export const PORTALS = [
 ].map((q, i) => ({ ...q, x: 88 + i * 91 }));
 const PX = (id) => PORTALS.find((q) => q.id === id).x;
 const PY = 350;
+function drawTree(g, t) { // four snowy tiers, blinking lights and a golden duck on top
+  const { x, y } = TREE; E(g, x, y, 22, 6, '#1a2a4a50'); R(g, x - 3, y - 9, 6, 9, '#5a3a24'); R(g, x - 3, y - 9, 2, 9, '#7a5234');
+  for (let i = 0; i < 4; i++) { const by = y - 6 - i * 14, w = 25 - i * 5, h = 22; P(g, [x - w, by, x, by - h, x + w, by], '#163f28'); P(g, [x - w + 1, by - 1, x, by - h, x + 2, by - 1], '#24683c'); for (let k = -w + 2; k < w - 2; k += 5) R(g, x + k, by - 1, 4, 2 + ((k + 40) % 2), '#eaf4ff'); P(g, [x - 5, by - h + 6, x, by - h, x + 5, by - h + 6], '#eaf4ff');
+    for (let k = 0; k < 6 - i; k++) { const lx = Math.round(x - w * 0.62 + (k / Math.max(1, 5 - i)) * w * 1.24), ly = by - 5 - ((k + i) % 2) * 3, on = Math.sin(t * 3 + k * 2 + i) > -0.35; R(g, lx, ly, 2, 2, on ? ['#ff5a4a', '#ffd24c', '#5ab4ff', '#ff90c4'][(k + i) % 4] : '#3a2a3a'); } }
+  spr(g, 'duck', x, y - 66);
+  for (const [bx, c, c2] of [[-17, '#c8302a', '#ffd24c'], [-6, '#3a7ae0', '#ffffff'], [9, '#8a4ad0', '#ffd24c']]) { R(g, x + bx, y - 5, 9, 7, c); R(g, x + bx + 4, y - 5, 2, 7, c2); R(g, x + bx, y - 5, 9, 1, '#ffffff50'); R(g, x + bx + 2, y - 7, 6, 2, c2); }
+}
+// Garden lamps beside the paths: [x, y of the foot]
+const SNOWED = { grass: ['#dfe8f0', '#e8eff6', '#d2deea'], grassFx: ['#b8cfe0', '#ffffff'], hedge: ['#2f5a3a', '#e8f0f8', '#244a2e', '#1c3a24'] };
+const TREE = { x: 466, y: 212 }; // the Duckmas tree
+const lampCol = (xm, i) => (xm ? ['#ff9a70', '#a8ff9a', '#ffd070'][i % 3] : '#ffcf80');
+const LAMPS = [[326, 170], [410, 170], [316, 262], [420, 262], [228, 272], [560, 280], [44, 272], [700, 280]];
+function drawLamp(g, x, y) {
+  E(g, x, y, 4, 1.6, '#00000050'); R(g, x - 1, y - 19, 2, 19, '#2e2438'); R(g, x - 1, y - 19, 1, 19, '#5a4a6a'); R(g, x - 2, y - 2, 4, 2, '#2e2438');
+  R(g, x - 3, y - 28, 6, 8, '#1e1628'); R(g, x - 2, y - 27, 4, 6, '#ffcf6a'); R(g, x - 1, y - 26, 2, 4, '#fff6d0'); R(g, x - 4, y - 29, 8, 1, '#4a3a5a'); R(g, x - 1, y - 31, 2, 2, '#4a3a5a');
+}
 // Thrillhouse's castle: two pairs of slim towers and one big keep in the middle that breaks the top of the frame.
 const CASTLE_UP = 46; // how far above the garden the view may look for it
 function drawCastle(g, t) {
@@ -280,6 +298,7 @@ export class Hub {
     }
     this.event = activeHoliday(); // a holiday event is on: its merchant and portal stand by the card table
     this.blocks = BLOCK.concat(this.event ? [{ x: CART.x - 30, y: CART.y - 12, w: 60, h: 14 }, { x: VENDOR.x - 11, y: VENDOR.y - 8, w: 22, h: 9 }, { x: GATE.x - 26, y: GATE.y - 8, w: 12, h: 9 }, { x: GATE.x + 14, y: GATE.y - 8, w: 12, h: 9 }] : [], save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
+    if (this.event === 'christmas') this.blocks.push({ x: TREE.x - 18, y: TREE.y - 7, w: 36, h: 9 });
     this.snow = CH.hub.style === 'castle' || this.event === 'christmas';
     const late = lateClaims(); if (late.length) setTimeout(() => UI.toast(`🎁 ${late.length} event reward${late.length > 1 ? 's' : ''} you forgot: now yours`), 1200);
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
@@ -348,11 +367,9 @@ export class Hub {
   bake() {
     const n = save.ducksDelivered, fl = unlockedFlowers(n), count = Math.min(this.spots.length, 60 + n * 3);
     const c = (this.canvas = cv(PW, PH)), g = c.getContext('2d'), rng = mulberry32(7), H = { ...HUBDEF, ...CH.hub };
+    this.white = H.style === 'castle'; if (this.event === 'christmas' && !this.white) { Object.assign(H, SNOWED); this.white = true; } // Merry Duckmas: every garden gets snow
     // grass
-    for (let y = 0; y < PH; y += 16) for (let x = 0; x < PW; x += 16) {
-      R(g, x, y, 16, 16, H.grass[(rng() * 3) | 0]);
-      for (let k = 0; k < 4; k++) R(g, x + ((rng() * 15) | 0), y + ((rng() * 14) | 0), 1, 2, rng() < 0.5 ? H.grassFx[0] : H.grassFx[1]);
-    }
+    { const tf = turf(H.grass, H.grassFx); for (let y = 0; y < PH; y += 128) for (let x = 0; x < PW; x += 128) g.drawImage(tf, x, y); }
     // patio
     R(g, 22, 30, 240, 120, H.patio[0]);
     for (let y = 30; y < 150; y += 6) { R(g, 22, y, 240, 1, H.patio[1]); for (let x = 22 + ((y / 6) % 2) * 6; x < 262; x += 12) R(g, x, y, 1, 6, H.patio[1]); }
@@ -543,6 +560,22 @@ export class Hub {
     } finally { if (this.busy) this.busy = false; }
   }
 
+  // Evening in the garden: a soft violet dusk, warmed by lamps, windows, the grill and every open portal
+  lights(ctx, W, H, cx, cy) {
+    if (!FX.q) return; const t = this.time, p = this.p, L = (x, y, r, c, a) => light.add(x, y, r, c, a);
+    light.begin(this.white ? '#5d6a9e' : '#7d779f', W, H, cx, cy); const XM = this.event === 'christmas';
+    L(p.x, p.y - 10, 130, '#ffe8c8', 0.34); L(95, 44, 74 + Math.sin(t * 9) * 3, '#ff9a4a', 0.75); L(142, 60, 130, '#ffd890', 0.5); L(370, 80, 110, '#ffd890', 0.6); L(607, 110, 100, '#ffd0e0', 0.5);
+    L(FOUNT.x, FOUNT.y - 6, 100, '#a8e0ff', 0.6 + Math.sin(t * 2) * 0.06);
+    LAMPS.forEach(([x, y], i) => L(x, y - 24, 88 + Math.sin(t * 7 + x) * 2, lampCol(XM, i), this.white ? 0.5 : 0.62)); if (XM) L(TREE.x, TREE.y - 34, 110, '#ffe0a0', 0.5);
+    for (const [q, c] of [[TP, '#ffd890'], [GR, '#c8a0ff'], [DK, '#ffb0a0'], [CART, '#ffd890']]) L(q.x, q.y - 14, 66, c, 0.6);
+    if (this.event) L(GATE.x, GATE.y - 26, 84, '#d8f0ff', 0.7);
+    for (const q of PORTALS) if (this.built(q.id) && !(this.rise && this.rise.q === q)) { L(q.x, PY, 105 + Math.sin(t * 3 + q.x) * 6, q.sw[1], 0.6); L(q.x, PY + 26, 60, q.sw[2], 0.45); } else L(q.x, PY, 60, '#c8b8d8', 0.35);
+    light.end(ctx);
+    ctx.globalCompositeOperation = 'lighter';
+    LAMPS.forEach(([x, y], i) => drawGlow(ctx, x - cx, y - 25 - cy, 18, lampCol(XM, i), 0.5));
+    if (FX.q > 1) for (let i = 0; i < 24; i++) { const k = Math.sin(t * 1.8 + i * 1.7); if (k <= 0) continue; const x = ((i * 97) % PW) + Math.sin(t * 0.7 + i) * 18 - cx, y = ((i * 61) % PH) + Math.cos(t * 0.9 + i * 2) * 11 - cy; drawGlow(ctx, x, y, 7, '#e8ff8a', k * 0.5); ctx.globalAlpha = k; ctx.fillStyle = '#ffffd0'; ctx.fillRect(x | 0, y | 0, 1, 1); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
   draw(ctx, W, H) {
     const cx = Math.round(clamp(this.cam.x - W / 2, 0, Math.max(0, PW - W))), castle = CH.hub.style === 'castle', cy = Math.round(clamp(this.cam.y - H / 2, castle ? -CASTLE_UP : 0, Math.max(0, PH - H)));
     ctx.fillStyle = castle ? '#22304e' : '#24561c'; ctx.fillRect(0, 0, W, H);
@@ -586,12 +619,7 @@ export class Hub {
     let si = 0;
     for (const r of RELICS) { if (!save.relics[r.id] || r.id === 'sedan') continue; const col = si % 7, row = (si / 7) | 0; if (row < 2) drawRelic(ctx, r.id, 165 + col * 6.2, 99 + row * 8, 0.45); si++; }
     if (save.relics.sedan) drawSedan(ctx, 471, 200, -1);
-    // hub currency readout
-    ctx.restore(); ctx.save();
-    const wd = CH.words, ro = `${wd.currency.icon} ${save.scales}   ${wd.collect.icon} ${save.ducksHeld}`;
-    ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, ctx.measureText(ro).width + 10, 16);
-    ctx.fillStyle = '#fff'; itext(ctx, ro, 10, 18);
-    ctx.translate(-cx, -cy);
+    // hub currency readout (after the actors, so the evening light never dims it)
     // actors (y-sorted)
     const p = this.p;
     const actors = [
@@ -605,7 +633,14 @@ export class Hub {
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),
       { y: p.y, d: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 3, 0, 0, TAU); ctx.fill(); spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
     ];
+    for (const [x, y] of LAMPS) actors.push({ y, d: () => drawLamp(ctx, x, y) });
+    if (FX.q) { ctx.globalAlpha = 0.28; const s = S.casual, fr = s.f[input.mx || input.my ? Math.floor(p.walk) % 2 % s.f.length : 0][p.face < 0 ? 1 : 0]; castSprite(ctx, fr, s.w, s.h, p.x - cx, p.y - cy); castSprite(ctx, S.queen.f[0][0], S.queen.w, S.queen.h, 588 - cx, 124 - cy); castSprite(ctx, S.princess.f[0][1], S.princess.w, S.princess.h, 626 - cx, 128 - cy); ctx.setTransform(1, 0, 0, 1, -cx, -cy); ctx.globalAlpha = 1; }
+    if (this.event === 'christmas') actors.push({ y: TREE.y, d: () => drawTree(ctx, t) });
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());
+    ctx.restore(); this.lights(ctx, W, H, cx, cy); ctx.save(); ctx.translate(-cx, -cy);
+    // names stay bright over the evening light
+    ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center';
+    for (const q of PORTALS) if (this.built(q.id) && !(this.rise && this.rise.q === q)) { const lb = (CH.modes[q.id] || q.label).toUpperCase(); ctx.fillStyle = '#000'; itext(ctx, lb, q.x + 1, 281); ctx.fillStyle = q.sw[2]; itext(ctx, lb, q.x, 280); }
     // bouncing "!" over royals with something to give
     const bang = (x, y, c) => { const by = y + Math.sin(t * 5) * 2; ctx.fillStyle = '#000'; ctx.fillRect(x - 2, by - 1, 5, 9); ctx.fillStyle = c; ctx.fillRect(x - 1, by, 3, 5); ctx.fillRect(x - 1, by + 6, 3, 1); };
     if (save.ducksHeld) bang(626, 92, '#ffcc2a');
@@ -630,6 +665,9 @@ export class Hub {
       else { ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffe14a'; ctx.fillRect(f.x, f.y, 2, 2); }
     }
     ctx.globalAlpha = 1;
-    ctx.restore();
+    ctx.restore(); light.bloom(ctx, W, H, this.white ? 0.1 : 0.24);
+    const wd = CH.words, ro = `${wd.currency.icon} ${save.scales}   ${wd.collect.icon} ${save.ducksHeld}`;
+    ctx.font = 'bold 10px Rubik, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#000a'; ctx.fillRect(6, 6, ctx.measureText(ro).width + 10, 16);
+    ctx.fillStyle = '#fff'; itext(ctx, ro, 10, 18);
   }
 }

@@ -8,6 +8,7 @@ import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
 import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship, heroOpen } from './characters.js';
 import { WEAPONS, weaponOpen } from './weapons.js';
 import { treeInfo } from './cards.js';
+import { guard, FX } from './light.js';
 import * as UI from './ui.js';
 import { Hub, FLOWERS } from './hub.js';
 import { Game } from './game.js';
@@ -61,6 +62,7 @@ if (isTouch) document.body.classList.add('touch');
 initTouch();
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
+if (DEBUG) { window.__fx = FX; const q = new URLSearchParams(location.search).get('q'); if (q) FX.q = +q; } // ?q=0..2 picture level
 if (DEBUG) window.__title = () => showTitle();
 if (DEBUG) window.__hero = (id) => { setHero(id); run = { blessing: null, meal: null, mealRar: null }; toHub(); }; // jump to a hero's hub
 let scene = null;
@@ -250,7 +252,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const el = now - last;
   if (el < 1000 / 62) return;
-  last = now;
+  last = now; if (scene && !scene.paused && !scene.busy && !document.hidden) guard(el);
   const dt = Math.min(0.05, el / 1000);
   pollInput();
   if (consume('pause') && scene instanceof Game) scene.togglePause();
