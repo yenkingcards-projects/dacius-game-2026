@@ -854,3 +854,11 @@ body:not(.touch) #clashHand { bottom: 92px; }
 @media (max-width: 700px) { #panel.grim.open .btns { position: static; background: none; } .gv { columns: 1; } .gpage { background: var(--pap); } .gshelf { grid-template-columns: repeat(2, 1fr); } .gbook { min-height: 118px; } .gbook .ati { font-size: 38px; } }
 @media (max-height: 460px) { .gshelf { grid-template-columns: repeat(5, 1fr); gap: 8px; } .gbook { min-height: 98px; padding: 6px 6px 6px 14px; gap: 3px; } .gbook .ati { font-size: 28px; } .gbook b { font-size: 12px; } .gbook small { font-size: 12px; }
   .gv { column-gap: 40px; } .grim .phead { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; } #panel.grim.open .btns { position: static; background: none; } .gshut { min-height: 170px; } .grim .btns { padding: 6px var(--s3); } .grim .ghint { margin-top: 8px; } }
+
+/* Grimoire story archive uses the same readable book layout without multi-column dialogue. */
+.garchive { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; }
+.garchive .btn { white-space:normal; line-height:1.35; text-align:left; }
+.gstory { columns:1; font:500 16px/1.5 Rubik,system-ui,sans-serif; }
+.gstory h4 { margin:16px 0 8px; color:#7a5232; }
+.gstory p { margin:0 0 12px; padding:0; }
+.gstory strong { color:#6a1a10; }

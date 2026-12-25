@@ -500,7 +500,7 @@ export class Game {
     if (this.mode === 'hell' && i === 1) this.scales += 3;
     if (this.mode === 'hell' && i >= 2) { const nx = this.levels[i + 1], b = BOSSES[nx.boss]; lines.length = 0; lines.push(['queen', `${i + 2} of ${this.levels.length}: ${nx.name}. Our scouts say ${b.short} lurks there.`], ['princess', i === this.levels.length - 2 ? 'The LAST one! And the ∞ combo pieces only show up down there!' : 'Bring the ducks home! And maybe a frog. A nice one.']); }
     const chap = this.mode === 'hell' && STORY[CH.id] ? STORY[CH.id].chapters[i] : null;
-    const own = (chap && chap.done) || ((CH.story.interlude || {})[this.mode] || [])[i];
+    const own = (chap && chap.done) || (this.mode === 'dragons' && STORY[CH.id]?.gauntlet?.[i]) || ((CH.story.interlude || {})[this.mode] || [])[i];
     await UI.sayAll(own || lines);
     const c = await UI.chooseCard({ title: '👑 Royal Boon', cards: royalOffer(this, 3) });
     await this.take(c);

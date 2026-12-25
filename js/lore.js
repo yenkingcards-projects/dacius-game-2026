@@ -657,9 +657,78 @@ export const BOOKS = [
       'She is not going to give it back.',
     ]),
   ] },
+  // Ledger fragments: new evidence is earned independently of the original page count.
+  { id: 'ledger', icon: '📜', name: 'The Traveling Ledger', sub: 'Six witnesses, two old leaves, and the line they left empty', col: '#dcad65', pages: [
+    P("l_latches", "🔑", "A Door Held from Within", "Dacius, on the back of a damp map", "Finish Dacius’s chapter 3", (S) => S.story.dacius >= 3, [
+      "I always thought the bars kept the ducks in. Then I saw a latch. It was on the wrong side. I could not have put my hand through the bars and turned it, but a duck could.",
+      "Queen Hiss had drawn eighteen little ponds. She was very proud of the one with duck feet where the water was. Twelve ponds had a line straight through them.",
+      "She did not cross the ponds out for me. She crossed them out for herself. They were places she could not give directions to any more.",
+      "Gerald hummed when I put the latches back. I have heard him make that noise twice, when somebody he liked came round the door.",
+      "I used to think a good map told you where to go. This one says where not to leave somebody behind.",
+      "I took it home. My daughter drew a flower at the edge of every crossing. I have kept the mud off that side.",
+    ], "put the latch BACK. they know how to use it"),
+    P("l_coin", "🪙", "The Scratch Under the Seal", "Twobeard, a page from the inventory", "Finish Twobeard’s chapter 4", (S) => S.story.twobeard >= 4, [
+      "Box number 001 has the same little rip as number 002. I weighed them. Same weight. I brought the magnifier. Same dust on the plastic.",
+      "Then I looked at the coins. The same face on both sides, the same scratch over the eye. I said, out loud, this cannot be a first edition.",
+      "A birthday should be the first edition of that birthday. I collect the cards because I can remember who sat at the table when I opened them. What would a new pack mean if the table never changed?",
+      "At home my fish had moved the stone. I had set it just so before I left. It was under the little bridge. I was delighted.",
+      "I cannot show you what the hood wanted from my card. Not the gold. It wanted the moment I laughed, and it wanted to know what had made me laugh.",
+      "So I put the scratched coin in a sleeve. It will be a terrible valuable thing when we learn what it cannot buy.",
+    ], "this is NOT an authentic coin. I bit it"),
+    P("l_tape", "📼", "The Missing Four Minutes", "Wheresscuba, notebook by the camera", "Finish Wheresscuba’s chapter 5", (S) => S.story.kenny >= 5, [
+      "CAM 2. Nine minutes past two. Door opens. One black paw. Three cats leave.",
+      "CAM 3. Ten minutes past two. A man says my name. The sound is exactly the way I say it. He says it again. The same little click before the last letter. The same breath.",
+      "SERVER FARM. There were thirty copies of a record. Same bad frame in every copy. That is how I knew the next frame could not tell me what happened next.",
+      "I rattled the tin. Sasha came. The voice tried saying 'tin', and none of them came.",
+      "I am keeping the whole tape, including the quiet bit. It is very tempting to cut the quiet bit out. You think it is the part where nothing happened.",
+      "I used to say that a camera never lies. A camera does not tell the truth either. That is something a person is going to have to do.",
+    ], "a paw is a good message if you know who wrote it"),
+    P("l_tax", "🪙", "The Toll Receipt", "Barnold, folded into a prayer journal", "Finish Barnold’s chapter 5", (S) => S.story.barnold >= 5, [
+      "I put the receipts on the table after the girls were asleep. Each one said a little more than the last one had said. Each was dated the same day.",
+      "Goldtooth had written the names of his opponents where the sums ought to be. He could not remember their faces. He used to have a good memory for them, he said.",
+      "The bill from the Emperor was wrapped around an old feast page. There were initials beside one line, but half the page was gone. I am not prepared to guess whose they were.",
+      "Nobody owns the next day. Nobody can charge you for it. I give thanks for it when it comes.",
+      "I drew the Toll Troll on the back of a receipt. Then I wrote his name underneath. Not his debt. His name.",
+      "Tomorrow, if there is a tomorrow, I shall ask him how he is. The girls insist that the moustache is too big.",
+    ], "MAKE IT BIGGER"),
+    P("l_mark", "📖", "Notes in Red Ink", "Thrillhouse, a returned library book", "Finish Thrillhouse’s chapter 4", (S) => S.story.thrillhouse >= 4, [
+      "I wrote a question in the margin. It said: tell me something that is yours. I gave the work back to the hall and waited.",
+      "ALL, said the hall. It wrote MINE. I marked it. Very clear handwriting, I told it. Shall we try a different word?",
+      "In the library ledger there was a date on every book, even the books that had been written afterwards. A page stamped with one day could never have a day written after it.",
+      "This is not how a library works. You must let people take the book home. They come back carrying their own bit of the story, with a stain or a leaf or a disagreement that you could never have predicted.",
+      "A friend of mine once returned a book covered in orange juice. I still tell the story, and they still laugh. I would not have liked to make them spill it every Tuesday for all the years of their life.",
+      "The hall has not written anything else yet. I have left it a new piece of paper. No grade, no deadline.",
+    ], "can I have a purple pen for marking. I would be very fair"),
+    P("l_purple", "🦋", "A Different Purple", "BBear, an art room note", "Finish BBear’s chapter 3", (S) => S.story.bbear >= 3, [
+      "He drew a caterpillar in purple. I drew a caterpillar in purple. They were different right from the start.",
+      "Mine had seven little feet where I could see them. His had ninety. He had counted the feet on all the caterpillars under his shell, and he had drawn what he knew.",
+      "Under his drawing he was very worried about writing the date. He said he had been told to write the same one every time.",
+      "I wrote a part of the date on a slip of paper. I asked him to finish it. He wrote a little something else instead, and we hung it up.",
+      "The very quiet one in the hood stood where we could see him. He watched the two pictures for a long time. He did not ask for purple.",
+      "I am keeping one in my folder. The other one is his. That is the important thing.",
+    ], "NINETY-TWO. forgot the back ones"),
+    P("l_ledger", "🗃️", "The Ledger That Traveled", "A pair of torn leaves, matched at the seam", "Find 20 pages from the older books and finish chapter 1 with 3 heroes", (S) => S.pages >= 20 && S.told >= 3, [
+      "Before there were twelve carts, there was one book. At each feast a person would write down one small thing that had happened that day for the first time.",
+      "A very great king put down the first joke he had ever got wrong. A little girl drew the dog under the table, with her father’s ink. For the longest entry, someone gave a list of the guests and then a list of the people who had made their chairs.",
+      "The book traveled between the eighteen gardens. Whenever a leaf grew loose, the next guest stitched it in. There is one mismatched stitch in every old leaf; that is how we have begun to put the pieces together.",
+      "Then came the days which were repeated. One by one the twelve lost their gates. A leaf in each of the merchants’ carts is all that remains of the old record. We have never asked a merchant to part with a leaf until they wished to show it.",
+      "Where the leaves meet there is a sentence in somebody’s hand. KEEP THIS DAY.",
+      "Below it there is a whole empty line. There is no stain on that line. Nothing has been cut out. Somebody left it there on purpose.",
+      "The first twelve carts had many forms of ink on them. They did not carry the next day with them. They carried a little bit of yesterday, and left room to write the rest.",
+    ]),
+    P("l_queen", "🕯️", "The Line I Left Empty", "Queen L, a private letter kept in the ledger", "Find 40 pages from the older books and finish chapter 1 with 4 heroes", (S) => S.pages >= 40 && S.told >= 4, [
+      "I wrote those words, 'Keep this day'. It was a good day. We were all spilling tea, and I wanted, years from then, to remember how it had felt.",
+      "I was not asking for the day to happen twice. I did not know that anything was listening that would mistake the two.",
+      "When the first cart arrived, I found a scrap of the same date in it. When the second came, I found the words again. By the time that the twelfth came, I had stopped opening the old book.",
+      "I thought that I had made a terrible command. I had not. But I wish that I had understood what the words could mean to someone so afraid of the next day.",
+      "There is another line beneath mine. I left it blank so that the next person would have somewhere to write. It is the line I am proud of now.",
+      "I have put the old leaf by the lamp. Come and ask me about the day. I will tell you the story, and if I tell it a little differently I shall try not to be cross with myself.",
+      "After that, please tell me about your day. I would like to hear something I do not know.",
+    ]),
+  ] },
   // ───────────────────────── IX ─────────────────────────
   { id: 'none', icon: '👁️', name: 'The Book With No Number', sub: 'It was not here yesterday', col: '#ff90c4', pages: [
-    P('x_two', '🪞', 'Two Hands', 'Unsigned. Read it twice, and the second time read down', 'Find 15 pages', (S) => S.pages >= 15, [
+    P('x_two', '🪞', 'Two Hands', 'Unsigned. Read it twice, and the second time read down', 'Find 15 pages from the older books', (S) => S.pages >= 15, [
       'Behold, two came to the last hall, and each of them had one half of a power, and neither half was any use.',
       'Red was the one and blue was the other. They had fought about it all the way there.',
       'Only at the end, with their backs to the wall, did one of them hold out his half and say: here, you have it.',
@@ -677,7 +746,7 @@ export const BOOKS = [
       'You cannot tell a man such a thing if you are a cat. You have got four minutes and one paw. So he opened the door and he chased them out, one to the left, one to the right, one straight ahead, so that there would be no one place. And he left his own paw prints by the toad, where they would be found, and he went back in, and lay down next to the bottle.',
       'He has not explained. He never will. He sleeps now with his back against that door.',
     ]),
-    P('x_hook', '🪝', 'The Seventh Hook', 'The Royal Armourer', 'Last 2 minutes in the Golden Chase and find 25 pages', (S) => S.golden >= 120 && S.pages >= 25, [
+    P('x_hook', '🪝', 'The Seventh Hook', 'The Royal Armourer', 'Last 2 minutes in the Golden Chase and find 25 pages from the older books', (S) => S.golden >= 120 && S.pages >= 25, [
       'There are six suits, and so there ought to be six hooks. I did the stand up last spring, and there are seven.',
       'The paint is worn off under the seventh, in the shape of a pair of shoulders. They were wide. He used to hang it up without looking, the way you do when you have been told a hundred times.',
       'I sanded it down to do the varnish, and there were marks on the post. They were little lines, with dates, going up it. Somebody had stood a child there, and laid a hand flat on its head, and cut a notch. It was the same child each time. The top one came to about my hip.',
@@ -686,7 +755,7 @@ export const BOOKS = [
       'Then she told me not to varnish over it. And she told me something else. She said: “He gets his height from him.” And she looked out of the window at the red fellow, who was in the flower bed on his hands and knees, letting the Princess ride him like a horse.',
       'I have put a new hook up. It is a good strong one. I put the felt on it, so that it will not scratch the gold.',
     ]),
-    P('x_crayon', '🖍️', 'The Hand in the Margin', 'Purple crayon, very large, over four pages', 'Find 30 pages', (S) => S.pages >= 30, [
+    P('x_crayon', '🖍️', 'The Hand in the Margin', 'Purple crayon, very large, over four pages', 'Find 30 pages from the older books', (S) => S.pages >= 30, [
       'HELLO. It is me. It has been me the whole time. I am Mossback. I am a turtle. This is my handwriting. I have been practising.',
       'I would like to explain about the gate. The man with the hood gave me a bag of coins and he said, “Do not let anyone through.” And I said, all right.',
       'He did not say WHICH WAY.',
@@ -696,7 +765,7 @@ export const BOOKS = [
       'I do not need a song or anything. I would just like for somebody to know. You can knock me over again tomorrow. I do not mind it. It is the only time that I get to see the sky.',
       'P.S. If you see BBear, tell him I need another purple.',
     ]),
-    P('x_queen', '👑', 'The Queen’s Confession', 'Queen L, by candle', 'Find 40 pages', (S) => S.pages >= 40, [
+    P('x_queen', '👑', 'The Queen’s Confession', 'Queen L, by candle', 'Find 40 pages from the older books', (S) => S.pages >= 40, [
       'It says in the histories that the portals in our plaza were ruined in the war. The champions rebuild them, stone by stone, and they are so proud. I have not had the heart to tell them.',
       'I broke them. I did it myself, in one night, with the big hammer, in my nightgown.',
       'It was the night that the ducks went down. I had come out, for I had heard someone call them in, and it was in my voice. Do you know what it is like to hear that? It had me exactly. It had the little lift that I do at the end.',
@@ -705,7 +774,7 @@ export const BOOKS = [
       'I put the hammer down. I left that one door standing. Every bad thing that has come up into my garden since then has come through the door that I could not break.',
       'I would do it again. I have put a light over it. Go and see. It is the only one of the seven that was never dark.',
     ], 'I know. I have always known. I kept it shut for you, on my side'),
-    P('x_last', '🌅', 'The Last Page', 'The Grimoire', 'Find 50 pages', (S) => S.pages >= 50, [
+    P('x_last', '🌅', 'The Last Page', 'The Grimoire', 'Find 50 pages from the older books', (S) => S.pages >= 50, [
       'You want to know how it ends. Everybody turns to the back. It is all right.',
       'It ends on a morning. There is no battle in it. The champions are all in the plaza, all six of them, and they do not know how they got there. There is a road now.',
       'On top of the fountain somebody opens the other eye.',
@@ -720,3 +789,7 @@ export const BOOKS = [
   ] },
 ];
 export const PAGES = BOOKS.flatMap((b) => b.pages.map((p) => Object.assign(p, { book: b.id })));
+
+// The original secret-book thresholds counted 80 pages when released. Adding new
+// testimony must not make the original revelations unlock earlier for existing saves.
+export const originalPagesFound = (got) => PAGES.reduce((n, p) => n + (p.book !== 'ledger' && !!got[p.id] ? 1 : 0), 0);
