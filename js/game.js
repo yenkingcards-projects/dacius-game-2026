@@ -13,6 +13,7 @@ import { CH } from './characters.js';
 import { STORY } from './story.js';
 import { THEMES } from './world.js';
 import * as Lt from './light.js';
+import { readableTheme } from './readability.js';
 import { placeEgg, drawEgg, hitEgg } from './eggs.js';
 import { rollTreasure, takeTreasure, clearTreasure, treasureVuln, treasureSoak, updateTreasure, drawTreasureFx, drawTreasureProp } from './treasures.js';
 import { relicById, placeRelics, drawRelic, drawSedan, setDone, RELIC_SETS } from './relics.js';
@@ -27,7 +28,7 @@ import { updateLair, drawLair } from './lair.js';
 import './partylairs.js';
 import { SPEC as HSPEC, ULT as HULT, GAD as HGAD } from './holidayfx.js';
 import './partyfx.js';
-import { startFx, killFx, lairFx } from './eventfx.js';
+import { startFx, killFx } from './eventfx.js';
 import { WEAPONS, heroWeapons, borrowed, weaponOpen, ultOf } from './weapons.js';
 import { drawShield } from './heroults.js';
 import { SKINS } from './shop.js';
@@ -161,15 +162,6 @@ function paintHammer(ctx) {
   ctx.fillStyle = '#c08aff'; ctx.fillRect(21, -3, 2, 6);
 }
 
-let vignette = null;
-function getVignette() {
-  if (vignette) return vignette;
-  const c = cv(320, 180), g = c.getContext('2d');
-  const gr = g.createRadialGradient(160, 90, 50, 160, 90, 190);
-  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(20,0,0,0.65)');
-  g.fillStyle = gr; g.fillRect(0, 0, 320, 180);
-  return (vignette = c);
-}
 
 // boss names come from the hero (Wheresscuba fights a laundry monster, not Scorchmaw)
 const BOSS_CUTS = { emperor: EmperorCut };
@@ -279,9 +271,8 @@ export class Game {
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
     const arena = this.L.arena || this.L.clash || this.L.duel || this.L.lanes;
     const theme = arena ? arenaTheme(THEMES[ti], this.L) : { ...THEMES[ti], ...th };
-    // The Manor has a gentler, readable light pass, including later levels with shared maps.
-    if (CH.id === 'thrillhouse') theme.clearLighting = true;
-    this.world = new World(theme, (Math.random() * 1e9) | 0, arena ? (this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : undefined);
+    // Every hero and every mode uses baked, readable color instead of a moving lighting sheet.
+    this.world = new World(readableTheme(theme), (Math.random() * 1e9) | 0, arena ? (this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : undefined);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
@@ -2297,7 +2288,8 @@ export class Game {
     if (!this.world) { ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, W, H); return; }
     const p = this.p, Wd = this.world, clear = !!Wd.th.clearLighting;
     this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
-    const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0;
+    // Hits still have local animation and HUD feedback; never shake the whole map.
+    const sx = 0, sy = 0;
     if (this.L.lair) { this.cam.x = clamp(this.cam.x, W / 2, this.world.pw - W / 2); if (H < this.world.ph) this.cam.y = clamp(this.cam.y, H / 2 - 64, this.world.ph - H / 2 + 24); } // no empty dark beyond the hall
     const cx = Math.round(this.cam.x - W / 2 + sx), cy = Math.round(this.cam.y - H / 2 + sy);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + H + m + 40;
@@ -2424,8 +2416,7 @@ export class Game {
       else this.drawEnemy(ctx, o, t);
     }
     Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t)), cx, cy, W, H); this._rt = t;
-    if (this.L.lanes || this.L.clash) Lt.clouds(ctx, cx, cy, W, H, t, clear ? .08 : .3);
-    Lt.drawLight(this, ctx, cx, cy, W, H, t);
+    // No screen-wide haze, moving shadows or additive light map over the terrain.
     for (const b of this.bullets) if (b.look) spr(ctx, 'b_' + b.look, b.x, b.y - b.z + 4, 0, b.vx < 0);
     ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center';
     for (const wk of this.walkers) { ctx.globalAlpha = Math.min(1, wk.t); spr(ctx, wk.spr, wk.x, wk.y - zt(wk.x, wk.y), Math.floor(t * 6) % 2, wk.vx < 0, false, wk.sc); ctx.fillStyle = '#ff9ad0'; itext(ctx, '♥', wk.x, wk.y - zt(wk.x, wk.y) - 26 + Math.sin(t * 5) * 2); }
@@ -2466,15 +2457,10 @@ export class Game {
     { const oc = this.cut ? ctx : over(ctx, W, H); this.drawTexts(oc, cx, cy, oc !== ctx); }
     if (ev) { drawEventTop(this, ctx, t); const tg = EVENTS[ev.type].target(this, ev); if (tg) this.drawCompass(ctx, tg[0], tg[1], EVENTS[ev.type].icon, t, ev.type === 'bounty'); }
     ctx.restore();
-    if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
-    Lt.drawAir(this, ctx, cx, cy, W, H, t);
-    // screen overlays
-    if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, clear ? Math.min(W, H) * .28 : 70, W / 2, H / 2, clear ? Math.hypot(W, H) * .5 : 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, clear ? 'rgba(4,2,12,0.58)' : 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${(0.1 + Math.sin(t * 10) * 0.04) * (clear ? .5 : 1)})`; ctx.fillRect(0, 0, W, H); }
-    if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurtFlash * (clear ? .18 : .35)})`; ctx.fillRect(0, 0, W, H); }
-    ctx.globalAlpha = clear ? .28 : 1; ctx.drawImage(getVignette(), 0, 0, W, H);
-    if (p.hp < p.maxHp * 0.3) { ctx.globalAlpha = (0.4 + Math.sin(t * 6) * 0.2) * (clear ? .5 : 1); ctx.drawImage(getVignette(), 0, 0, W, H); }
-    ctx.globalAlpha = 1;
+    // Weather stays in the set dressing and local enemy effects, not over the entire view.
+    // Only the deliberately chosen Lights Out challenge shades the edge, gently and statically.
+    if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, clear ? Math.min(W, H) * .28 : 70, W / 2, H / 2, clear ? Math.hypot(W, H) * .5 : 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, clear ? 'rgba(4,2,12,0.28)' : 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    // No pulsing vignette or full-screen rage/damage flash. Keep HP, hit feedback and the hero ring.
     const page = ctx; if (!this.cut) ctx = over(ctx, W, H); // the map, arrows and scores stay crisp above the lighting
     // off-screen arrows
     const arrow = (tx, ty, col, label) => {

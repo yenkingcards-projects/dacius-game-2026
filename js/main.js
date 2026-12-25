@@ -20,8 +20,7 @@ import { nextTrial } from './trials.js';
 import { INGREDIENTS } from './kitchen.js';
 import { nearestSeal } from './puzzles.js';
 import { TitleFx, styleTitle, cycleTitle } from './titles.js';
-import Glass, { start as startGlass, show, pace } from './glass.js';
-import { noiseMap } from './light.js';
+// The default renderer is crisp Canvas 2D; keep the optional post-process detached.
 
 buildSprites();
 // Swap the whole game over to a hero: their save profile, sprites, words, relics and HUD.
@@ -33,7 +32,7 @@ watchIcons();
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 let W = 640, H = 360;
-startGlass(document.getElementById('glass'), noiseMap(), document.getElementById('over'));
+// No WebGL sheet or second composited canvas: the painted map stays sharp.
 // Screen fit. A home-screen web app on iPhone can start with the window still in its launch shape
 // (portrait size, or short by the home-bar strip) and then rotate without sending a resize event.
 // So the size is measured on every hint (resize, rotation, visual viewport, returning to the app)
@@ -257,7 +256,7 @@ function frame(now) {
   const dt = Math.min(0.05, el / 1000);
   pollInput();
   if (consume('pause') && scene instanceof Game) scene.togglePause();
-  if (scene) { scene.update(dt); Glass.view = null; scene.draw(ctx, W, H); show(canvas, now / 1000); pace(now); }
+  if (scene) { scene.update(dt); scene.draw(ctx, W, H); }
   if (DEBUG) window.__scene = scene;
 }
 showTitle();

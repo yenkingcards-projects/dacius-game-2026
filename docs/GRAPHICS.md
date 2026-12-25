@@ -16,6 +16,6 @@ What each effect is, and where. Real = the actual technique. Look-alike = made a
 | Volumetric fog | look-alike | six steps through drifting noise, lit by the light map (`glass.js`) |
 | ACES | real, full curve | last step in `glass.js` |
 
-Slow phones step down by themselves (`pace`): gear 1 drops the fog and half the sharpness, gear 2 turns the sheet off, gear 3 also drops the extras in `light.js`.
+## Stable view (default)
 
-Thrillhouse uses a scoped Manor readability profile (also in shared late maps and alternate modes): brighter midtone terrain, soft neutral ambient fill, gentler contact shadows and vignette, less bloom and fog, clear player/projectile edges, and a film-curve mix that preserves dark details. Both Canvas 2D and the WebGL sheet honor it. Other heroes keep their original pass. Lights Out is still visibly darker without hiding the edges of the map.
+The full-screen WebGL sheet, dynamic lighting overlay, drifting fog, sunbeams/clouds, refracted reflections, screen shake and full-screen damage/rage flashes are not rendered. The shader code is retained for possible future opt-in use, but is not started. All characters and modes use a readable, gently lifted baked palette with crisp sprite edges, contrasting stairs and hazards, and subdued static shadows. Lava and water surfaces use stable textures, with local bubbles, flames, hit feedback and attack telegraphs remaining. The intentionally chosen Lights Out modifier uses only a mild, static edge shade. There is no change to collision, progression, save data, or attack rules.

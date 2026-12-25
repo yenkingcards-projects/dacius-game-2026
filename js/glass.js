@@ -33,7 +33,7 @@ void main(){
   vec3 gl = texture2D(glowA, v).rgb * .62 + texture2D(glowB, v).rgb * .8; c += gl * bloom * (1. - .85 * smoothstep(.2, .8, lum(c)));
   gl_FragColor = vec4(mix(film(c), clamp(c, 0., 1.), clarity), 1.);
 }`;
-const G = { on: false, gear: 0, view: null, page: null, flat: false }; // flat: words stay in the drawing (a cutscene covers it)
+const G = { on: false, gear: 0, view: null, page: null, flat: false, stable: true }; // flat: words stay in the drawing (a cutscene covers it)
 const CUT = { fog: 0, relief: 0.2, bloom: 0.45 }; // cutscenes: no fog over the black bars
 let gl = null, out = null, top = null, tc = null, used = false, dirty = false, P = {}, T = {}, F = {}, W = 0, H = 0, K = 0, bw = 0, bh = 0, n = 0;
 const DAY = { sun: [-.5, .62], fogCol: [.75, .85, 1], fog: 0, relief: .55, bloom: .55, rough: .72, clarity: 0 };
@@ -59,7 +59,7 @@ export function lift(ctx) {
 function wipe() { G.flat = false; if (!used && dirty) { tc.clearRect(0, 0, top.width, top.height); dirty = false; } used = false; }
 
 export function start(canvas, noise, above) { // noise: 256 x 256 values from 0 to 1 that tile
-  out = canvas; top = above || null; tc = top && top.getContext('2d'); try {
+  out = canvas; top = above || null; if (G.stable) return off(); tc = top && top.getContext('2d'); try {
     gl = out.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); if (!gl) return off();
     const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); if (!hp || !hp.precision) return off();
     build(noise); if (out.addEventListener) { out.addEventListener('webglcontextlost', (e) => { e.preventDefault(); off(); }); out.addEventListener('webglcontextrestored', () => { try { W = 0; F = {}; build(noise); G.on = true; out.style.display = ''; } catch { off(); } }); }
@@ -83,7 +83,7 @@ function blur(from, to, x, y) { use(P.blur, to.f, to.w, to.h); bind(0, from.o, P
 
 // view: { lamp, lampK, cam, sun, fogCol, fog, relief, bloom, rough }; anything missing takes a plain daylight value
 export function show(canvas, now) {
-  if (tc) wipe(); if (!gl || !G.on) return; const v = G.flat ? CUT : G.view || DAY, V = (k) => (v[k] === undefined ? DAY[k] : v[k]);
+  if (tc) wipe(); if (G.stable || !gl || !G.on) return; const v = G.flat ? CUT : G.view || DAY, V = (k) => (v[k] === undefined ? DAY[k] : v[k]);
   if (G.gear > 1) { if (out.style.display !== 'none') out.style.display = 'none'; return; } if (out.style && out.style.display) out.style.display = '';
   try {
     G.page = canvas; fit(canvas, G.gear ? 1 : G.scale || 2); gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, T.src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

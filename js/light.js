@@ -121,6 +121,7 @@ export function drawLava(W, ctx, cx, cy, vw, vh, t) {
   const x0 = Math.max(0, (cx / 16) | 0), x1 = Math.min(W.w - 1, ((cx + vw) / 16) | 0), y0 = Math.max(0, (cy / 16) | 0), y1 = Math.min(W.h - 1, ((cy + vh) / 16) | 0); let a = 1e9, b = 1e9, c = -1, d = -1;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (W.g[y * W.w + x] === 1) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }
   W.lavaSeen = c >= 0; if (c < 0) return;
+  if (Glass.stable || still.matches) t = 0; // fixed pool texture; local bubbles still signal hazards
   const F = flowTex(W.th), X = a * 16 - cx, Y = b * 16 - cy, w = (c - a + 1) * 16, h = (d - b + 1) * 16;
   ctx.save(); ctx.beginPath(); ctx.rect(X, Y, w, h); ctx.clip(); ctx.translate(X, Y);
   wrap(ctx, F.a, Math.round(a * 16 + t * 5 + Math.sin(t * 0.4) * 6), Math.round(b * 16 + t * 3), w, h);
@@ -143,7 +144,7 @@ function mesh(k) {
   return (meshes[k] = out);
 }
 export function caustics(ctx, x, y, w, h, t, col, a, wx = x, wy = y) { // fills a box; wx, wy pin it to the ground
-  if (Glass.gear > 2) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = false; const k = (t * 7) % 16, i = k | 0;
+  if (Glass.stable || Glass.gear > 2) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = false; const k = (t * 7) % 16, i = k | 0;
   ctx.globalAlpha = a * (1 - k + i); wrap(ctx, net(col, i), wx, wy, w, h, 128); ctx.globalAlpha = a * (k - i); wrap(ctx, net(col, i + 1), wx, wy, w, h, 128); ctx.restore(); ctx.imageSmoothingEnabled = s;
 }
 
@@ -151,6 +152,7 @@ export function caustics(ctx, x, y, w, h, t, col, a, wx = x, wy = y) { // fills 
 // lava and before the baked map, whose lava holes cut them to shape.
 let under = null; export const mirrored = (fn) => { under = fn; };
 function mirror(W, ctx, cx, cy, x0, y0, x1, y1, t) {
+  if (Glass.stable) return; // no warped reflections or rippling sheet
   const g = wet(W.th), hi = Glass.gear < 3; if (still.matches) t = 0;
   if (hi) { ctx.save(); ctx.translate(-cx, -cy); ctx.imageSmoothingEnabled = false;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { // the far bank, two pixels at a time, each strip swaying a little
@@ -172,7 +174,7 @@ export function flipCanvas(ctx, src, x, y, ox, oy, a = 0.4) { if (!src || !src.w
 // own light (lava, bog) along its underside.
 const skins = new Map();
 export function lit(ctx, name, x, y, fr, flip, scale, a, under) {
-  const s = S[name]; if (!s || a <= 0) return; const f = fr % s.f.length, key = name + f + (flip ? 'f' : '') + under; let c = skins.get(key);
+  const s = S[name]; if (!s || a <= 0) return; if (Glass.stable) a *= .6; const f = fr % s.f.length, key = name + f + (flip ? 'f' : '') + under; let c = skins.get(key);
   if (!c || c.src !== s.f[f][flip ? 1 : 0]) { if (skins.size > 500) skins.clear(); c = skin(s.f[f][flip ? 1 : 0], rgb(under)); skins.set(key, c); }
   const w = s.w * scale, h = s.h * scale, A = ctx.globalAlpha; ctx.globalAlpha = a; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(c, Math.round(x - w / 2), Math.round(y - h), w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = A;
 }
@@ -235,6 +237,7 @@ function ripple(g, Wd, qx, qy, w, h, t) {
   r.save(); r.scale(0.5, 0.5); caustics(r, 0, 0, w * 2, h * 2, t * 0.8, wet(Wd.th) ? '#c8ffa0' : '#ffb050', 1, -qx * 2, -qy * 2); r.restore(); r.globalCompositeOperation = 'multiply'; r.imageSmoothingEnabled = true; r.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); g.globalAlpha = 0.34; g.drawImage(rip, 0, 0);
 }
 export function drawLight(G, ctx, cx, cy, W, H, t) {
+  if (Glass.stable) return; // don't overlay the whole world, even if called by an older client
   const Wd = G.world, p = G.p, clear = !!Wd.th.clearLighting, power = clear ? .48 : 1, w = Math.ceil(W / SC) + 1, h = Math.ceil(H / SC) + 1, d = day(G), qx = -cx / SC, qy = -cy / SC;
   if (!lm || lm.width !== w || lm.height !== h) { lm = cv(w, h); lg = lm.getContext('2d'); }
   const g = lg; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = ambient(G); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
@@ -323,7 +326,7 @@ export function drawBooms(ctx, t) {
     for (const [px, py, s, del, up] of b.pf) { const k = (b.t - del) / 0.8; if (k <= 0 || k >= 1) continue; const grow = 0.45 + 0.55 * Math.min(1, k * 5), smoke = k > 0.42, R = Math.max(1, Math.round(b.r * s * grow * (smoke ? 1.05 - k * 0.5 : 1 - k * 0.35)));
       const c = smoke ? SMOKE[Math.min(2, ((k - 0.42) * 5) | 0)] : FIRE[Math.min(5, (k * 14) | 0)], x = Math.round(X + px * (0.6 + k * 0.7) - R), y = Math.round(Y + py * (0.6 + k * 0.6) - up * k * 1.6 - 5 - R);
       ctx.globalAlpha = smoke ? 0.6 * (1 - k) / 0.58 : 1; ctx.drawImage(disc(c, R), x, y); if (!smoke && k < 0.3 && R > 3) ctx.drawImage(disc(FIRE[Math.max(0, ((k * 14) | 0) - 1)], Math.round(R * 0.6)), x + Math.round(R * 0.25), y + Math.round(R * 0.2)); }
-    if (b.t < 0.5) { const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75 * (1 - b.t / 0.5); const R = b.r * 1.9; ctx.drawImage(glow('#ff9a3a'), X - R, Y - R - 6, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = s; }
+    if (b.t < 0.5) { const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (Glass.stable ? .26 : .75) * (1 - b.t / 0.5); const R = b.r * 1.9; ctx.drawImage(glow('#ff9a3a'), X - R, Y - R - 6, R * 2, R * 2); ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = s; }
   } ctx.globalAlpha = 1;
 }
 
@@ -335,6 +338,7 @@ function beams() { if (beam) return beam; beam = cv(128, 64); const g = beam.get
 export function clouds(ctx, cx, cy, W, H, t, a = 0.3) { if (pace.q < 1) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = a; ctx.save(); ctx.translate(cx, cy); wrap(ctx, mist('#0c2038'), cx + t * 9, cy + t * 4, W, H, 900); ctx.restore(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = s; }
 export function sunbeams(ctx, W, H, t, cx = 0, a = 0.3) { if (pace.q < 1) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * (0.8 + Math.sin(t * 0.5) * 0.2); ctx.transform(1, 0, 0.55, 1, 0, 0); const w = W * 0.95, o = (((cx * 0.35 - t * 3) % w) + w) % w; for (let x = -o - w; x < W; x += w) ctx.drawImage(beams(), x, 0, w, H * 0.95); ctx.restore(); ctx.imageSmoothingEnabled = s; }
 export function drawAir(G, ctx, cx, cy, W, H, t) { // screen space, over the level and under the read-outs
+  if (Glass.stable) return;
   const clear = !!G.world.th.clearLighting;
   if (day(G)) { sunbeams(ctx, W, H, t, cx, clear ? .12 : .24); return; } if (G.L.fx) return;
   const w = wet(G.world.th), ar = !!G.L.arena, T = still.matches ? 0 : t, s = ctx.imageSmoothingEnabled;
@@ -352,5 +356,5 @@ export function drawFlames(W, ctx, cx, cy, vw, vh, t) {
 }
 
 // ── pace ── the slow-phone gears live in glass.js; the last one also drops the mist and halos here
-export const pace = { get q() { return Glass.gear > 2 ? 0 : 2; } };
+export const pace = { get q() { return Glass.stable || Glass.gear > 2 ? 0 : 2; } };
 export const noiseMap = () => noise();
