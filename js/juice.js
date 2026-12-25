@@ -62,8 +62,8 @@ export function updateJuice(G, dt) {
   const F = J.fin; if (F) { // the finale: blasts all over it, then one big one and a rain of feathers
     F.t += dt;
     if (F.k < 7 && F.t > F.k * 0.16) { F.k++; const x = F.x + rand(-38, 38), y = F.y + rand(-30, 34); G.zHint = 0; G.burst(x, y, 16, pick(['#ffcf4a', '#ff7a2a', '#ffffff']), 150, 0.6); G.zHint = null; flash(G, x, y, 110, '#ffb04a', 0.3); G.shake = Math.max(G.shake, 7); sfx.boom(); }
-    else if (F.k === 7 && F.t > 1.25) { F.k = 8; G.zHint = 0; G.burst(F.x, F.y, 70, '#ffe08a', 260, 1); G.spark(F.x, F.y, 40, '#fff4d0', 170, 1.6, 3, false, 60); G.zHint = null; G.rings.push({ x: F.x, y: F.y + 26, r: 220, c: '#fff0b0', t: 0, z: 0 }); flash(G, F.x, F.y, 340, '#fff0c0', 0.8); F.white = 1; G.shake = 14; punch(G, 0.12); sfx.finale(); }
-    if (F.white > 0) F.white = Math.max(0, F.white - dt * 2.2);
+    else if (F.k === 7 && F.t > 1.25) { F.k = 8; G.zHint = 0; G.burst(F.x, F.y, 70, '#ffe08a', 260, 1); G.spark(F.x, F.y, 40, '#fff4d0', 170, 1.6, 3, false, 60); G.zHint = null; G.rings.push({ x: F.x, y: F.y + 26, r: 220, c: '#fff0b0', t: 0, z: 0 }); flash(G, F.x, F.y, 340, '#fff0c0', 0.8); F.white = 0.7; G.shake = 14; punch(G, 0.12); sfx.finale(); }
+    if (F.white > 0) F.white = Math.max(0, F.white - dt * 2.4);
   }
   if (J.zoom > 0.001) { J.zoom *= Math.exp(-dt * 3.2); canvas().style.transform = `scale(${(1 + J.zoom).toFixed(4)})`; } else if (J.zoom) { J.zoom = 0; canvas().style.transform = ''; }
 }
@@ -83,15 +83,17 @@ export function drawShadows(G, ctx, list, cx, cy, moving) {
   ctx.setTransform(1, 0, 0, 1, -cx, -cy); ctx.globalAlpha = 1;
 }
 
+// Pale ground (beaches, the art room) needs far less added light or it washes out: 1 on dark dirt, down to 0.2 on sand
+export function pale(G) { const th = G.world.th; if (th.pale === undefined) { const n = parseInt(th.ground[0].slice(1, 7), 16), v = (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; th.pale = clamp(1.35 - v * 2.1, 0.2, 1); } return th.pale; }
 const LOOT = { duck: ['#ffd040', 40, 0.6], scale: ['#4affc8', 34, 0.5], chest: ['#ffc040', 46, 0.6], heart: ['#ff6a8a', 34, 0.5] };
 const PROP = { guitar: '#aa6eff', cd: '#5ab4ff', relic: '#ffe07a', boxcars: '#ff5a6a', treasure: '#ffd24c', egg: '#ffe0a0' };
 // Everything in a run that gives light. ctx is in screen space.
 export function lightRun(G, ctx, W, H, cx, cy) {
   if (!FX.q) return; const t = G.time, p = G.p, L = G.L, Wd = G.world, dark = G.mod.dark, z = (x, y) => Wd.hAt(x, y) * LH;
-  const amb = dark ? '#120c22' : L.lanes || L.clash || L.arena || L.lair || L.duel ? DAY : Wd.th.amb || '#93828c';
+  const amb = dark ? '#120c22' : L.lanes || L.clash || L.arena || L.lair || L.duel ? DAY : pale(G) < 0.75 ? '#a89cae' : Wd.th.amb || '#93828c';
   light.begin(amb, W, H, cx, cy); Wd.lights(t, cx, cy, W, H);
   const py = p.y - p.zs - 10, rg = G.rageOn;
-  light.add(p.x, py, (dark ? 190 : 200) + (rg ? Math.sin(t * 23) * 9 : 0), rg ? '#ff8a4a' : '#ffe4c0', dark ? 1 : 0.6); if (rg) light.add(p.x, py, 85, '#ffb060', 0.8);
+  light.add(p.x, py, (dark ? 190 : 200) + (rg ? Math.sin(t * 23) * 9 : 0), rg ? '#ff8a4a' : '#ffe4c0', dark ? 1 : 0.25 + 0.35 * pale(G)); if (rg) light.add(p.x, py, 85, '#ffb060', 0.8);
   if (p.muzzle > 0) light.add(p.x + Math.cos(p.aim) * 22, py + Math.sin(p.aim) * 22, 74, '#ffd890', 0.9);
   let n = 0; const cap = FX.q > 1 ? 70 : 26;
   for (const b of G.bullets) { if (n++ > cap) break; light.add(b.x, b.y - b.z, 24, b.col || '#ffc060', 0.4); }
@@ -100,7 +102,7 @@ export function lightRun(G, ctx, W, H, cx, cy) {
   for (const o of G.props) { const c = PROP[o.k]; if (c) light.add(o.x, o.y - z(o.x, o.y) - 10, 62, c, 0.6 + Math.sin(t * 3) * 0.08); }
   for (const r of Wd.rooms) if (r.a < 0.98) light.add((r.x + r.w / 2) * 16, (r.y + r.h / 2) * 16 - 6, r.w * 13, '#ffd8a0', (1 - r.a) * 0.75);
   for (const e of G.enemies) {
-    if (e.boss) { light.add(e.x, e.y - 40, 190, '#ffe0d0', 0.7); if (e.warn) { const [mx, my] = muzzle(e); light.add(mx, my, 150, '#ff6a4a', 0.8); } }
+    if (e.boss) { light.add(e.x, e.y - 40, 190, '#ffe0d0', 0.2 + 0.5 * pale(G)); if (e.warn) { const [mx, my] = muzzle(e); light.add(mx, my, 150, '#ff6a4a', 0.8); } }
     else if (e.burnT > 0) light.add(e.x, e.y - (e.zs || 0) - 6, 38, '#ff8a3a', 0.6); else if (e.elite || e.champ || e.golden) light.add(e.x, e.y - (e.zs || 0) - 8, 54, e.golden ? '#ffd23a' : '#ffd8b0', 0.55); else if (e.wind > 0) light.add(e.x, e.y - (e.zs || 0), 48, '#ff7a5a', 0.7); else if (e.rift) light.add(e.x, e.y - 14, 90, '#b060ff', 0.8); else if (!e.prop) light.add(e.x, e.y - (e.zs || 0) - 8, 30, '#ffd8c0', 0.42); // enough to see every foe coming
   }
   for (const m of G.meteors) light.add(m.x, m.y - z(m.x, m.y), m.r * 2.6, m.c || '#ff5a3a', 0.8);
@@ -136,11 +138,11 @@ export function drawStreak(G, ctx, W, H) {
   const J = G.jc; if (!J) return; const F = J.fin;
   if (F && F.white > 0) { ctx.fillStyle = `rgba(255,248,224,${(F.white * (calmer.matches ? 0.25 : 0.75)).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
   if (G.cut || J.n < 5) return;
-  const c = [...TIERS].reverse().find((q) => J.n >= q[0]), col = c ? c[2] : '#ffffff', s = 1 + J.pop * 0.28, x = 34, y = isTouch ? 74 : 86;
-  ctx.save(); ctx.textAlign = 'center'; ctx.globalAlpha = clamp(J.nt * 2, 0, 1); ctx.translate(x, y); ctx.rotate(-0.07); ctx.scale(s, s); ctx.lineJoin = 'round';
+  const c = [...TIERS].reverse().find((q) => J.n >= q[0]), col = c ? c[2] : '#ffffff', s = 1 + J.pop * 0.28, x = W - 34, y = isTouch ? 124 : 140; // under the minimap: the left side belongs to the toasts
+  ctx.save(); ctx.textAlign = 'center'; ctx.globalAlpha = clamp(J.nt * 2, 0, 1); ctx.translate(x, y); ctx.rotate(0.07); ctx.scale(s, s); ctx.lineJoin = 'round';
   ctx.font = '20px Bungee, sans-serif'; ctx.strokeStyle = '#1a0508'; ctx.lineWidth = 5; ctx.strokeText(J.n, 0, 0); ctx.fillStyle = col; ctx.fillText(J.n, 0, 0);
   ctx.font = '7px Bungee, sans-serif'; ctx.lineWidth = 3; ctx.strokeText('STREAK', 0, 9); ctx.fillStyle = '#ffffff'; ctx.fillText('STREAK', 0, 9);
   ctx.fillStyle = '#1a0508'; ctx.fillRect(-19, 13, 38, 4); ctx.fillStyle = col; ctx.fillRect(-18, 14, 36 * clamp(J.nt / 2.4, 0, 1), 2); ctx.restore();
-  if (J.tt > 0 && J.tier) { const k = 1.5 - J.tt, z = k < 0.12 ? 2 - k * 8 : 1; ctx.save(); ctx.globalAlpha = Math.min(1, J.tt * 3); ctx.textAlign = 'left'; ctx.translate(x + 28, y + 2); ctx.rotate(-0.07); ctx.scale(z, z); ctx.font = '12px Bungee, sans-serif'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a0508'; ctx.lineWidth = 4; ctx.strokeText(J.tier[1], 0, 0); ctx.fillStyle = J.tier[2]; ctx.fillText(J.tier[1], 0, 0); ctx.restore(); }
+  if (J.tt > 0 && J.tier) { const k = 1.5 - J.tt, z = k < 0.12 ? 2 - k * 8 : 1; ctx.save(); ctx.globalAlpha = Math.min(1, J.tt * 3); ctx.textAlign = 'right'; ctx.translate(x - 28, y + 2); ctx.rotate(0.07); ctx.scale(z, z); ctx.font = '12px Bungee, sans-serif'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a0508'; ctx.lineWidth = 4; ctx.strokeText(J.tier[1], 0, 0); ctx.fillStyle = J.tier[2]; ctx.fillText(J.tier[1], 0, 0); ctx.restore(); }
 }
 

@@ -205,6 +205,10 @@ function startRun(tree, mode = 'hell', heat = 0, weapon = CH.weapons[0]) {
 }
 
 // ---- title buttons ----
+{ // the cover leans towards the mouse or finger, like a card in the hand
+  const T = document.getElementById('title'), A = T.querySelector('.tart');
+  T.addEventListener('pointermove', (e) => { A.style.setProperty('--rx', ((0.5 - e.clientY / innerHeight) * 9).toFixed(2) + 'deg'); A.style.setProperty('--ry', ((e.clientX / innerWidth - 0.5) * 12).toFixed(2) + 'deg'); });
+}
 document.getElementById('tPlay').addEventListener('click', () => { initAudio(); document.getElementById('title').classList.add('hidden'); pickHero(); });
 document.getElementById('tCode').addEventListener('click', async () => {
   initAudio();

@@ -2,7 +2,8 @@
 // The newest unlocked one shows by default; the 🎨 button on the title cycles through the unlocked ones.
 import { save, meta, persistMeta, peekProfile } from './save.js';
 import { ORDER } from './characters.js';
-import { rand, TAU } from './util.js';
+import { rand, TAU, cv } from './util.js';
+import { light, drawGlow } from './light.js';
 
 export const TITLES = [
   { at: 0, id: 'ember', name: 'Ember', bg: ['#1a0604', '#5a1404'], p: ['#ff6a1a', '#ffcf4a'], glow: '#ff4a00', logo: '#ffcf3a', shade: '#7a1a00', move: 'up' },
@@ -43,6 +44,21 @@ export function styleTitle(el) {
   if (b) b.classList.toggle('hidden', unlockedTitles().length < 2);
 }
 
+// A wall of pixel fire along the bottom, in the theme's own colours: each cell cools a little as it climbs and drifts with the wind.
+const FW = 160, FH = 58;
+class Fire {
+  constructor(T) {
+    this.c = cv(FW, FH); this.g = this.c.getContext('2d'); this.d = this.g.createImageData(FW, FH); this.v = new Uint8Array(FW * (FH + 1)).fill(0); this.v.fill(30, FW * FH); this.acc = 0;
+    const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), st = [[...hx(T.bg[1]), 0], [...hx(T.shade), 130], [...hx(T.glow), 215], [...hx(T.p[0]), 240], [...hx(T.p[1]), 255], [255, 250, 225, 255]];
+    this.pal = []; for (let i = 0; i <= 36; i++) { const k = (i / 36) * 5, a = Math.min(4, k | 0), f = k - a; this.pal.push(st[a].map((v, j) => v + (st[a + 1][j] - v) * f)); }
+    for (let i = 0; i < 90; i++) this.step();
+  }
+  step() { const v = this.v; for (let y = 1; y <= FH; y++) for (let x = 0; x < FW; x++) { const s = y * FW + x, r = Math.random(), h = v[s] - (r < 0.62 ? 1 : 0) - (r < 0.16 ? 1 : 0); const dx = x + ((Math.random() * 3) | 0) - 1; v[(y - 1) * FW + (dx < 0 ? FW - 1 : dx >= FW ? 0 : dx)] = h > 0 ? h : 0; } }
+  update(dt) { this.acc += dt; if (this.acc < 1 / 30) return; this.acc = 0; this.step(); const D = this.d.data, v = this.v; for (let i = 0, o = 0; i < FW * FH; i++) { const p = this.pal[v[i]]; D[o++] = p[0]; D[o++] = p[1]; D[o++] = p[2]; D[o++] = p[3]; } this.g.putImageData(this.d, 0, 0); }
+}
+// The cover picture melted down to a few pixels: a glowing, flickering room behind the real one
+let art = null; { const im = new Image(); im.onload = () => { art = cv(26, 15); const g = art.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(im, 0, im.height * 0.1, im.width, im.height * 0.58, 0, 0, 26, 15); }; im.src = 'assets/dacius.jpg'; }
+
 // canvas half: the backdrop and its particles
 export class TitleFx {
   constructor(W, H) { this.W = W; this.H = H; this.t = 0; this.T = currentTitle(); this.e = []; for (let i = 0; i < 80; i++) this.e.push(this.mk(true)); }
@@ -53,6 +69,7 @@ export class TitleFx {
   update(dt, W, H) {
     this.W = W; this.H = H; this.t += dt;
     const T = currentTitle(); if (T !== this.T) { this.T = T; this.e = this.e.map(() => this.mk(true)); }
+    if (T.move === 'up') { if (!this.fire || this.fire.T !== T) { this.fire = new Fire(T); this.fire.T = T; } this.fire.update(dt); }
     const m = T.move, t = this.t;
     for (const e of this.e) {
       if (m === 'up') { e.y -= e.v * dt; e.x += Math.sin(t * 2 + e.w) * 8 * dt; if (e.y < -4) Object.assign(e, this.mk(false)); }
@@ -65,6 +82,8 @@ export class TitleFx {
     const { W, H } = this, T = this.T, t = this.t;
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1]);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (art && T.id === 'ember') { c.imageSmoothingEnabled = true; c.globalAlpha = 0.5 + Math.sin(t * 5) * 0.03 + Math.sin(t * 13) * 0.02; const z = 1.12 + Math.sin(t * 0.2) * 0.04; c.drawImage(art, W / 2 - W * z / 2 + Math.sin(t * 0.13) * 14, H / 2 - H * z / 2, W * z, H * z); c.globalAlpha = 1; c.imageSmoothingEnabled = false; }
+    if (this.fire && T.move === 'up') { const fh = H * 0.55; c.globalAlpha = 0.85; c.drawImage(this.fire.c, 0, H - fh, W, fh); c.globalAlpha = 1; }
     if (T.bands) { // aurora ribbons
       c.globalCompositeOperation = 'lighter';
       T.bands.forEach((col, k) => { c.globalAlpha = 0.12; c.fillStyle = col; for (let x = 0; x < W; x += 4) { const y = H * (0.22 + k * 0.12) + Math.sin(x * 0.012 + t * 0.6 + k * 2) * 22; c.fillRect(x, y, 4, 40 + Math.sin(x * 0.03 + t) * 14); } });
@@ -81,6 +100,7 @@ export class TitleFx {
       if (tw) c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + e.w * 5);
       c.fillRect(e.x, e.y, e.s, e.s);
     }
-    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'lighter'; for (const e of this.e) if (e.s > 2) drawGlow(c, e.x + 1, e.y + 1, e.s * 4, T.p[1], 0.4); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    light.bloom(c, W, H, 0.35);
   }
 }

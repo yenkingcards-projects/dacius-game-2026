@@ -43,7 +43,7 @@ import { blessOffer } from './perks.js';
 import { setupExplore, updateExplore, drawExplore, miniExplore } from './explore.js';
 import { rollTrait, traitSteer, traitUpdate, traitHit, traitKill, drawTrait } from './mobs.js';
 import { light, FX } from './light.js';
-import { juiceLevel, juiceKill, juiceBoom, juiceVolley, updateJuice, bossEnter, drawShadows, drawFallen, lightRun, drawHalos, drawAir, drawStreak } from './juice.js';
+import { juiceLevel, juiceKill, juiceBoom, juiceVolley, updateJuice, bossEnter, drawShadows, drawFallen, lightRun, pale, drawHalos, drawAir, drawStreak } from './juice.js';
 import { updateMech, mechTake, drawMechGround, drawMechOver } from './bossmech.js';
 import { updateBossStage, endStage, shedBits, stageProp, muzzle, drawStageGround, drawStageOver, drawBeast, drawStun, drawRoot } from './bossstage.js';
 
@@ -686,7 +686,7 @@ export class Game {
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; } // perfect-dodge slow motion
     const calm = calmOn(this); // inside a shrine: no foes, and the stage clock waits
     if (!calm) this.t += dt;
-    this.updatePlayer(dt);
+    this.mend(); this.updatePlayer(dt);
     this.run('tick', dt);
     this.world.flow(p.x, p.y);
     this.buildGrid();
@@ -2228,6 +2228,13 @@ export class Game {
     else if (k.k === 'ing') this.gainIng(k.id);
   }
 
+  // A place or an angle that stopped being a number would leave a fight nobody can see or finish: put it right instead
+  mend() {
+    const p = this.p, ok = Number.isFinite;
+    if (ok(p.x) && ok(p.y)) { this.okX = p.x; this.okY = p.y; } else { console.warn('mend: hero place'); p.x = this.okX; p.y = this.okY; p.ti = undefined; p.dvx = p.dvy = 0; p.mv = null; }
+    if (!ok(p.aim)) { console.warn('mend: aim'); p.aim = 0; } if (!ok(this.cam.x) || !ok(this.cam.y)) { this.cam.x = p.x; this.cam.y = p.y; } if (!ok(p.zs)) p.zs = 0; if (!ok(p.hop)) p.hop = 0;
+    for (const e of this.enemies) if (!ok(e.x) || !ok(e.y)) { console.warn('mend: foe place', e.type, e.state, e.st, e.sdx, e.kx); if (e.boss) { e.x = p.x; e.y = p.y - 90; e.kx = e.ky = 0; e.state = 'idle'; e.st = 0; e.warn = 0; } else e.dead = true; }
+  }
   // ───────── fx ─────────
   spark(x, y, n, color, spd, life, size, add, grav = 0, vx0, vy0) {
     const z = this.zHint ?? (this.world ? this.world.hAt(x, y + 10) * LH : 0);
@@ -2275,7 +2282,7 @@ export class Game {
   // Everything with a world position is drawn at (x, y - z) where z is its terrain height in px.
   draw(ctx, W, H) {
     if (!this.world) { ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, W, H); return; }
-    const p = this.p, Wd = this.world;
+    this.mend(); const p = this.p, Wd = this.world;
     this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
     const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0;
     if (this.L.lair) { this.cam.x = clamp(this.cam.x, W / 2, this.world.pw - W / 2); if (H < this.world.ph) this.cam.y = clamp(this.cam.y, H / 2 - 64, this.world.ph - H / 2 + 24); } // no empty dark beyond the hall
@@ -2438,7 +2445,7 @@ export class Game {
     }
     if (!this.L.arena) { drawMechOver(this, ctx, t); drawStageOver(this, ctx, t); }
     if (B && B.gd) drawGuard(this, ctx, B, t);
-    ctx.restore(); drawAir(this, ctx, W, H, cx, cy); light.bloom(ctx, W, H, this.rageOn ? 0.6 : 0.42); ctx.save(); ctx.translate(-cx, -cy); // haze and bloom, under the words
+    ctx.restore(); drawAir(this, ctx, W, H, cx, cy); light.bloom(ctx, W, H, (this.rageOn ? 0.6 : 0.42) * pale(this)); ctx.save(); ctx.translate(-cx, -cy); // haze and bloom, under the words
     // damage numbers
     ctx.textAlign = 'center'; ctx.font = 'bold 9px Rubik, sans-serif';
     if (this.ultFx && HULT[this.ultFx.k] && HULT[this.ultFx.k].draw) HULT[this.ultFx.k].draw(this, ctx, this.ultFx, t);
