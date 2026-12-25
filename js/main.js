@@ -1,7 +1,7 @@
 import { activeDeck } from './deck.js';
 import { watchIcons } from './icons.js';
 import { isTouch, rand, pick, TAU } from './util.js';
-import { save, persist, tryCode, meta, loadProfile, peekProfile } from './save.js';
+import { save, persist, tryCode, meta, loadProfile, peekProfile, markPortalEntered } from './save.js';
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
 import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
@@ -9,7 +9,7 @@ import { CHARACTERS, ORDER, CH, selectCH, buildWords, fellowship, heroOpen } fro
 import { WEAPONS, weaponOpen } from './weapons.js';
 import { treeInfo } from './cards.js';
 import * as UI from './ui.js';
-import { Hub, FLOWERS } from './hub.js';
+import { Hub, FLOWERS, PORTALS } from './hub.js';
 import { Game } from './game.js';
 import { settleRun, legends, completion, enterCode, MASTERY_XP } from './meta.js';
 import { STORY, STORY_LEN, storyCount, storyDone } from './story.js';
@@ -198,6 +198,8 @@ function startRun(tree, mode = 'hell', heat = 0, weapon = CH.weapons[0]) {
     toggleMute: () => { setMuted(!save.muted); persist(); return save.muted; },
     onEnd: (r) => { run = { blessing: null, meal: null, mealRar: null }; persist(); toHub(r); },
   });
+  // A portal counts only once its regular run actually starts, not on opening a picker.
+  if (PORTALS.some(q => q.id === mode)) markPortalEntered();
   scene = g; window.__game = DEBUG ? g : undefined;
   clearFlags(); UI.hudShow(true, 'run');
   sfx.rage();

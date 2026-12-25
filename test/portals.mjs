@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+const data = new Map();
+globalThis.localStorage = { getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,String(v)) };
+const {loadProfile, save, meta, markPortalEntered, hasEnteredPortal, profileKey, persist} = await import('../js/save.js');
+const heroes = ['dacius','twobeard','kenny','barnold','thrillhouse','bbear'];
+assert.equal(save.built.hell,true); assert.equal(hasEnteredPortal(heroes),false);
+save.built.golden=true; persist(); assert.equal(hasEnteredPortal(heroes),false,'building is not entering');
+loadProfile('thrillhouse'); assert.equal(save.built.hell,true); assert.equal(hasEnteredPortal(heroes),false);
+markPortalEntered(); assert.equal(hasEnteredPortal(heroes),true);
+loadProfile('dacius'); assert.equal(hasEnteredPortal(heroes),true);
+assert.equal(JSON.parse(data.get('dacius-rage-2026:meta')).enteredPortal,true);
+delete meta.enteredPortal; data.set(profileKey('bbear'),JSON.stringify({runs:1,built:{arena:true}}));
+assert.equal(hasEnteredPortal(heroes),true,'older completed run on another hero is grandfathered');
+delete meta.enteredPortal; data.delete(profileKey('bbear'));
+data.set(profileKey('kenny'),JSON.stringify({runs:0,seenCh:{0:true},built:{}}));
+assert.equal(hasEnteredPortal(heroes),true,'previously entered but unfinished Hell Run is grandfathered');
+console.log('First regular portal entry, cross-hero persistence, and legacy progress migration passed.');

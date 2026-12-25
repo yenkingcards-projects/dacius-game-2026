@@ -7,7 +7,7 @@ import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, mulberry32, cv, isTouch } from './util.js';
 import { spr, drawGun, R, E, P, S, applyHeroSprites } from './sprites.js';
 import { royalOffer, byId, treeInfo, heroTrees } from './cards.js';
-import { CH, tr } from './characters.js';
+import { CH, tr, ORDER } from './characters.js';
 import { WEAPONS } from './weapons.js';
 import { flowerBook, armoury, garage, records, kitchen, tradingPost } from './panels.js';
 import { RECIPES, recipeRar, canCook } from './kitchen.js';
@@ -15,7 +15,7 @@ import { weaponCards, ALT_ULTS, heroAltUlts, altUltOpen } from './weapons.js';
 import { MASTERY, masteryLevel, HEAT, up, heroUpgrades, enterCode } from './meta.js';
 import { STORY, storyOf, storyDone } from './story.js';
 import { RELICS, drawRelic, drawSedan, setDone, carOf, carBrag } from './relics.js';
-import { save, persist, persistMeta, tryCode } from './save.js';
+import { save, persist, persistMeta, tryCode, hasEnteredPortal } from './save.js';
 import { HOLIDAYS, activeHoliday, progress, passLevel, unclaimed, daysLeft, lateClaims } from './holidays.js';
 import { CART, VENDOR, GATE, drawCart, drawVendor, drawGate, merchantMenu, calendarMenu, drawBoard } from './merchant.js';
 import { drawEventFx } from './eventfx.js';
@@ -30,7 +30,7 @@ const PW = 736, PH = 448;
 import { FLOWERS } from './flowers.js';
 export { FLOWERS };
 // Portal plaza: one arch per game mode. Add a mode portal here + a case in interact().
-// Every portal starts crumbled and is rebuilt once per hero garden (cost: s = currency, d = golden ducks).
+// Hell Run is already standing; other portals start crumbled and are rebuilt once per hero garden (cost: s = currency, d = golden ducks).
 export const PORTALS = [
   { id: 'lanes', label: 'LANE SIEGE', cost: { s: 100, d: 4 }, sw: ['#1a0a2a', '#ffcf4a', '#fff2c0', '#3ac0ff', '#ff5a5a', '#6a3aa0'], stone: '#4a4038' },
   { id: 'clash', label: 'BASE CLASH', cost: { s: 80, d: 3 }, sw: ['#0a2a14', '#3aff7a', '#e0ffe8', '#ff3a3a', '#3ac0ff', '#1a6a2a'], stone: '#3a4a3a' },
@@ -279,8 +279,10 @@ export class Hub {
         this.spots.push({ x, y, h: rng() });
       }
     }
-    this.event = activeHoliday(); // a holiday event is on: its merchant and portal stand by the card table
-    this.blocks = BLOCK.concat(this.event ? [{ x: CART.x - 30, y: CART.y - 12, w: 60, h: 14 }, { x: VENDOR.x - 11, y: VENDOR.y - 8, w: 22, h: 9 }, { x: GATE.x - 26, y: GATE.y - 8, w: 12, h: 9 }, { x: GATE.x + 14, y: GATE.y - 8, w: 12, h: 9 }] : [], save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
+    this.event = activeHoliday(); // the merchant and calendar remain available
+    const entered = hasEnteredPortal(ORDER);
+    this.eventGate = !!(this.event && entered); // holiday lair appears on return from a regular portal
+    this.blocks = BLOCK.concat(this.event ? [{ x: CART.x - 30, y: CART.y - 12, w: 60, h: 14 }, { x: VENDOR.x - 11, y: VENDOR.y - 8, w: 22, h: 9 }] : [], this.eventGate ? [{ x: GATE.x - 26, y: GATE.y - 8, w: 12, h: 9 }, { x: GATE.x + 14, y: GATE.y - 8, w: 12, h: 9 }] : [], save.relics.sedan ? [{ x: 456, y: 192, w: 30, h: 8 }] : [], LANDMARK[CH.hub.style] || []);
     this.snow = CH.hub.style === 'castle' || this.event === 'christmas';
     const late = lateClaims(); if (late.length) setTimeout(() => UI.toast(`🎁 ${late.length} event reward${late.length > 1 ? 's' : ''} you forgot: now yours`), 1200);
     this.flies = []; for (let i = 0; i < 9; i++) this.flies.push({ x: rand(40, PW - 40), y: rand(40, PH - 40), a: rand(TAU), c: pick(['#fff', '#ffd23a', '#9ad8ff', '#ff9ad0']), bee: i < 3 });
@@ -311,12 +313,12 @@ export class Hub {
     if (this.event) {
       const id = this.event, h = HOLIDAYS[id], pr = progress(id);
       this.inter.push({ id: 'merchant', x: VENDOR.x + 13, y: VENDOR.y + 8, r: 26, label: () => { const n = unclaimed(id), L = passLevel(id); return `${h.icon} ${h.merchant} · ${n ? `🎁 ${n} reward${n > 1 ? 's' : ''} waiting` : `pass ${L.tier}/${L.max} · ${daysLeft(id)} days left`}`; } });
-      this.inter.push({ id: h.mode, x: GATE.x, y: GATE.y + 6, r: 18, label: () => `${h.icon} ${h.modeName} · five rooms, five bosses${pr.wins ? ` · 🏆 ${pr.wins}` : pr.best ? ` · best ${pr.best}/5` : ''}` });
+      if (this.eventGate) this.inter.push({ id: h.mode, x: GATE.x, y: GATE.y + 6, r: 18, label: () => `${h.icon} ${h.modeName} · five rooms, five bosses${pr.wins ? ` · 🏆 ${pr.wins}` : pr.best ? ` · best ${pr.best}/5` : ''}` });
     }
     else this.inter.push({ id: 'calendar', x: CART.x, y: CART.y + 8, r: 22, label: () => '📅 Event Calendar · what is on, what is next, and what only that month gives' });
     if (save.relics.sedan) this.inter.push({ id: 'sedan', x: 470, y: 200, r: 18, label: () => carOf(CH.id).name });
   }
-  built(id) { return save.bighack || !!save.built[id]; }
+  built(id) { return id === 'hell' || save.bighack || !!save.built[id]; }
   drawRuinTag(ctx, q) {
     const lb = (CH.modes[q.id] || q.label).toUpperCase(), x = q.x;
     ctx.font = 'bold 8px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; itext(ctx, lb, x + 1, 329); ctx.fillStyle = '#b8b0a4'; itext(ctx, lb, x, 328);
@@ -326,8 +328,10 @@ export class Hub {
   ruinLabel(id) { const q = PORTALS.find((o) => o.id === id); return `🧱 Rebuild the ${(CH.modes[id] || q.label).toUpperCase()} portal · ${this.costText(q)}`; }
   // older saves: a portal you already played through counts as built
   migratePortals() {
+    // Apply to fresh and already-migrated profiles, without touching the other portals.
+    if (!save.built.hell) { save.built.hell = true; persist(); }
     if (save.portalsV) return;
-    const used = { hell: save.runs > 0, golden: save.bestGolden > 0, dragons: save.wins > 0 || save.unlocked.dragons || save.gauntletWins > 0, arena: save.arenaBest > 0 || save.arenaWins > 0, endless: save.deepBest > 0, clash: save.clashWins > 0, lanes: save.lanesWins > 0 };
+    const used = { hell: true, golden: save.bestGolden > 0, dragons: save.wins > 0 || save.unlocked.dragons || save.gauntletWins > 0, arena: save.arenaBest > 0 || save.arenaWins > 0, endless: save.deepBest > 0, clash: save.clashWins > 0, lanes: save.lanesWins > 0 };
     for (const k in used) if (used[k]) save.built[k] = true;
     save.portalsV = 1; persist();
   }
@@ -528,7 +532,7 @@ export class Hub {
         sfx.honk(); await UI.say('casual', pick(carBrag(CH.id)));
       } else if (id === 'hero') {
         this.busy = false; this.o.onSwitch(); return;
-      } else if (PORTALS.some((q) => q.id === id) || (this.event && HOLIDAYS[this.event].mode === id)) {
+      } else if (PORTALS.some((q) => q.id === id) || (this.eventGate && this.event && HOLIDAYS[this.event].mode === id)) {
         let heat = 0;
         if (PORTALS.some((q) => q.id === id) && !this.built(id)) { await this.rebuild(id); return; }
         if (id === 'hell' && save.maxHeat > 0) {
@@ -613,13 +617,14 @@ export class Hub {
       { y: TP.y, d: () => drawStall(ctx, TP.x, TP.y, t) },
       { y: GR.y, d: () => drawLectern(ctx, GR.x, GR.y, t, this.pages) },
       { y: DK.y, d: () => drawCardTable(ctx, DK.x, DK.y, t) },
-      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }, { y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : [{ y: CART.y, d: () => drawBoard(ctx, t) }]),
+      ...(this.event ? [{ y: CART.y, d: () => drawCart(ctx, this.event, t) }, { y: VENDOR.y, d: () => drawVendor(ctx, this.event, t) }] : [{ y: CART.y, d: () => drawBoard(ctx, t) }]),
+      ...(this.eventGate ? [{ y: GATE.y - 4, d: () => drawGate(ctx, this.event, t) }] : []),
       { y: 124, d: () => spr(ctx, 'queen', 588, 124 + Math.sin(t * 2) * 0.5) },
       { y: 128, d: () => spr(ctx, 'princess', 626, 128 - Math.abs(Math.sin(t * 3)) * 1.5, 0, true) },
       ...(S.princess2 ? [{ y: 134, d: () => spr(ctx, 'princess2', 646, 134 - Math.abs(Math.sin(t * 3 + 1)) * 1.5, 0, true) }] : []),
       { y: p.y, d: () => { spr(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk) % 2 : 0, p.face < 0); } },
     ];
-    for (const [x, y, rx, ry] of [[TP.x + 8, TP.y + 1, 30, 7], [GR.x + 5, GR.y + 1, 14, 5], [DK.x + 6, DK.y + 1, 26, 6], [FOUNT.x + 10, FOUNT.y + 16, 34, 12], ...(this.event ? [[CART.x + 8, CART.y + 2, 34, 7], [VENDOR.x + 5, VENDOR.y, 11, 4], [GATE.x + 9, GATE.y, 28, 7]] : [])]) softBlob(ctx, x, y, rx, ry, 0.42);
+    for (const [x, y, rx, ry] of [[TP.x + 8, TP.y + 1, 30, 7], [GR.x + 5, GR.y + 1, 14, 5], [DK.x + 6, DK.y + 1, 26, 6], [FOUNT.x + 10, FOUNT.y + 16, 34, 12], ...(this.event ? [[CART.x + 8, CART.y + 2, 34, 7], [VENDOR.x + 5, VENDOR.y, 11, 4]] : []), ...(this.eventGate ? [[GATE.x + 9, GATE.y, 28, 7]] : [])]) softBlob(ctx, x, y, rx, ry, 0.42);
     for (const [n, x, y] of [['queen', 588, 124], ['princess', 626, 128], ['armorstand', 253, 96]]) castSprite(ctx, n, x, y, 0, n === 'princess', 1, 0, 0.32);
     castSprite(ctx, 'casual', p.x, p.y + 1, input.mx || input.my ? Math.floor(p.walk || 0) % 2 : 0, p.face < 0, 1, 0, 0.36);
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());

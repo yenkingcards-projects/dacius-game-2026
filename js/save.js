@@ -22,7 +22,7 @@ const DEF = {
   lanesWins: 0,         // Lane Siege wins
   trials: {},           // Hero Trials passed { hell: true } (trials.js)
   geraldSeen: false,    // Dacius's rare Hell Run flashback (game.js maybeGerald)
-  built: {},            // garden portals rebuilt from rubble { hell: true } (hub.js)
+  built: { hell: true }, // Hell Run is ready at the first visit; other garden portals are rebuilt (hub.js)
   portalsV: 0,          // 1 once older saves had their already-played portals marked built
   gauntletWins: 0, dragonKills: 0, totalKills: 0,
   weapons: {},          // weapons bought early in the Armoury { fists: true }
@@ -59,6 +59,23 @@ export function loadProfile(id) {
 loadProfile(meta.hero);
 export function persistMeta() { try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ } }
 export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
+
+// Holiday portals are account-wide, just like seasonal rewards. Record entry at run start,
+// not on victory; even leaving the first regular run early is enough.
+export function markPortalEntered() {
+  if (!meta.enteredPortal) { meta.enteredPortal = true; persistMeta(); }
+}
+export function hasEnteredPortal(heroIds) {
+  if (meta.enteredPortal) return true;
+  // Grandfather existing saves across all heroes, including a previously started story
+  // with no completed run. Never infer entry from a merely rebuilt arch or a cheat unlock.
+  const used = heroIds.some(id => {
+    const p = id === meta.hero ? save : peekProfile(id);
+    return p.runs > 0 || p.seenRunTip === true || Object.values(p.seenCh || {}).some(Boolean);
+  });
+  if (used) markPortalEntered();
+  return used;
+}
 
 export const HERO_CODES = { JOE: 'thrillhouse', BRANDON: 'bbear' }; // code -> the hero it opens (meta.heroes)
 let ingredientIds = [];

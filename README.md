@@ -10,7 +10,9 @@ Rescue the golden ducks from Hell, bring them home to Princess A, and watch the 
 - **Mobile (landscape):** left thumb anywhere on the left half = joystick. Buttons on the right: Dacius face = RAGE, runner = dash, hand = interact (garden).
 - Secret code: enter it at the **Secret Recipe Box** in the garden kitchen, or *Enter Code* on the title screen.
 
-## Three portals
+## Portals
+
+Hell Run is ready on your first visit. Seasonal lair portals appear when you return after entering any regular run, even if it was not finished. Other regular portals keep their existing rebuild costs.
 
 - **Hell Run** — the classic 3-level descent (below). Win it to open the next **Hell Tier** (0–5; harder demons, more scales).
 - **Golden Chase** — survive as long as you can. A golden demon hunts you at **1.4× your speed**; one touch and you're back in the garden. Dash through it, stomp or rage to stun it. Scales every 30s, a chest every 60s.
