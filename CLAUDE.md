@@ -37,6 +37,7 @@ Other debug tools:
 - Code `SCALES` (debug only) gives +100 scales.
 - Code `HACKING` sets the current hero's scales, held ducks and every pantry ingredient to 9999.
 - Code `BIGHACK` (any build) gives max prestige (⭐10) and Dragon Hoard (10), maxes the Armoury, mastery and Hell Tiers, unlocks every weapon, golden weapon, skin, relic and the story, and puts the 💻 BIGHACK card (∞ damage) in your hand every run. Handled in `meta.js` `enterCode`.
+- Codes `JOE` and `BRANDON` (any build) open Thrillhouse and BBear for good, on every profile (`HERO_CODES` in `save.js`, kept in `meta.heroes`). These two are not toggles.
 - **Every code is a toggle:** typing it again undoes it (HACKING and BIGHACK keep a backup in `save.hackBak` / `save.bigBak` and restore it).
 - **Auto-pick** (pause menu, `save.autoPick`): level-ups, chests, prestige picks and Hell modifiers are picked for you (best rarity wins) with a toast.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.

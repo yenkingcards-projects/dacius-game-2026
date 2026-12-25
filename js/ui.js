@@ -464,8 +464,9 @@ export function pausePanel(G, { onResume, onQuit, onMute, muted, autoPick, onAut
 const CODES = {
   brother: ['🤜🤛 BROTHER MODE', '∞ combos everywhere'], hacking: ['💻 HACKING', '9999 of everything'],
   bighack: ['💻 BIGHACK', 'Max prestige, everything unlocked and maxed, ∞ damage every dungeon'],
+  thrillhouse: ['💎 THRILLHOUSE UNLOCKED', 'Now on the hero screen'], bbear: ['🦋 BBEAR UNLOCKED', 'Now on the hero screen'],
 };
-const OFF = { off: 'BROTHER mode off', 'hacking-off': 'HACKING off: your old amounts are back', 'bighack-off': 'BIGHACK off: progress put back', scales: '+100 🐲 (debug)', 'scales-off': '−100 🐲 (debug)' };
+const OFF = { off: 'BROTHER mode off', 'hacking-off': 'HACKING off: your old amounts are back', 'bighack-off': 'BIGHACK off: progress put back', scales: '+100 🐲 (debug)', 'scales-off': '−100 🐲 (debug)', 'thrillhouse-again': 'Thrillhouse is already unlocked', 'bbear-again': 'BBear is already unlocked' };
 export function codeResult(r) {
   if (CODES[r]) { sfx.infinite(); banner(CODES[r][0], CODES[r][1], 3000, 'inf'); return true; }
   if (OFF[r]) { toast(OFF[r]); return true; }

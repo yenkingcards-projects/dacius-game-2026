@@ -25,6 +25,7 @@
 //          epilogue and story skin live in story.js (STORY[id])
 //   relics: { sets: { cat: { name, icon, desc, apply } }, list: [{ id, cat, icon, name, desc, apply }] } (omit = Dacius's)
 
+import { meta } from './save.js';
 export const CHARACTERS = {
   dacius: {
     blurb: 'Minigun, fists, hammer. Rage builds fast.',
@@ -323,8 +324,8 @@ export const CHARACTERS = {
 };
 export const ORDER = ['dacius', 'twobeard', 'kenny', 'barnold', 'thrillhouse', 'bbear'];
 
-// A hero with `locked` opens once any hero (any profile) has cleared a Hell Run.
-export const heroOpen = (id, peek) => !CHARACTERS[id].locked || ORDER.some((h) => (peek(h).wins || 0) > 0);
+// A hero with `locked` opens once any hero (any profile) has cleared a Hell Run, or with their own code (HERO_CODES in save.js).
+export const heroOpen = (id, peek) => !CHARACTERS[id].locked || !!(meta.heroes && meta.heroes[id]) || ORDER.some((h) => (peek(h).wins || 0) > 0);
 
 export let CH = CHARACTERS.dacius;
 export function selectCH(id) { CH = CHARACTERS[id] || CHARACTERS.dacius; return CH; }

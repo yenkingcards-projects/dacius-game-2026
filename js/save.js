@@ -60,6 +60,7 @@ loadProfile(meta.hero);
 export function persistMeta() { try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ } }
 export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
 
+export const HERO_CODES = { JOE: 'thrillhouse', BRANDON: 'bbear' }; // code -> the hero it opens (meta.heroes)
 let ingredientIds = [];
 export function setIngredientIds(ids) { ingredientIds = ids; } // kitchen.js fills this in (avoids an import cycle)
 export function tryCode(s) {
@@ -71,6 +72,10 @@ export function tryCode(s) {
     save.scales = 9999; save.ducksHeld = 9999; save.pantry = { ...save.pantry };
     for (const id of Object.keys(save.pantry).concat(ingredientIds)) save.pantry[id] = 9999;
     persist(); return 'hacking';
+  }
+  const hero = HERO_CODES[c];
+  if (hero) { // opens a hidden hero for every profile, and keeps them open (typing it again changes nothing)
+    const had = meta.heroes && meta.heroes[hero]; meta.heroes = { ...meta.heroes, [hero]: true }; persistMeta(); return had ? `${hero}-again` : hero;
   }
   if (c === 'SIBLINGRIVALRY') { save.brother = false; persist(); return 'off'; }
   if (c === 'SCALES' && new URLSearchParams(location.search).has('debug')) { // +100, again −100
