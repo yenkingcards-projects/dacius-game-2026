@@ -16,6 +16,7 @@ const MAP = {
   ult: ['KeyP'],
   tree: ['KeyO'],
   act: ['KeyE', 'Enter', 'Space'],
+  saga: ['KeyE'],
   pause: ['Escape'],
   map: ['KeyM'],
 };
@@ -78,7 +79,7 @@ export function initTouch() {
     const b = document.getElementById(id); let pid = null, ox = 0, oy = 0, moved = false;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); b.classList.add('press');
-      if (!drag) { input.flags[flag] = true; return; }
+      if (!drag) { input.flags[flag === 'act' && document.body.classList.contains('in-run') ? 'saga' : flag] = true; return; }
       pid = e.pointerId; ox = e.clientX; oy = e.clientY; moved = false; input.aiming = flag;
       try { b.setPointerCapture(pid); } catch (err) { /* ignore */ }
     });

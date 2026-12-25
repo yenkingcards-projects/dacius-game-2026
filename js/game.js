@@ -1,5 +1,6 @@
 // The run: 3 levels (4:30 kill-quota, 4:30 kill-quota, 10 min boss), cards, rage, ducks, Scorchmaw.
 import { drawFronts } from './houses.js';
+import { findSagaDoor, updateSagaDoor, drawSagaDoor, clearSagaPrompt } from './saga-door.js';
 import Glass, { over } from './glass.js';
 import { text as itext } from './icons.js';
 import { TAU, rand, pick, clamp, lerp, weighted, angDiff, isTouch, cv } from './util.js';
@@ -284,9 +285,12 @@ export class Game {
     this.wt = { flamers: 1, flameOn: 0, flameTick: 0, pound: 1.5, rockets: 1, grenade: 1.5, aura: 0, lightning: 1, laugh: 2, noscope: 3, cards: 1 };
     const gw = (this.gw = Math.ceil(this.world.pw / CELL)), gh = (this.gh = Math.ceil(this.world.ph / CELL));
     this.grid = []; for (let k = 0; k < gw * gh; k++) this.grid.push([]);
+    clearSagaPrompt(); this.sagaDoor = null; this.sagaReading = false;
     this.props = []; this.shrine = null; this.roomNow = null; this.hz = null; this.arenaS = null; this.clash = null; this.lanes = null; { const rb = document.getElementById('btnRecall'); if (rb) rb.classList.add('hidden'); hideHand(); }
     if (this.L.arena || this.L.clash || this.L.duel || this.L.lanes) this.puz = null; // a bare duel ring or base clash: no rooms, relics or puzzles
-    else { this.setupRooms(i); setupPuzzles(this); }
+    else { this.setupRooms(i); setupPuzzles(this);
+      if (this.mode === 'hell') this.sagaDoor = findSagaDoor(this.world, [...this.props, ...this.pickups]);
+    }
     setupExplore(this);
     if (this.L.clash) setupClash(this);
     if (this.L.lanes) setupLanes(this);
@@ -519,6 +523,7 @@ export class Game {
     if (first) { save.geraldSeen = true; persist(); UI.toast('🧡 Hidden memory found: The Day Dacius Met Gerald'); }
   }
   finish(r) {
+    clearSagaPrompt();
     this.busy = true;
     this.bestExplore = Math.max(this.bestExplore, this.world ? this.world.explored : 0);
     this.o.onEnd({ result: r, mode: this.mode, tree: this.tree, heat: this.heat, ducks: this.ducksRun, kills: this.kills, lvl: this.lvl, level: this.levelIdx + 1, levels: this.levels.length,
@@ -635,6 +640,7 @@ export class Game {
   }
   endLevel(r) {
     if (this.endTimer > 0) return;
+    clearSagaPrompt();
     this.endTimer = r === 'clear' ? (this.lanes || this.clash ? 1 : 2) : 2.4; this.endResult = r; // base wins jump straight to the results
     if (r === 'caught') { UI.banner('CAUGHT!', `${Math.floor(this.t)}s`, 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ffd23a', 160, 1.2); sfx.roar(); }
     else if (r === 'dead') { UI.banner('DEFEATED', '', 2400, 'dead'); this.burst(this.p.x, this.p.y - 10, 60, '#ff4a1a', 160, 1.2); sfx.boom(); }
@@ -654,6 +660,7 @@ export class Game {
 
   // ───────── update ─────────
   update(dt) {
+    if (this.sagaReading) return; // Reading a window never advances combat or buff clocks.
     this.time += dt;
     if (this.paused) return;
     if (this.cut) {
@@ -678,6 +685,7 @@ export class Game {
     const p = this.p;
     if (this.hitstop > 0) { this.hitstop -= dt; return; } // freeze frame on heavy hits
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; } // perfect-dodge slow motion
+    if (updateSagaDoor(this)) return;
     const calm = calmOn(this); // inside a shrine: no foes, and the stage clock waits
     if (!calm) this.t += dt;
     this.updatePlayer(dt);
@@ -2354,6 +2362,8 @@ export class Game {
         if (g.t < 1 && g.k === 'decoy' && ((t * 10) | 0) % 2) { ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g.x, gy - 12, 16, 0, TAU); ctx.stroke(); }
       }
     }
+    // The odd door is concealed by its house's ordinary roof.
+    if (this.sagaDoor && vis(this.sagaDoor.x, this.sagaDoor.y, 46)) drawSagaDoor(ctx, this.sagaDoor);
     // room props, relics, the sedan
     for (const o of this.props) {
       if (!vis(o.x, o.y, o.k === 'relic' ? 140 : 40)) continue;

@@ -862,3 +862,28 @@ body:not(.touch) #clashHand { bottom: 92px; }
 .gstory h4 { margin:16px 0 8px; color:#7a5232; }
 .gstory p { margin:0 0 12px; padding:0; }
 .gstory strong { color:#6a1a10; }
+
+/* The hidden Hell Run door: a thumb-sized action appears only at the latch. */
+body.touch.in-run.saga-near #btnAct { display:grid; right:auto; left:50%; transform:translateX(-50%); bottom:max(8px,env(safe-area-inset-bottom)); width:56px; height:56px; font-size:24px; }
+body.touch.in-run.saga-near #prompt { bottom:72px; }
+body:not(.touch).in-run.saga-near #prompt { bottom:110px; }
+#panel.saga-panel { max-width:680px; text-align:center; padding:var(--s3); }
+.saga-panel .phead { justify-content:center; padding:4px 44px; margin:0; border-bottom:0; }
+.saga-line { font-size:14px; line-height:1.2; margin:4px 0 10px; color:var(--text-2); }
+.saga-windows { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.saga-window { min-width:0; min-height:100px; border:3px solid var(--line); border-radius:var(--r-md); background:var(--well); color:var(--tc); padding:6px 2px; font:400 12px Rubik,sans-serif; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; box-shadow:0 4px 0 #0009; }
+.saga-window.sel { border-color:var(--gold); background:var(--surface-2); }
+.saga-window svg { width:clamp(48px,14vh,96px); height:clamp(45px,13vh,90px); display:block; }
+.saga-window strong { font:400 clamp(11px,2.5vh,16px) var(--hd); color:var(--text); }
+.saga-window span { font-size:12px; color:var(--tc); }
+.saga-detail { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
+#sagaHint { flex:1 0 100%; color:var(--text); font-size:14px; line-height:1.2; }
+.saga-detail .btn { min-height:44px; padding:6px 16px; font-size:14px; }
+.saga-note { display:block; color:var(--text-2); font-size:11px; margin-top:6px; }
+@media(max-height:420px) {
+  #panel.saga-panel { padding:8px; }
+  .saga-panel .ptitle { font-size:19px; }
+  .saga-line { margin:3px 0 6px; font-size:12px; }
+  .saga-window { min-height:84px; }
+  .saga-detail { margin-top:7px; }
+}
