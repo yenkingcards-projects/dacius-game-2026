@@ -277,7 +277,11 @@ export class Game {
     if (this.boxcars) { this.boxcars = false; this.p.dmgMul /= 12; UI.dropBuff('Box Cars: 12× damage for this level'); }
     clearTreasure(this);
     const ti = this.L.theme ?? i, th = this.mode === 'dragons' && CH.gauntlet ? CH.gauntlet : (CH.themes || [])[ti];
-    this.world = this.L.arena || this.L.clash || this.L.duel || this.L.lanes ? new World(arenaTheme(THEMES[ti], this.L), (Math.random() * 1e9) | 0, this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : new World(th ? { ...THEMES[ti], ...th } : ti, (Math.random() * 1e9) | 0);
+    const arena = this.L.arena || this.L.clash || this.L.duel || this.L.lanes;
+    const theme = arena ? arenaTheme(THEMES[ti], this.L) : { ...THEMES[ti], ...th };
+    // The Manor has a gentler, readable light pass, including later levels with shared maps.
+    if (CH.id === 'thrillhouse') theme.clearLighting = true;
+    this.world = new World(theme, (Math.random() * 1e9) | 0, arena ? (this.L.clash ? 'clash' : this.L.lanes ? 'lanes' : this.L.lair ? 'lair' : true) : undefined);
     const p = this.p; p.x = this.world.spawnX; p.y = this.world.spawnY; this.cam.x = p.x; this.cam.y = p.y; p.lv = 0; p.zs = 0; p.car = 0;
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
@@ -2291,7 +2295,7 @@ export class Game {
   draw(ctx, W, H) {
     Glass.flat = !!this.cut;
     if (!this.world) { ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, W, H); return; }
-    const p = this.p, Wd = this.world;
+    const p = this.p, Wd = this.world, clear = !!Wd.th.clearLighting;
     this.viewR = Math.hypot(W, H) / 2; this.vw = W; this.vh = H;
     const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0;
     if (this.L.lair) { this.cam.x = clamp(this.cam.x, W / 2, this.world.pw - W / 2); if (H < this.world.ph) this.cam.y = clamp(this.cam.y, H / 2 - 64, this.world.ph - H / 2 + 24); } // no empty dark beyond the hall
@@ -2409,7 +2413,9 @@ export class Game {
     if (this.shadow) { const s = this.shadow; Lt.softBlob(ctx, s.x, s.y, 70, 26, 0.6); }
     // player ring
     ctx.strokeStyle = this.rageOn ? 'rgba(255,90,30,0.9)' : p.lv > 0 ? 'rgba(255,220,90,0.85)' : 'rgba(110,255,90,0.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(p.x, py, 11, 5, 0, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(p.x, py, 11, 5, 0, 0, TAU);
+    if (clear) { const ring = ctx.strokeStyle; ctx.strokeStyle = '#18202c'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = ring; ctx.lineWidth = 1.5; }
+    ctx.stroke();
     drawFronts(ctx, Wd, p.x, p.y, Math.min(0.05, t - (this._rt || t)), cx, cy, W, H);
     dl.push(p);
     dl.sort((a, b) => a.y - b.y);
@@ -2418,7 +2424,7 @@ export class Game {
       else this.drawEnemy(ctx, o, t);
     }
     Wd.drawRoofs(ctx, p.x, p.y, Math.min(0.05, t - (this._rt || t)), cx, cy, W, H); this._rt = t;
-    if (this.L.lanes || this.L.clash) Lt.clouds(ctx, cx, cy, W, H, t);
+    if (this.L.lanes || this.L.clash) Lt.clouds(ctx, cx, cy, W, H, t, clear ? .08 : .3);
     Lt.drawLight(this, ctx, cx, cy, W, H, t);
     for (const b of this.bullets) if (b.look) spr(ctx, 'b_' + b.look, b.x, b.y - b.z + 4, 0, b.vx < 0);
     ctx.font = 'bold 9px Rubik, sans-serif'; ctx.textAlign = 'center';
@@ -2434,8 +2440,9 @@ export class Game {
     for (const b of this.bullets) { if (b.look || b.col) continue; const y = b.y - b.z; ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.018, y - b.vy * 0.018); }
     ctx.stroke();
     for (const b of this.bullets) { if (!b.col || b.look) continue; const y = b.y - b.z; ctx.strokeStyle = this.infinite ? '#ff9ad0' : b.col; ctx.lineWidth = b.bw || 2; ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x - b.vx * 0.024, y - b.vy * 0.024); ctx.stroke(); if (b.arrow) { ctx.fillStyle = '#ffffff'; ctx.fillRect(b.x - 1, y - 1, 2, 2); } }
-    for (const b of this.ebullets) { const y = b.y - (b.z || 0); ctx.globalAlpha = Math.min(1, b.life / 0.4); ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(b.x, y, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.arc(b.x, y, 2, 0, TAU); ctx.fill(); }
-    ctx.globalAlpha = 1;
+    if (clear) ctx.globalCompositeOperation = 'source-over'; // dark outline needs normal blending
+    for (const b of this.ebullets) { const y = b.y - (b.z || 0); ctx.globalAlpha = Math.min(1, b.life / 0.4); if (clear) { ctx.fillStyle = '#2e1428'; ctx.beginPath(); ctx.arc(b.x, y, 5.8, 0, TAU); ctx.fill(); } ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(b.x, y, 4.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.arc(b.x, y, 2, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
     for (const P of this.particles) { if (P.life <= 0 || !P.add) continue; ctx.globalAlpha = P.life / P.max; ctx.fillStyle = P.color; const s = P.size * (0.5 + 0.5 * P.life / P.max); ctx.fillRect(P.x - s / 2, P.y - P.z - s / 2, s, s); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     for (const P of this.particles) { if (P.life <= 0 || P.add) continue; ctx.globalAlpha = P.life / P.max * 0.7; ctx.fillStyle = P.color; ctx.fillRect(P.x - P.size / 2, P.y - P.z - P.size / 2, P.size, P.size); }
@@ -2462,11 +2469,12 @@ export class Game {
     if (this.L.lair) lairFx(this, ctx, W, H, t); // the event's own weather
     Lt.drawAir(this, ctx, cx, cy, W, H, t);
     // screen overlays
-    if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${0.1 + Math.sin(t * 10) * 0.04})`; ctx.fillRect(0, 0, W, H); }
-    if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurtFlash * 0.35})`; ctx.fillRect(0, 0, W, H); }
-    ctx.drawImage(getVignette(), 0, 0, W, H);
-    if (p.hp < p.maxHp * 0.3) { ctx.globalAlpha = 0.4 + Math.sin(t * 6) * 0.2; ctx.drawImage(getVignette(), 0, 0, W, H); ctx.globalAlpha = 1; }
+    if (this.mod.dark) { const g = ctx.createRadialGradient(W / 2, H / 2, clear ? Math.min(W, H) * .28 : 70, W / 2, H / 2, clear ? Math.hypot(W, H) * .5 : 190); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, clear ? 'rgba(4,2,12,0.58)' : 'rgba(4,2,12,0.93)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    if (this.rageOn) { ctx.fillStyle = `rgba(255,40,0,${(0.1 + Math.sin(t * 10) * 0.04) * (clear ? .5 : 1)})`; ctx.fillRect(0, 0, W, H); }
+    if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurtFlash * (clear ? .18 : .35)})`; ctx.fillRect(0, 0, W, H); }
+    ctx.globalAlpha = clear ? .28 : 1; ctx.drawImage(getVignette(), 0, 0, W, H);
+    if (p.hp < p.maxHp * 0.3) { ctx.globalAlpha = (0.4 + Math.sin(t * 6) * 0.2) * (clear ? .5 : 1); ctx.drawImage(getVignette(), 0, 0, W, H); }
+    ctx.globalAlpha = 1;
     const page = ctx; if (!this.cut) ctx = over(ctx, W, H); // the map, arrows and scores stay crisp above the lighting
     // off-screen arrows
     const arrow = (tx, ty, col, label) => {

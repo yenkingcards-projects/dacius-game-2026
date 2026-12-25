@@ -495,7 +495,7 @@ export class World {
         // decorations
         if (rng() < 0.03) this.deco(g, rng, x + 8, y + 10);
       }
-      if (t !== 1) { const m = this.taller(tx, ty, z); if (m) g.drawImage(crevice(m), x, y); this.castShadow(g, tx, ty, x, y, z); }
+      if (t !== 1) { const m = this.taller(tx, ty, z); if (m) { g.globalAlpha = th.clearLighting ? .52 : 1; g.drawImage(crevice(m), x, y); g.globalAlpha = 1; } this.castShadow(g, tx, ty, x, y, z); }
       // ledge edges on plateaus: lit on the sunny sides (north, west), dark on the far one
       if (hgt[i]) {
         if (ty > 0 && zOf(tx, ty - 1) < z && !st[i - W]) { R(g, x, y, TS, 1, '#fff2d0aa'); R(g, x, y + 1, TS, 1, '#fff2d030'); }
@@ -511,7 +511,7 @@ export class World {
         R(g, x, y + TS - 2, TS, 2, '#fff2d09a'); R(g, x, y + TS, TS, 1, '#000000a0'); // sunlit lip, then the drop
       }
     }
-    if (!this.lanes) { vary(c, this.seed % 7); if (this.lava.length) { veins(this, g); bankTiles(this, g, this.oy); } }
+    if (!this.lanes) { vary(c, this.seed % 7, th.clearLighting ? .19 : .5); if (this.lava.length) { veins(this, g); bankTiles(this, g, this.oy); } }
     for (const r of this.rooms) bakeHouse(g, r, th); // floors, doorsteps and paths (houses.js)
   }
   // which of the eight neighbours stand taller than this tile, as bits: n e s w ne se sw nw
@@ -522,7 +522,7 @@ export class World {
   // Sun from the top left: everything taller (cliffs, rocks, walls) throws a stepped shadow south and east onto
   // this tile, longer the taller it is. Faint contact shade on the other sides. Shadows can cross two tiles.
   castShadow(g, tx, ty, x, y, z) {
-    const W = this.w, st = this.st;
+    const W = this.w, st = this.st, clear = this.th.clearLighting;
     const top = (a, b) => { if (a < 0 || b < 0 || a >= W || b >= this.h) return 0; const j = b * W + a; return st[j] ? 0 : this.hgt[j] * LH + (this.g[j] === 2 ? 6 : 0); };
     const len = (d) => (d > 0 ? Math.round(d * 1.1) + 2 : 0), dark = (k, l) => 0.5 * (1 - k / l) + 0.08;
     const n1 = len(top(tx, ty - 1) - z), n2 = len(top(tx, ty - 2) - z) - TS, w1 = len(top(tx - 1, ty) - z), w2 = len(top(tx - 2, ty) - z) - TS, c = len(top(tx - 1, ty - 1) - z);
@@ -532,7 +532,7 @@ export class World {
       if (v < south[0]) a = dark(v + south[1] - south[0], south[1]);
       if (u < east[0]) a = Math.max(a, dark(u + east[1] - east[0], east[1]));
       if (!a && !south[0] && !east[0] && u + v < c) a = dark(u + v, c);
-      if (a > 0) R(g, x + u, y + v, 2, 2, `rgba(8,2,14,${Math.min(0.56, a).toFixed(2)})`);
+      if (a > 0) R(g, x + u, y + v, 2, 2, `rgba(8,2,14,${(Math.min(0.56, a) * (clear ? .55 : 1)).toFixed(2)})`);
     }
     if (top(tx + 1, ty) > z) { R(g, x + TS - 2, y, 2, TS, '#0000004a'); R(g, x + TS - 5, y, 3, TS, '#00000026'); }
   }

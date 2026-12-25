@@ -9,7 +9,7 @@ const BRIGHT = HEAD + LUM + `void main(){ vec3 c = vec3(0.); for (int i = 0; i <
   float m = max(c.r, max(c.g, c.b)), s = m - min(c.r, min(c.g, c.b)); gl_FragColor = vec4(c * c * smoothstep(.62, 1.05, m * .8 + s * .32), 1.); }`;
 const BLUR = HEAD + 'uniform vec2 dir; void main(){ vec3 c = texture2D(src, v).rgb * .227; c += (texture2D(src, v + dir * 1.385).rgb + texture2D(src, v - dir * 1.385).rgb) * .316; c += (texture2D(src, v + dir * 3.231).rgb + texture2D(src, v - dir * 3.231).rgb) * .0703; gl_FragColor = vec4(c, 1.); }';
 const MAIN = HEAD + LUM + `
-uniform sampler2D lamp, noise, glowA, glowB; uniform vec2 size, lampK, cam, sun; uniform vec3 fogCol, base; uniform float t, relief, fog, bloom, rough;
+uniform sampler2D lamp, noise, glowA, glowB; uniform vec2 size, lampK, cam, sun; uniform vec3 fogCol, base; uniform float t, relief, fog, bloom, rough, clarity;
 vec3 light(vec2 q){ return texture2D(lamp, clamp(vec2(q.x, 1. - q.y) * lampK, .002, .998)).rgb; }
 float fbm(vec2 q){ return texture2D(noise, q).r * .62 + texture2D(noise, q * 2.3 + .37).r * .38; }
 vec3 film(vec3 c){ c = pow(c, vec3(2.2)) * .77; c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); return mix(vec3(lum(c)), c, .9); }
@@ -31,12 +31,12 @@ void main(){
     vec2 m = (v - .5) * vec2(size.x / size.y, 1.); float clear = smoothstep(.1, .62, length(m)) * .75 + .25; vec3 air = fogCol * (.2 + 1.25 * max(sh - base * .8, 0.)); float k = den * fog * clear; c = mix(c, air, k * .4) + air * k * .17; }
 #endif
   vec3 gl = texture2D(glowA, v).rgb * .62 + texture2D(glowB, v).rgb * .8; c += gl * bloom * (1. - .85 * smoothstep(.2, .8, lum(c)));
-  gl_FragColor = vec4(film(c), 1.);
+  gl_FragColor = vec4(mix(film(c), clamp(c, 0., 1.), clarity), 1.);
 }`;
 const G = { on: false, gear: 0, view: null, page: null, flat: false }; // flat: words stay in the drawing (a cutscene covers it)
 const CUT = { fog: 0, relief: 0.2, bloom: 0.45 }; // cutscenes: no fog over the black bars
 let gl = null, out = null, top = null, tc = null, used = false, dirty = false, P = {}, T = {}, F = {}, W = 0, H = 0, K = 0, bw = 0, bh = 0, n = 0;
-const DAY = { sun: [-.5, .62], fogCol: [.75, .85, 1], fog: 0, relief: .55, bloom: .55, rough: .72 };
+const DAY = { sun: [-.5, .62], fogCol: [.75, .85, 1], fog: 0, relief: .55, bloom: .55, rough: .72, clarity: 0 };
 
 function prog(fs) {
   const s = (k, c) => { const o = gl.createShader(k); gl.shaderSource(o, c); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o) || 'shader'); return o; };
@@ -92,7 +92,7 @@ export function show(canvas, now) {
     blur(F.a, F.b, 1, 0); blur(F.b, F.a, 0, 1); blur(F.a, F.c, 2.2, 0); blur(F.c, F.d, 0, 1); blur(F.d, F.c, 1.6, 0); blur(F.c, F.d, 0, 1.6);
     const p = G.gear || !V('fog') ? P.lite : P.full, u = p.u; use(p, null, out.width, out.height); bind(0, T.src, u.src); bind(1, v.lamp ? T.lamp : T.grey, u.lamp); bind(2, T.noise, u.noise); bind(3, F.a.o, u.glowA); bind(4, F.d.o, u.glowB);
     const s = V('sun'), f = V('fogCol'), k = v.lampK || [1, 1], m = v.cam || [0, 0], b = v.base || [.4, .4, .4]; gl.uniform2f(u.px, 1 / W, 1 / H); gl.uniform2f(u.size, W, H); gl.uniform2f(u.lampK, k[0], k[1]); gl.uniform2f(u.cam, m[0], m[1]); gl.uniform2f(u.sun, s[0], s[1]);
-    gl.uniform1f(u.relief, V('relief')); gl.uniform1f(u.bloom, V('bloom')); gl.uniform1f(u.rough, V('rough')); if (u.fog) { gl.uniform3f(u.fogCol, f[0], f[1], f[2]); gl.uniform3f(u.base, b[0], b[1], b[2]); gl.uniform1f(u.fog, V('fog')); gl.uniform1f(u.t, now % 6000); } tri();
+    gl.uniform1f(u.relief, V('relief')); gl.uniform1f(u.bloom, V('bloom')); gl.uniform1f(u.rough, V('rough')); gl.uniform1f(u.clarity, V('clarity')); if (u.fog) { gl.uniform3f(u.fogCol, f[0], f[1], f[2]); gl.uniform3f(u.base, b[0], b[1], b[2]); gl.uniform1f(u.fog, V('fog')); gl.uniform1f(u.t, now % 6000); } tri();
     if (++n === 3 && (gl.getError() || blank())) off(); // a phone that says yes but draws nothing: go back to the plain drawing
   } catch (e) { console.warn('glass off', e.message); off(); }
 }

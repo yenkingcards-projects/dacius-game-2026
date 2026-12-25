@@ -211,12 +211,17 @@ function col6(c) { // any colour the game uses, as #rrggbb (else a warm white)
 }
 const SC = 4; let lm = null, lg = null;
 // How dark it is before any light: 0.5 leaves a colour as painted, less is darker, more is brighter.
-function ambient(G) { const L = G.L; if (L.lanes || L.clash) return '#828079'; if (L.fx) return '#6c6a82'; if (L.arena) return '#5a5876'; return wet(G.world.th) ? '#4a5e62' : '#5e4e66'; }
+function ambient(G) { const L = G.L; if (G.world.th.clearLighting) return L.lanes || L.clash ? '#93958e' : wet(G.world.th) ? '#939ca1' : '#9e969b'; if (L.lanes || L.clash) return '#828079'; if (L.fx) return '#6c6a82'; if (L.arena) return '#5a5876'; return wet(G.world.th) ? '#4a5e62' : '#5e4e66'; }
 const day = (G) => !!(G.L.lanes || G.L.clash);
 const VW = {}; // what the glass sheet (glass.js) needs to know about this frame
 function look(G, W, H, cx, cy, w, h, d) {
   const L = G.L, g = wet(G.world.th), f = (c) => rgb(c).map((v) => v / 255); VW.lamp = lm; VW.lampK = [W / (w * SC), H / (h * SC)]; VW.cam = [cx, cy]; VW.base = f(ambient(G)); VW.sun = [-0.5, 0.62];
-  VW.fogCol = d ? [0.95, 0.92, 0.75] : L.arena || L.fx ? [0.5, 0.56, 0.95] : g ? [0.55, 0.95, 0.72] : [1, 0.6, 0.42]; VW.fog = d ? 0.35 : L.fx ? 0.4 : L.arena ? 0.6 : g ? 0.75 : 0.7; VW.relief = d ? 0.5 : 0.7; VW.bloom = d ? 0.45 : 0.6; VW.rough = g ? 0.5 : L.arena ? 0.46 : 0.66; return VW;
+  VW.fogCol = d ? [0.95, 0.92, 0.75] : L.arena || L.fx ? [0.5, 0.56, 0.95] : g ? [0.55, 0.95, 0.72] : [1, 0.6, 0.42]; VW.fog = d ? 0.35 : L.fx ? 0.4 : L.arena ? 0.6 : g ? 0.75 : 0.7; VW.relief = d ? 0.5 : 0.7; VW.bloom = d ? 0.45 : 0.6; VW.rough = g ? 0.5 : L.arena ? 0.46 : 0.66;
+  // Gentle, mostly neutral fill. Preserve the palette and sprite edges instead of crushing blacks.
+  const clear = G.world.th.clearLighting;
+  VW.clarity = clear ? .78 : 0;
+  if (clear) { VW.fog = d ? .08 : .13; VW.bloom = .18; VW.relief = .24; VW.rough = .85; VW.fogCol = g ? [.65, .8, .8] : [.86, .77, .75]; }
+  return VW;
 }
 function glowMap(W) { // the light every lava tile gives off, painted once at an eighth of the size
   if (W.lmap) return W.lmap; const c = (W.lmap = cv(W.w * 2, W.h * 2)), g = c.getContext('2d'), s = glow(W.th.lava); g.globalCompositeOperation = 'lighter';
@@ -230,12 +235,12 @@ function ripple(g, Wd, qx, qy, w, h, t) {
   r.save(); r.scale(0.5, 0.5); caustics(r, 0, 0, w * 2, h * 2, t * 0.8, wet(Wd.th) ? '#c8ffa0' : '#ffb050', 1, -qx * 2, -qy * 2); r.restore(); r.globalCompositeOperation = 'multiply'; r.imageSmoothingEnabled = true; r.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); g.globalAlpha = 0.34; g.drawImage(rip, 0, 0);
 }
 export function drawLight(G, ctx, cx, cy, W, H, t) {
-  const Wd = G.world, p = G.p, w = Math.ceil(W / SC) + 1, h = Math.ceil(H / SC) + 1, d = day(G), qx = -cx / SC, qy = -cy / SC;
+  const Wd = G.world, p = G.p, clear = !!Wd.th.clearLighting, power = clear ? .48 : 1, w = Math.ceil(W / SC) + 1, h = Math.ceil(H / SC) + 1, d = day(G), qx = -cx / SC, qy = -cy / SC;
   if (!lm || lm.width !== w || lm.height !== h) { lm = cv(w, h); lg = lm.getContext('2d'); }
   const g = lg; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = ambient(G); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
-  const add = (x, y, r, c, a) => { const X = x / SC + qx, Y = y / SC + qy, R = r / SC; if (a <= 0.01 || X < -R || Y < -R || X > w + R || Y > h + R) return; g.globalAlpha = a > 1 ? 1 : a; g.drawImage(glow(c), X - R, Y - R, R * 2, R * 2); };
+  const add = (x, y, r, c, a) => { const X = x / SC + qx, Y = y / SC + qy, R = r / SC; if (a <= 0.01 || X < -R || Y < -R || X > w + R || Y > h + R) return; g.globalAlpha = Math.min(1, a * power); g.drawImage(glow(c), X - R, Y - R, R * 2, R * 2); };
   const fl = still.matches ? 1 : 0.94 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.03;
-  if (Wd.lava.length && !Wd.lanes) { g.globalAlpha = still.matches ? 0.9 : 0.86 + Math.sin(t * 1.7) * 0.08; g.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); if (Wd.lavaSeen && Glass.gear < 2 && !still.matches) ripple(g, Wd, qx, qy, w, h, t); }
+  if (Wd.lava.length && !Wd.lanes) { g.globalAlpha = (still.matches ? 0.9 : 0.86 + Math.sin(t * 1.7) * 0.08) * power; g.drawImage(glowMap(Wd), qx, qy, Wd.pw / SC, Wd.ph / SC); if (Wd.lavaSeen && Glass.gear < 2 && !still.matches && !clear) ripple(g, Wd, qx, qy, w, h, t); }
   const py = p.y - p.zs - 12;
   if (!d) { add(p.x, py, 185, G.rageOn ? '#ff8a5a' : '#ffd9a6', 0.42 * fl); add(p.x, py, 80, '#ffe8c8', 0.18); } else add(p.x, py, 110, '#fff0d0', 0.08);
   if (p.muzzle > 0) { const a = p.aim || 0; add(p.x + Math.cos(a) * 22, py + Math.sin(a) * 18, 95, '#ffc060', 0.55); }
@@ -260,11 +265,11 @@ export function drawLight(G, ctx, cx, cy, W, H, t) {
   for (const o of G.props) add(o.x, o.y - 12, 66, o.k === 'relic' ? '#ffe28a' : o.k === 'guitar' ? '#b07aff' : o.k === 'cd' ? '#6ab8ff' : '#ffd8a0', o.k === 'relic' ? 0.5 : 0.22);
   for (const e of G.enemies) { if (e.golden) add(e.x, e.y - 14, 90, '#ffd24a', 0.5); else if (e.boss) add(e.x, e.y - 40, e.arena ? 120 : 150, e.enraged ? '#ff6a3a' : '#ffd0b0', e.arena ? 0.12 : 0.26); else if (e.elite) add(e.x, e.y - 10, 44, '#c89aff', 0.26); else if (e.burnT > 0) add(e.x, e.y - 8, 34, '#ff8a3a', 0.3); }
   Glass.view = look(G, W, H, cx, cy, w, h, d);
-  const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(lm, cx, cy, w * SC, h * SC);
+  const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = clear ? .58 : 1; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(lm, cx, cy, w * SC, h * SC);
   // heat haze over the lava and a glow round everything bright
   ctx.globalCompositeOperation = 'lighter';
-  if (Wd.lavaSeen) { ctx.globalAlpha = wet(Wd.th) ? 0.16 : 0.24; ctx.drawImage(glowMap(Wd), 0, 0, Wd.pw, Wd.ph); }
-  const hal = (x, y, r, c, a) => { ctx.globalAlpha = a; ctx.drawImage(glow(c), x - r, y - r, r * 2, r * 2); };
+  if (Wd.lavaSeen) { ctx.globalAlpha = (wet(Wd.th) ? 0.16 : 0.24) * power; ctx.drawImage(glowMap(Wd), 0, 0, Wd.pw, Wd.ph); }
+  const hal = (x, y, r, c, a) => { ctx.globalAlpha = a * power; ctx.drawImage(glow(c), x - r, y - r, r * 2, r * 2); };
   if (p.muzzle > 0) hal(p.x + Math.cos(p.aim || 0) * 24, py + Math.sin(p.aim || 0) * 20, 30, '#ffb040', 0.5);
   for (const f of Wd.flames || []) if (f[0] > cx - 20 && f[0] < cx + W + 20 && f[1] > cy - 20 && f[1] < cy + H + 20) hal(f[0], f[1] - 4, 15, '#ff9a3a', 0.3);
   for (const f of Wd.shrooms || []) if (f[0] > cx - 20 && f[0] < cx + W + 20 && f[1] > cy - 20 && f[1] < cy + H + 20) hal(f[0], f[1] - 5, 12, f[2], 0.34);
@@ -330,12 +335,13 @@ function beams() { if (beam) return beam; beam = cv(128, 64); const g = beam.get
 export function clouds(ctx, cx, cy, W, H, t, a = 0.3) { if (pace.q < 1) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = a; ctx.save(); ctx.translate(cx, cy); wrap(ctx, mist('#0c2038'), cx + t * 9, cy + t * 4, W, H, 900); ctx.restore(); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = s; }
 export function sunbeams(ctx, W, H, t, cx = 0, a = 0.3) { if (pace.q < 1) return; if (still.matches) t = 0; const s = ctx.imageSmoothingEnabled; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * (0.8 + Math.sin(t * 0.5) * 0.2); ctx.transform(1, 0, 0.55, 1, 0, 0); const w = W * 0.95, o = (((cx * 0.35 - t * 3) % w) + w) % w; for (let x = -o - w; x < W; x += w) ctx.drawImage(beams(), x, 0, w, H * 0.95); ctx.restore(); ctx.imageSmoothingEnabled = s; }
 export function drawAir(G, ctx, cx, cy, W, H, t) { // screen space, over the level and under the read-outs
-  if (day(G)) { sunbeams(ctx, W, H, t, cx, 0.24); return; } if (G.L.fx) return;
+  const clear = !!G.world.th.clearLighting;
+  if (day(G)) { sunbeams(ctx, W, H, t, cx, clear ? .12 : .24); return; } if (G.L.fx) return;
   const w = wet(G.world.th), ar = !!G.L.arena, T = still.matches ? 0 : t, s = ctx.imageSmoothingEnabled;
-  if (pace.q > 0) { ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = w ? 0.15 : ar ? 0.07 : 0.1; wrap(ctx, mist(w ? '#7ab8a0' : ar ? '#8a98d8' : '#c86a48'), cx * 1.12 + T * 11, cy * 1.12 + T * 3, W, H, 620); ctx.globalAlpha *= 0.7; wrap(ctx, mist(w ? '#a0c890' : ar ? '#a08ad0' : '#8a5a78'), cx * 1.3 - T * 8, cy * 1.3 + T * 5, W, H, 430); ctx.imageSmoothingEnabled = s; }
-  if (!still.matches) { ctx.globalCompositeOperation = 'lighter'; const n = pace.q > 0 ? 30 : 14;
+  if (pace.q > 0) { ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (w ? 0.15 : ar ? 0.07 : 0.1) * (clear ? .24 : 1); wrap(ctx, mist(w ? '#7ab8a0' : ar ? '#8a98d8' : '#c86a48'), cx * 1.12 + T * 11, cy * 1.12 + T * 3, W, H, 620); ctx.globalAlpha *= 0.7; wrap(ctx, mist(w ? '#a0c890' : ar ? '#a08ad0' : '#8a5a78'), cx * 1.3 - T * 8, cy * 1.3 + T * 5, W, H, 430); ctx.imageSmoothingEnabled = s; }
+  if (!still.matches) { ctx.globalCompositeOperation = 'lighter'; const n = clear ? 9 : pace.q > 0 ? 30 : 14;
     for (let i = 0; i < n; i++) { const a = i * 97.13, dp = 1 + (i % 4) * 0.12, fx = w ? Math.sin(t * 0.5 + a) * 34 + Math.sin(t * 1.3 + a) * 9 : Math.sin(t * 0.9 + a) * 14, fy = w ? Math.cos(t * 0.4 + a * 1.7) * 26 : -t * (12 + (i % 5) * 6), M = 40, X = ((((a * 7.3 + fx - cx * dp) % (W + M)) + W + M) % (W + M)) - M / 2, Y = ((((a * 3.7 + fy - cy * dp) % (H + M)) + H + M) % (H + M)) - M / 2, pul = w ? Math.max(0, Math.sin(t * 1.4 + a)) : 0.55 + 0.45 * Math.sin(t * 5 + a); if (pul < 0.05) continue;
-      const c = w ? '#d8ff7a' : ar ? '#a8b8ff' : i % 3 ? '#ff8a3a' : '#ffd060'; ctx.globalAlpha = pul * (ar ? 0.35 : 0.9); ctx.fillStyle = c; const z = i % 5 === 0 ? 2 : 1; ctx.fillRect(Math.round(X), Math.round(Y), z, z); if (pace.q > 0 && !ar) { ctx.globalAlpha = pul * 0.4; const r = w ? 8 : 5; ctx.drawImage(glow(c), Math.round(X) - r, Math.round(Y) - r, r * 2 + 1, r * 2 + 1); } } }
+      const c = w ? '#d8ff7a' : ar ? '#a8b8ff' : i % 3 ? '#ff8a3a' : '#ffd060'; ctx.globalAlpha = pul * (ar ? 0.35 : 0.9) * (clear ? .48 : 1); ctx.fillStyle = c; const z = i % 5 === 0 ? 2 : 1; ctx.fillRect(Math.round(X), Math.round(Y), z, z); if (pace.q > 0 && !ar && !clear) { ctx.globalAlpha = pul * 0.4; const r = w ? 8 : 5; ctx.drawImage(glow(c), Math.round(X) - r, Math.round(Y) - r, r * 2 + 1, r * 2 + 1); } } }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = s;
 }
 // little fires and glowing mushrooms on the ground
