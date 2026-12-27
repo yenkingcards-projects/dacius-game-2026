@@ -227,7 +227,7 @@ document.getElementById('tFull').addEventListener('click', () => {
   try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* unsupported */ }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && scene instanceof Game && !scene.paused && !scene.busy) scene.togglePause(); });
-addEventListener('pointerdown', () => initAudio(), { once: true });
+for (const k of ['pointerdown', 'pointerup', 'click']) addEventListener(k, () => initAudio(), true);
 
 // ---- debug keys (?debug) ----
 if (DEBUG) addEventListener('keydown', (e) => {

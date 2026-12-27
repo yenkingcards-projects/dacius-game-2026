@@ -4,8 +4,11 @@ import { save } from './save.js';
 let ac = null, master, sfxG, musG, noiseBuf;
 const VOL = 0.7;
 
+const on = () => ac && ac.state === 'running';
+const wake = () => { if (!on()) Promise.resolve(ac.resume()).catch(() => {}); };
+// Called on every touch: a phone call, Siri or a trip to another app leaves the sound 'interrupted' on iPhones
 export function initAudio() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) return wake();
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ac = new AC();
@@ -15,7 +18,7 @@ export function initAudio() {
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  setInterval(schedule, 25);
+  setInterval(schedule, 25); wake();
 }
 export function setMuted(m) { save.muted = m; if (master) master.gain.value = m ? 0 : VOL; }
 
@@ -25,12 +28,14 @@ function env(g, t, a, d, v) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
 }
 function tone(f, dur, type = 'square', vol = 0.2, f2 = 0, dest = sfxG, t = ac.currentTime) {
+  if (!on()) return; // the clock stands still: sounds would pile up and all go off at once later
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
   env(g, t, 0.005, dur, vol); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
 }
 function noise(dur, vol = 0.2, freq = 2000, type = 'lowpass', dest = sfxG, t = ac.currentTime) {
+  if (!on()) return;
   const s = ac.createBufferSource(); s.buffer = noiseBuf;
   const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
   const g = ac.createGain(); env(g, t, 0.003, dur, vol);
@@ -45,7 +50,7 @@ export const sfx = {
   kill() { if (!ac || !thr('k', 50)) return; noise(0.07, 0.1, 1100); tone(200, 0.07, 'triangle', 0.07, 60); },
   boom() { if (!ac || !thr('b', 90)) return; noise(0.35, 0.3, 600); tone(90, 0.3, 'sine', 0.3, 30); },
   quack() {
-    if (!ac) return;
+    if (!on()) return;
     const t = ac.currentTime;
     for (let i = 0; i < 2; i++) {
       const s = t + i * 0.13;
