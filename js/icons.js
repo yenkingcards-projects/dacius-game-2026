@@ -341,11 +341,13 @@ export function icon(ch, n = 16) {
   }
   // height field: how far each pixel sits inside its own colour patch and inside the whole shape
   const dist = (same) => {
-    const D = new Float32Array(w * w), R = n * 0.2;
+    const D = new Float32Array(w * w), R = n * 0.2, near = [];
+    for (let j = -Math.ceil(R); j <= R; j++) for (let i = -Math.ceil(R); i <= R; i++) { const l = Math.hypot(i, j); if (l < R) near.push([l, i, j]); }
+    near.sort((a, b) => a[0] - b[0]); // closest first, so the first hit is the answer
     for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
       const c = at(x, y); if (c < 0) continue;
       let d = R;
-      for (let j = -Math.ceil(R); j <= R; j++) for (let i = -Math.ceil(R); i <= R; i++) { const o = at(x + i, y + j); if (same ? o !== c : o < 0) d = Math.min(d, Math.hypot(i, j)); }
+      for (const q of near) { const o = at(x + q[1], y + q[2]); if (same ? o !== c : o < 0) { d = q[0]; break; } }
       D[y * w + x] = Math.sqrt(Math.max(0, 1 - (1 - d / R) ** 2)) * R;
     }
     return D;
