@@ -3,6 +3,7 @@
 //   SPEC[kind](G, a, W)                 a weapon special (spec.kind), a = aim angle
 //   ULT[kind] = { t, start(G), tick(G, f, dt), draw(G, ctx, f, t) }   an ultimate that runs for t seconds (f = its state)
 //   GAD[k] = { tick(G, g, dt), end(G, g), draw(G, ctx, g, y, t) }     something left on the ground (G.gad)
+//     undo(G, g): takes back a stat change; also called when the level changes before `end` could run
 import { TAU, rand, pick, clamp } from './util.js';
 import { R, E, P, spr } from './sprites.js';
 import { drawIcon } from './icons.js';

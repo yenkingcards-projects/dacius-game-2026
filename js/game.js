@@ -278,6 +278,7 @@ export class Game {
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
+    for (const g of this.gad || []) if (HGAD[g.k] && HGAD[g.k].undo) HGAD[g.k].undo(this, g); // a short boost ends with its level
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.gad = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.corners = null; this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;

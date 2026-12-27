@@ -97,7 +97,8 @@ Object.assign(GAD, {
     draw(G, c, g, y) { const k = 1 - ((g.st / 0.6) % 1); drawIcon(c, '❤️', g.x, y - 46, 14 + k * 8); } },
   twirl: {
     tick(G, g, dt) { const p = G.p; g.x = p.x; g.y = p.y; p.spin = 0.1; p.inv = Math.max(p.inv, 0.06); g.tk -= dt; if (g.tk > 0) return; g.tk = 0.14; G.meleeHit(p.x, p.y, 46 * p.area, p.baseDmg * 3, 70, { quiet: true }); G.deflect(p.x, p.y, 54 * p.area, 0, Math.PI, true); if (Math.random() < 0.5) sfx.whoosh(); },
-    end(G) { const p = G.p; p.speed /= 1.35; const n = splash(G, p.x, p.y, 60 * p.area, 8, 220, 0.6, '#ffa0d0', true); if (n) G.skillReward(n, '#ffa0d0', 'spec'); },
+    undo(G) { G.p.speed /= 1.35; },
+    end(G) { const p = G.p; this.undo(G); const n = splash(G, p.x, p.y, 60 * p.area, 8, 220, 0.6, '#ffa0d0', true); if (n) G.skillReward(n, '#ffa0d0', 'spec'); },
     draw(G, c, g, y, t) { const r = 44 * G.p.area; for (let i = 0; i < 3; i++) { c.strokeStyle = i % 2 ? '#ffffff' : '#ff9ac0'; c.globalAlpha = 0.8; c.lineWidth = 3; c.beginPath(); const a = t * 14 + i * 2.1; for (let k = 0; k < 14; k++) { const q = a - k * 0.16, rr = r * (0.5 + k * 0.036); c.lineTo(g.x + Math.cos(q) * rr, y - 10 + Math.sin(q) * rr * 0.55 + Math.sin(k + t * 9) * 2); } c.stroke(); } c.globalAlpha = 1; } },
   charger: {
     tick(G, g, dt) { g.x += g.vx * dt; g.y += g.vy * dt; G.meleeHit(g.x, g.y, 13, G.p.baseDmg * (g.swan ? 7 : 6), 190, { ids: g.ids, quiet: true }); if (Math.random() < 0.3) G.spark(g.x, g.y - 2, 1, g.swan ? '#ffffff' : '#ffe14a', 30, 0.5, 2, false); if (!g.swan && wall(G, g.x, g.y)) { g.t = 0; if (Math.random() < 0.3) sfx.quack(); } },
@@ -168,7 +169,7 @@ Object.assign(ULT, {
 });
 
 Object.assign(GAD, {
-  tw_buff: { tick(G, g) { g.x = G.p.x; g.y = G.p.y; }, end(G, g) { G.p.baseDmg /= g.mul; }, draw(G, c, g, y, t) { if (g.icon) { c.globalAlpha = g.t < 1 ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 0.9; drawIcon(c, g.icon, g.x + 12, y - 40 - G.p.zs, 10); c.globalAlpha = 1; } } },
+  tw_buff: { tick(G, g) { g.x = G.p.x; g.y = G.p.y; }, undo(G, g) { G.p.baseDmg /= g.mul; }, end(G, g) { this.undo(G, g); }, draw(G, c, g, y, t) { if (g.icon) { c.globalAlpha = g.t < 1 ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 0.9; drawIcon(c, g.icon, g.x + 12, y - 40 - G.p.zs, 10); c.globalAlpha = 1; } } },
   tw_pick: {
     tick(G, g) { const p = G.p; if (G.time - g.born < 0.3 || Math.hypot(p.x - g.x, p.y - g.y) > 20) return; g.t = 0; g.got = true; TW_GET[g.kind](G, g); },
     draw(G, c, g, y, t) { if (g.t < 2 && Math.sin(t * 18) < 0) return; const k = Math.min(1, (G.time - g.born) * 4); E(c, g.x, y, 6, 2.5, '#0004'); drawIcon(c, PICK[g.kind], g.x, y - 2 - Math.abs(Math.sin(t * 4 + g.born)) * 4 - (1 - k) * 14, 13); } },
