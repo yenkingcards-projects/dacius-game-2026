@@ -302,7 +302,8 @@ export class Game {
     const spot = (r, used) => {
       for (let k = 0; k < 40; k++) {
         const tx = r.x + 2 + ((Math.random() * (r.w - 4)) | 0), ty = r.y + 2 + ((Math.random() * (r.h - 4)) | 0);
-        const key = tx + ',' + ty; if (used.has(key) || W.tile(tx, ty) !== 3) continue; // not inside the furniture used.add(key);
+        const key = tx + ',' + ty; if (used.has(key) || W.tile(tx, ty) !== 3) continue; // not inside the furniture
+        used.add(key);
         return [tx * TS + 8, ty * TS + 12];
       }
       return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
