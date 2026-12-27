@@ -51,8 +51,8 @@ export function deckBuilder() {
     const has = (c) => (c.rar === 'mod' ? D().mods : D().cards).includes(c.id);
     const why = (c) => { const d = D(); return has(c) ? '' : c.rar === 'mod' ? (d.mods.length >= MODS ? `${MODS} modifiers at most` : '') : d.cards.length >= MAX ? 'Deck is full' : costOf(d) + COST[c.rar] > budget() ? `Costs ${COST[c.rar]}, ${budget() - costOf(d)} left` : ''; };
     const toggle = (c) => {
-      const L = c.rar === 'mod' ? D().mods : D().cards, i = L.indexOf(c.id);
-      if (i >= 0) L.splice(i, 1); else if (why(c)) { toast(why(c)); return; } else L.push(c.id);
+      const no = why(c), L = c.rar === 'mod' ? D().mods : D().cards, i = L.indexOf(c.id); // why() first: it makes a new list
+      if (i >= 0) L.splice(i, 1); else if (no) { toast(no); return; } else L.push(c.id);
       sfx.card(); persist(); draw();
     };
     const draw = () => {
