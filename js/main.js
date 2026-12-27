@@ -1,7 +1,7 @@
 import { activeDeck } from './deck.js';
 import { watchIcons } from './icons.js';
 import { isTouch, rand, pick, TAU } from './util.js';
-import { save, persist, tryCode, meta, loadProfile, peekProfile, markPortalEntered } from './save.js';
+import { save, persist, tryCode, meta, loadProfile, peekProfile, markPortalEntered, fromOtherTab } from './save.js';
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
 import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
@@ -247,6 +247,8 @@ if (DEBUG) addEventListener('keydown', (e) => {
   if (e.key === 'E' && !g.ev) g.evT = 0;
   if (e.key === 'X') g.scales += 10;
 });
+
+addEventListener('storage', fromOtherTab);
 
 // ---- main loop (capped ~60fps to spare batteries on 120Hz screens) ----
 let last = performance.now(), acc = 0;
