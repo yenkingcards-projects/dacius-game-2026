@@ -1337,7 +1337,7 @@ export class Game {
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
     if (!this.ultFx && this.ult < 100) {
       this.ult = Math.min(100, this.ult + (e.boss ? 100 : e.elite ? 6 : 1.1) * p.ultGain);
-      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
+      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · P'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill(); if (!e.prop) killFx(this, e);
