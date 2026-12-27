@@ -424,7 +424,8 @@ export function offer(G, n, boost = 0, blue = false) {
 }
 export function royalOffer(G, n = 3) {
   const res = shuffle(CARDS.filter((c) => c.rar === 'royal' && !G.owned[c.id])).slice(0, n);
-  if (combosOpen(G) && (G.brother || Math.random() < 0.03)) { const c = comboPick(G, CARDS); if (c) res[res.length - 1] = c; }
+  if (combosOpen(G) && (G.brother || Math.random() < 0.03)) { const c = comboPick(G, CARDS); if (c) res[Math.max(0, res.length - 1)] = c; }
+  if (!res.length) res.push(byId.surge); // every boon owned (deep Endless runs): never an empty choice
   return res;
 }
 export function modOffer(G, n = 2) { return shuffle(CARDS.filter((c) => c.rar === 'mod' && inSeason(c) && !G.owned[c.id])).slice(0, n); }
