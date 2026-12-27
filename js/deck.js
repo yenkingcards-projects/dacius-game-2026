@@ -72,14 +72,16 @@ export function deckBuilder() {
       const b = $p('#dkUse'), on = save.deckOn === slot, ok = ready(d) || (!d.cards.length && d.mods.length);
       b.disabled = !ok && (d.cards.length > 0); b.textContent = !d.cards.length && !d.mods.length ? 'Play without a deck' : !ok ? `${MIN - d.cards.length} more card${MIN - d.cards.length === 1 ? '' : 's'}` : on ? `Keep ${deckName(slot)}` : `Use ${deckName(slot)}`;
     };
-    pn.addEventListener('click', (e) => {
+    const chip = $p('#dkChip'), tap = (e) => {
+      if (!chip.isConnected) { pn.removeEventListener('click', tap); return; } // every menu shares this panel, so stop listening once the builder is gone
       const q = (s) => e.target.closest(s); let b;
       if ((b = q('.dkslots button'))) { slot = +b.dataset.s; sfx.tick(); draw(); }
       else if ((b = q('.dktabs button'))) { tab = b.dataset.t; page = 0; sel = null; sfx.tick(); draw(); }
       else if ((b = q('.dkpage button'))) { page += +b.dataset.p; sel = null; sfx.tick(); draw(); }
       else if ((b = q('.atile'))) { const c = byId[b.dataset.id]; if (c === sel) toggle(c); else { sel = c; sfx.tick(); draw(); } }
       else if ((b = q('.dkrow button'))) { const c = byId[b.dataset.id]; tab = c.rar === 'mod' || c.rar === 'deal' ? c.rar : c.tree || 'any'; page = Math.floor(listOf().indexOf(c) / PER); sel = c; sfx.tick(); draw(); }
-    });
+    };
+    pn.addEventListener('click', tap);
     $p('#dkAuto').onclick = () => { autoFill(D()); sfx.level(); persist(); draw(); };
     $p('#dkClear').onclick = () => { const d = D(); d.cards = []; d.mods = []; sfx.tick(); persist(); draw(); };
     $p('#dkUse').onclick = () => { const d = D(); save.deckOn = d.cards.length || d.mods.length ? slot : -1; persist(); sfx.level(); closePanel(); res(); };
