@@ -1444,7 +1444,7 @@ export class Game {
   pace() {
     if (!this.cap || this.lvl > this.cap) return 1;
     const L = this.L, n = Math.min(this.levels.length, 30), hs = MODES[this.mode].headStart || 0;
-    const f = L.golden ? this.t / 300 : L.clash ? this.t / 420 : L.boss ? this.t / ((L.bossAt || 60) + 60) : Math.max(this.t / L.dur, this.levelKills / L.quota);
+    const f = L.golden ? this.t / 300 : L.clash ? this.t / 420 : L.boss ? this.t / ((L.bossAt || 60) + 60) : Math.max(this.t / L.dur, this.levelKills / (L.quota || Infinity)); // duels and event rooms have no quota
     const want = 1.5 + hs + (this.cap - hs) * Math.min(1, (this.levelIdx + Math.min(1, f)) / n) ** 0.9 + 3 * (this.p.xpMul * this.mod.xpMul - 1);
     return clamp(1 + (want - this.lvl - this.xp / this.xpNeed) * 0.3, 0.35, 3);
   }
