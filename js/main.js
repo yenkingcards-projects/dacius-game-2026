@@ -253,7 +253,7 @@ let last = performance.now(), acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const el = now - last;
-  if (el < 1000 / 62) return;
+  if (el < 12.5) return; // iPhone clocks tick in whole ms, so a 60Hz frame reads 16 or 17: well under both, over one 120Hz frame
   last = now;
   const dt = Math.min(0.05, el / 1000);
   pollInput();
