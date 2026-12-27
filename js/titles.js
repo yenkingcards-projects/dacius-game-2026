@@ -35,8 +35,9 @@ export function cycleTitle() {
   return currentTitle();
 }
 // colours for the DOM half of the title (logo, picture glow)
+let shown = null; // the theme on screen, set here so the backdrop need not re-read every hero's save each frame
 export function styleTitle(el) {
-  const T = currentTitle();
+  const T = shown = currentTitle();
   el.style.setProperty('--tglow', T.glow); el.style.setProperty('--tlogo', T.logo); el.style.setProperty('--tshade', T.shade);
   el.dataset.theme = T.id;
   const tag = el.querySelector('.tag1'); if (tag) { tag.dataset.base = tag.dataset.base || tag.textContent; tag.textContent = T.ev ? `📅 ${T.name}` : T.at ? `⭐ Prestige ${bestPrestige()} · ${T.name}` : tag.dataset.base; }
@@ -53,7 +54,7 @@ export class TitleFx {
   }
   update(dt, W, H) {
     this.W = W; this.H = H; this.t += dt;
-    const T = currentTitle(); if (T !== this.T) { this.T = T; this.e = this.e.map(() => this.mk(true)); }
+    const T = shown || this.T; if (T !== this.T) { this.T = T; this.e = this.e.map(() => this.mk(true)); }
     const m = T.move, t = this.t;
     for (const e of this.e) {
       if (m === 'up') { e.y -= e.v * dt; e.x += Math.sin(t * 2 + e.w) * 8 * dt; if (e.y < -4) Object.assign(e, this.mk(false)); }
@@ -61,6 +62,19 @@ export class TitleFx {
       else if (m === 'drift') { e.x += e.v * 0.5 * dt; e.y += Math.sin(t + e.w) * 6 * dt; if (e.x > W + 4) { e.x = -4; e.y = rand(H); } }
       else { e.w += dt * (12 / e.r); e.x = W / 2 + Math.cos(e.w) * e.r; e.y = H / 2 + Math.sin(e.w) * e.r * 0.6; }
     }
+  }
+  // The ridges never move, so they are drawn once (about 480 strips) and kept until the size or theme changes
+  ridges() {
+    const { W, H } = this, T = this.T, k = `${W}|${H}|${T.id}`;
+    if (this.rk === k) return this.rc;
+    const cv = this.rc || (this.rc = document.createElement('canvas')), c = cv.getContext('2d');
+    cv.width = W; cv.height = H; this.rk = k;
+    for (let q = 0; q < 2; q++) { // the ridges: far one lit, near one black
+      const at = (x) => H * (0.83 + q * 0.08) - Math.abs(Math.sin(x * (0.021 - q * 0.006) + q * 4)) * H * 0.1 - Math.abs(Math.sin(x * 0.057 + q)) * H * 0.045;
+      c.fillStyle = T.bg[0]; c.globalAlpha = q ? 1 : 0.72; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, Math.round(at(x))); c.lineTo(W + 6, H); c.fill();
+      c.globalAlpha = q ? 0.5 : 0.28; c.fillStyle = T.glow; for (let x = 0; x < W; x += 3) c.fillRect(x, Math.round(at(x)), 3, 1);
+    }
+    return cv;
   }
   draw(c) {
     const { W, H } = this, T = this.T, t = this.t;
@@ -71,12 +85,7 @@ export class TitleFx {
     for (let k = 0; k < 7; k++) { const x = ((k * 0.37 + t * (0.006 + k * 0.0012)) % 1.4 - 0.2) * W, y = H * (0.25 + (k % 3) * 0.2) + Math.sin(t * 0.3 + k) * 14, r = H * (0.5 + (k % 4) * 0.12); c.globalAlpha = 0.09; c.drawImage(glow(T.glow), x - r * 1.5, y - r * 0.6, r * 3, r * 1.2); }
     for (let k = 0; k < 4; k++) { const f = 0.3 + 0.06 * Math.sin(t * (1.7 + k * 0.6) + k * 2), x = W * (0.12 + k * 0.26), r = H * 0.62; c.globalAlpha = f; c.drawImage(glow(k % 2 ? T.p[1] : T.glow), x - r * 1.3, H * 0.92 - r * 0.7, r * 2.6, r * 1.4); }
     c.restore();
-    for (let q = 0; q < 2; q++) { // the ridges: far one lit, near one black
-      const at = (x) => H * (0.83 + q * 0.08) - Math.abs(Math.sin(x * (0.021 - q * 0.006) + q * 4)) * H * 0.1 - Math.abs(Math.sin(x * 0.057 + q)) * H * 0.045;
-      c.fillStyle = T.bg[0]; c.globalAlpha = q ? 1 : 0.72; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) c.lineTo(x, Math.round(at(x))); c.lineTo(W + 6, H); c.fill();
-      c.globalAlpha = q ? 0.5 : 0.28; c.fillStyle = T.glow; for (let x = 0; x < W; x += 3) c.fillRect(x, Math.round(at(x)), 3, 1);
-    }
-    c.globalAlpha = 1;
+    c.drawImage(this.ridges(), 0, 0);
     if (T.bands) { // aurora ribbons
       c.globalCompositeOperation = 'lighter';
       T.bands.forEach((col, k) => { c.globalAlpha = 0.12; c.fillStyle = col; for (let x = 0; x < W; x += 4) { const y = H * (0.22 + k * 0.12) + Math.sin(x * 0.012 + t * 0.6 + k * 2) * 22; c.fillRect(x, y, 4, 40 + Math.sin(x * 0.03 + t) * 14); } });
