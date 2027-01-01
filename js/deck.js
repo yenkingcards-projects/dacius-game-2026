@@ -51,8 +51,8 @@ export function deckBuilder() {
     const has = (c) => (c.rar === 'mod' ? D().mods : D().cards).includes(c.id);
     const why = (c) => { const d = D(); return has(c) ? '' : c.rar === 'mod' ? (d.mods.length >= MODS ? `${MODS} modifiers at most` : '') : d.cards.length >= MAX ? 'Deck is full' : costOf(d) + COST[c.rar] > budget() ? `Costs ${COST[c.rar]}, ${budget() - costOf(d)} left` : ''; };
     const toggle = (c) => {
-      const L = c.rar === 'mod' ? D().mods : D().cards, i = L.indexOf(c.id);
-      if (i >= 0) L.splice(i, 1); else if (why(c)) { toast(why(c)); return; } else L.push(c.id);
+      const no = why(c), L = c.rar === 'mod' ? D().mods : D().cards, i = L.indexOf(c.id); // why() first: it makes a new list
+      if (i >= 0) L.splice(i, 1); else if (no) { toast(no); return; } else L.push(c.id);
       sfx.card(); persist(); draw();
     };
     const draw = () => {
@@ -72,14 +72,16 @@ export function deckBuilder() {
       const b = $p('#dkUse'), on = save.deckOn === slot, ok = ready(d) || (!d.cards.length && d.mods.length);
       b.disabled = !ok && (d.cards.length > 0); b.textContent = !d.cards.length && !d.mods.length ? 'Play without a deck' : !ok ? `${MIN - d.cards.length} more card${MIN - d.cards.length === 1 ? '' : 's'}` : on ? `Keep ${deckName(slot)}` : `Use ${deckName(slot)}`;
     };
-    pn.addEventListener('click', (e) => {
+    const chip = $p('#dkChip'), tap = (e) => {
+      if (!chip.isConnected) { pn.removeEventListener('click', tap); return; } // every menu shares this panel, so stop listening once the builder is gone
       const q = (s) => e.target.closest(s); let b;
       if ((b = q('.dkslots button'))) { slot = +b.dataset.s; sfx.tick(); draw(); }
       else if ((b = q('.dktabs button'))) { tab = b.dataset.t; page = 0; sel = null; sfx.tick(); draw(); }
       else if ((b = q('.dkpage button'))) { page += +b.dataset.p; sel = null; sfx.tick(); draw(); }
       else if ((b = q('.atile'))) { const c = byId[b.dataset.id]; if (c === sel) toggle(c); else { sel = c; sfx.tick(); draw(); } }
       else if ((b = q('.dkrow button'))) { const c = byId[b.dataset.id]; tab = c.rar === 'mod' || c.rar === 'deal' ? c.rar : c.tree || 'any'; page = Math.floor(listOf().indexOf(c) / PER); sel = c; sfx.tick(); draw(); }
-    });
+    };
+    pn.addEventListener('click', tap);
     $p('#dkAuto').onclick = () => { autoFill(D()); sfx.level(); persist(); draw(); };
     $p('#dkClear').onclick = () => { const d = D(); d.cards = []; d.mods = []; sfx.tick(); persist(); draw(); };
     $p('#dkUse').onclick = () => { const d = D(); save.deckOn = d.cards.length || d.mods.length ? slot : -1; persist(); sfx.level(); closePanel(); res(); };

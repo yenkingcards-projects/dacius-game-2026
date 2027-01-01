@@ -278,6 +278,7 @@ export class Game {
     this.ev = null; this.evT = 45; this.lastEv = null; this.golden = null; this.countered = false; this.goldMs = 30; this.exploreMs = 0; this.phoenixUsed = false; this.bossDone = false; this.bossCut = 0;
     this.rerollLeft = this.rerolls;
     if (this.startRage) this.rage = Math.min(100, this.rage + this.startRage);
+    for (const g of this.gad || []) if (HGAD[g.k] && HGAD[g.k].undo) HGAD[g.k].undo(this, g); // a short boost ends with its level
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.rockets = []; this.nades = []; this.rings = []; this.bolts = []; this.shots = []; this.meteors = []; this.duckBombs = []; this.gad = []; this.allies = []; this.walkers = [];
     this.ultFx = null; p.mv = null; p.jump = null; p.hop = 0; p.sx = undefined; p.ti = undefined;
     this.corners = null; this.levelKills = 0; this.spawnAcc = 0; this.eliteT = 40; this.duckT = 6; this.meteorT = 3; this.levelDucks = 0; this.brutesDone = 0; this.shadowDone = false;
@@ -302,7 +303,8 @@ export class Game {
     const spot = (r, used) => {
       for (let k = 0; k < 40; k++) {
         const tx = r.x + 2 + ((Math.random() * (r.w - 4)) | 0), ty = r.y + 2 + ((Math.random() * (r.h - 4)) | 0);
-        const key = tx + ',' + ty; if (used.has(key) || W.tile(tx, ty) !== 3) continue; // not inside the furniture used.add(key);
+        const key = tx + ',' + ty; if (used.has(key) || W.tile(tx, ty) !== 3) continue; // not inside the furniture
+        used.add(key);
         return [tx * TS + 8, ty * TS + 12];
       }
       return [r.x * TS + r.w * 8, r.y * TS + r.h * 8];
@@ -1336,7 +1338,7 @@ export class Game {
     else if (p.unending) this.rageT = Math.min(p.rageDur, this.rageT + 0.06);
     if (!this.ultFx && this.ult < 100) {
       this.ult = Math.min(100, this.ult + (e.boss ? 100 : e.elite ? 6 : 1.1) * p.ultGain);
-      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · R'}`); }
+      if (this.ult >= 100) { sfx.infinite(); UI.toast(`${this.ultDef.icon} ULTIMATE READY${isTouch ? '' : ' · P'}`); }
     }
     this.burst(e.x, e.y - e.hy, e.boss ? 80 : e.elite ? 18 : 6, e.type === 'whelp' ? '#c05ad0' : e.type === 'skel' ? '#e8e2d0' : '#ff5a2a', e.boss ? 200 : 80, 0.5);
     sfx.kill(); if (!e.prop) killFx(this, e);
@@ -1443,7 +1445,7 @@ export class Game {
   pace() {
     if (!this.cap || this.lvl > this.cap) return 1;
     const L = this.L, n = Math.min(this.levels.length, 30), hs = MODES[this.mode].headStart || 0;
-    const f = L.golden ? this.t / 300 : L.clash ? this.t / 420 : L.boss ? this.t / ((L.bossAt || 60) + 60) : Math.max(this.t / L.dur, this.levelKills / L.quota);
+    const f = L.golden ? this.t / 300 : L.clash ? this.t / 420 : L.boss ? this.t / ((L.bossAt || 60) + 60) : Math.max(this.t / L.dur, this.levelKills / (L.quota || Infinity)); // duels and event rooms have no quota
     const want = 1.5 + hs + (this.cap - hs) * Math.min(1, (this.levelIdx + Math.min(1, f)) / n) ** 0.9 + 3 * (this.p.xpMul * this.mod.xpMul - 1);
     return clamp(1 + (want - this.lvl - this.xp / this.xpNeed) * 0.3, 0.35, 3);
   }

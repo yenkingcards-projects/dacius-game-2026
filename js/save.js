@@ -45,20 +45,45 @@ const DEF = {
 };
 // Every hero has their own profile (currency, garden, armoury, mastery). Dacius keeps the original key so old saves load.
 const MKEY = KEY + ':meta';
-const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+// Always an object. A save that can't be read is copied to `<key>:bad` first, because the next write goes over it.
+function read(k) {
+  let raw = null;
+  try { raw = localStorage.getItem(k); if (!raw) return {}; const v = JSON.parse(raw); if (plain(v)) return v; } catch (e) { /* kept below */ }
+  try { if (raw && raw !== 'null') localStorage.setItem(`${k}:bad`, raw); } catch (e) { /* storage full or refused */ }
+  return {};
+}
+// One damaged field must not lock the hero out: wrong kinds go back to the default, numbers are real and never below it
+function mend(p) {
+  for (const k in DEF) {
+    const d = DEF[k], v = p[k];
+    if (typeof d === 'number') { const n = v === null ? NaN : Number(v); p[k] = Number.isFinite(n) ? Math.max(d, n) : d; }
+    else if (Array.isArray(d) ? !Array.isArray(v) : plain(d) ? !plain(v) : typeof v !== typeof d) p[k] = JSON.parse(JSON.stringify(d));
+  }
+  return p;
+}
 export const profileKey = (id) => (id === 'dacius' ? KEY : `${KEY}:${id}`);
 export const meta = Object.assign({ hero: 'dacius' }, read(MKEY));
 // meta.lore = { got: { pageId: 1 }, seen: { pageId: 1 } }: Grimoire pages found and read, shared by all heroes (grimoire.js)
 export const save = {};
 export function peekProfile(id) { return read(profileKey(id)); }
-export function loadProfile(id) {
+function fill(p) {
   for (const k of Object.keys(save)) delete save[k];
-  Object.assign(save, JSON.parse(JSON.stringify(DEF)), read(profileKey(id)));
+  mend(Object.assign(save, JSON.parse(JSON.stringify(DEF)), p));
+}
+export function loadProfile(id) {
+  fill(read(profileKey(id)));
   meta.hero = id; try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ }
 }
 loadProfile(meta.hero);
 export function persistMeta() { try { localStorage.setItem(MKEY, JSON.stringify(meta)); } catch (e) { /* private mode */ } }
 export function persist() { try { localStorage.setItem(profileKey(meta.hero), JSON.stringify(save)); } catch (e) { /* private mode */ } }
+// The game open in two tabs: take in what the other one saved, or this tab's next write would undo it
+export function fromOtherTab(e) { // main.js, on 'storage'
+  if (!e.newValue) return;
+  if (e.key === profileKey(meta.hero)) fill(read(e.key));
+  if (e.key === MKEY) Object.assign(meta, read(MKEY), { hero: meta.hero });
+}
 
 // Holiday portals are account-wide, just like seasonal rewards. Record entry at run start,
 // not on victory; even leaving the first regular run early is enough.

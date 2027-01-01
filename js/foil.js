@@ -45,25 +45,33 @@ function grate(phi, tx, ty, px, py) {
 }
 
 // ── foil prints: a map of shape numbers (0 = bare) plus each shape's groove angle and middle ──
-function print(kind, w, h, rnd, cx, cy) {
+// edge: only this many px round the border will be looked at (the frame's foil), so skip the middle
+function print(kind, w, h, rnd, cx, cy, edge = 0) {
   const id = new Uint16Array(w * h), sh = [null];
   const add = (x, y, o = {}) => sh.push({ phi: rnd() * 3.14, x: x / w - 0.5, y: y / h - 0.5, g: 1, ...o }) - 1;
   const fill = (n, f, x0 = 0, y0 = 0, x1 = w, y1 = h) => { for (let y = Math.max(0, y0 | 0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(w, x1); x++) if (f(x + 0.5, y + 0.5)) id[y * w + x] = n; };
+  const each = (f) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = f(x + 0.5, y + 0.5); if (k) id[y * w + x] = k; } }; // one pass for prints that cover the whole card
   const many = (c, f) => { for (let i = 0; i < c; i++) f(rnd() * w, rnd() * h); };
   const area = (w * h) / 10000;
   if (kind === 'cosmos' || kind === 'prism') {
-    if (kind === 'prism') for (let i = 0, n = Math.ceil((w + h) / 7); i < n; i++) { const k = add(i * 7 - h / 2, h / 2, { phi: 0.5 + (i % 5) * 0.24, g: 0.55 }); fill(k, (x, y) => ((x + y * 0.6) / 7 | 0) === i); }
+    if (kind === 'prism') { const ks = []; for (let i = 0, n = Math.ceil((w + h) / 7); i < n; i++) ks[i] = add(i * 7 - h / 2, h / 2, { phi: 0.5 + (i % 5) * 0.24, g: 0.55 }); each((x, y) => ks[(x + y * 0.6) / 7 | 0]); }
     many(70 * area, (x, y) => { const k = add(x, y); fill(k, (a, b) => Math.abs(a - x) < 1 && Math.abs(b - y) < 1, x - 2, y - 2, x + 3, y + 3); });
     many(20 * area, (x, y) => { const r = 2 + rnd() * rnd() * 7, k = add(x, y), ring = rnd() < 0.35; fill(k, (a, b) => { const d = Math.hypot(a - x, b - y); return d < r && (!ring || d > r - 1.6); }, x - r, y - r, x + r + 1, y + r + 1); });
     many(9 * area, (x, y) => { const r = 4 + rnd() * 5, k = add(x, y, { star: true }); fill(k, (a, b) => { const u = Math.abs(a - x), v = Math.abs(b - y); return Math.sqrt(u) + Math.sqrt(v) < Math.sqrt(r); }, x - r, y - r, x + r + 1, y + r + 1); });
     many(2 * area, (x, y) => { for (let i = 0; i < 16; i++) { const a = i * 0.55, r = 2 + i * 0.8, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, k = add(X, Y); fill(k, (p, q) => Math.abs(p - X) < 1 && Math.abs(q - Y) < 1, X - 2, Y - 2, X + 3, Y + 3); } });
   } else if (kind === 'lines') {
-    for (let i = 0, n = Math.ceil((w + h) / 4); i < n; i++) if (i % 3) { const k = add(i * 4 - h / 2, h / 2, { phi: 0.35 + (i % 7) * 0.05 }); fill(k, (x, y) => ((x + y) / 4 | 0) === i && (y % 2 < 1 || i % 2)); }
+    const ks = []; for (let i = 0, n = Math.ceil((w + h) / 4); i < n; i++) if (i % 3) ks[i] = add(i * 4 - h / 2, h / 2, { phi: 0.35 + (i % 7) * 0.05 });
+    each((x, y) => { const i = (x + y) / 4 | 0; return (y % 2 < 1 || i % 2) && ks[i]; });
   } else if (kind === 'shatter') { // cracked ice: each pane of a Voronoi is one shape, its cracks stay bare
     const pts = []; many(34 * area, (x, y) => pts.push([x, y, add(x, y)]));
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let a = 1e9, b = 1e9, k = 0; for (const q of pts) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < a) { b = a; a = d; k = q[2]; } else if (d < b) b = d; } if (b - a > 1.1) id[y * w + x] = k; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (edge && x >= edge && y >= edge && x < w - edge && y < h - edge) x = w - edge;
+      let a = 1e18, b = 1e18, k = 0; for (const q of pts) { const u = q[0] - x, v = q[1] - y, d = u * u + v * v; if (d < a) { b = a; a = d; k = q[2]; } else if (d < b) b = d; }
+      if (Math.sqrt(b) - Math.sqrt(a) > 1.1) id[y * w + x] = k;
+    }
   } else if (kind === 'rays') {
-    const n = 28; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, k = add(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30, { phi: a * 0.5 }); if (i % 2) fill(k, (x, y) => (((Math.atan2(y - cy, x - cx) + 6.283) % 6.283) / 6.283 * n | 0) === i); }
+    const n = 28, ks = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, k = add(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30, { phi: a * 0.5 }); if (i % 2) ks[i] = k; }
+    each((x, y) => ks[((Math.atan2(y - cy, x - cx) + 6.283) % 6.283) / 6.283 * n | 0]);
     many(24 * area, (x, y) => { const k = add(x, y, { star: true }); fill(k, (a, b) => Math.abs(a - x) + Math.abs(b - y) < 2.2, x - 3, y - 3, x + 4, y + 4); });
   } else if (kind === 'cracks') {
     many(7 * area, (x, y) => { let a = rnd() * 6.28; for (let i = 0; i < 7; i++) { const k = add(x, y, { hot: true }), l = 4 + rnd() * 5, X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; for (let s = 0; s <= l; s += 0.5) { const p = (x + (X - x) * s / l) | 0, q = (y + (Y - y) * s / l) | 0; if (p >= 0 && q >= 0 && p < w && q < h) { id[q * w + p] = k; if (i < 3 && p + 1 < w) id[q * w + p + 1] = k; } } x = X; y = Y; a += (rnd() - 0.5) * 1.7; } });
@@ -119,7 +127,7 @@ class Card {
     this.shadow = silhouette(this.art);
     const K = this.F.kind, layers = !this.F.k ? [] : K === 'cosmos' ? [K, K, K] : K === 'prism' ? [K, 'cosmos', 'cosmos'] : [K];
     this.foil = layers.map((q) => print(q, WW + PAD * 2, WH + PAD * 2, rnd, WW / 2 + PAD, WH / 2 + PAD));
-    this.rim = this.F.k ? print(K === 'etched' || K === 'lines' ? 'lines' : K === 'cracks' ? K : 'shatter', w, h, rnd, w / 2, h / 2) : null;
+    this.rim = this.F.k ? print(K === 'etched' || K === 'lines' ? 'lines' : K === 'cracks' ? K : 'shatter', w, h, rnd, w / 2, h / 2, 5) : null;
     this.frame = this.drawFrame(rnd);
     this.motes = Array.from({ length: this.F.k ? 9 : 4 }, () => [rnd() * WW, rnd() * WH, 0.4 + rnd(), rnd() * 6.28]);
     this.tx = 0; this.ty = 0; this.vx = 0; this.vy = 0; this.aim = null; this.sel = 0;
@@ -168,7 +176,8 @@ class Card {
     lay(this.sc.sky, -3); lay(this.sc.far, -1.5);
     if (this.foil.length) {
       const im = g.getImageData(X, Y, WW, WH);
-      const hush = (x, y) => Math.hypot((x - WW / 2) / WW, (y - WH / 2) / WH) * 2.1 > BAYER[(x & 3) * 4 + (y & 3)]; // thin the foil out behind the icon
+      const M = this.hush || (this.hush = Uint8Array.from({ length: WW * WH }, (_, i) => { const x = i % WW, y = i / WW | 0; return Math.hypot((x - WW / 2) / WW, (y - WH / 2) / WH) * 2.1 > BAYER[(x & 3) * 4 + (y & 3)] ? 1 : 0; })); // thin the foil out behind the icon
+      const hush = (x, y) => M[y * WW + x];
       this.foil.forEach((p, i) => { const [a, b] = off(-3 + i * 3); this.shine(im.data, WW, WH, p, a, b, 0, 0, WW, WH, this.F.k * (1 - i * 0.08), hush); });
       g.putImageData(im, X, Y); // putImageData ignores the clip, but it is exactly the window
     }

@@ -94,7 +94,7 @@ export function passLevel(id) {
 }
 
 // ── owning things ──
-const ownBag = () => { const b = meta.holOwn || (meta.holOwn = { weapons: {}, skins: {} }); b.titles ||= {}; return b; };
+const ownBag = () => { const b = meta.holOwn ||= {}; b.weapons ||= {}; b.skins ||= {}; b.titles ||= {}; return b; };
 export const ownsHoliday = (kind, id) => !!ownBag()[kind][id] || !!((save[kind] || {})[id]);
 export const owned = (r) => (r.weapon ? ownsHoliday('weapons', r.weapon) : r.skin ? ownsHoliday('skins', r.skin) : r.title ? !!ownBag().titles[r.title] : false);
 const SPARE = 60; // a pass reward you already bought pays this instead

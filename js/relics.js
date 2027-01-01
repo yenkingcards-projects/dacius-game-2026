@@ -36,7 +36,7 @@ export let RELICS = BASE_RELICS, RELIC_SETS = BASE_SETS, relicById = {};
 const BASE_IDS = new Set(BASE_RELICS.map((r) => r.id));
 export function setRelicSkin(ch) {
   RELICS = ch.relics ? ch.relics.list : BASE_RELICS; RELIC_SETS = ch.relics ? ch.relics.sets : BASE_SETS;
-  relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+  relicById = Object.fromEntries([...BASE_RELICS.filter((r) => r.id === 'sedan'), ...RELICS].map((r) => [r.id, r])); // the parked ride is for everyone
 }
 setRelicSkin({});
 export const setDone = (cat) => { const l = RELICS.filter((r) => r.cat === cat); return l.length > 0 && l.every((r) => save.relics[r.id]); };

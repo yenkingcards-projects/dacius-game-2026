@@ -1,7 +1,7 @@
 import { activeDeck } from './deck.js';
 import { watchIcons } from './icons.js';
 import { isTouch, rand, pick, TAU } from './util.js';
-import { save, persist, tryCode, meta, loadProfile, peekProfile, markPortalEntered } from './save.js';
+import { save, persist, tryCode, meta, loadProfile, peekProfile, markPortalEntered, fromOtherTab } from './save.js';
 import { initAudio, playMusic, setMuted, sfx } from './audio.js';
 import { input, pollInput, consume, clearFlags, initTouch } from './input.js';
 import { buildSprites, applyHeroSprites, heroPortrait } from './sprites.js';
@@ -227,7 +227,7 @@ document.getElementById('tFull').addEventListener('click', () => {
   try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* unsupported */ }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && scene instanceof Game && !scene.paused && !scene.busy) scene.togglePause(); });
-addEventListener('pointerdown', () => initAudio(), { once: true });
+for (const k of ['pointerdown', 'pointerup', 'click']) addEventListener(k, () => initAudio(), true);
 
 // ---- debug keys (?debug) ----
 if (DEBUG) addEventListener('keydown', (e) => {
@@ -248,12 +248,14 @@ if (DEBUG) addEventListener('keydown', (e) => {
   if (e.key === 'X') g.scales += 10;
 });
 
+addEventListener('storage', fromOtherTab);
+
 // ---- main loop (capped ~60fps to spare batteries on 120Hz screens) ----
 let last = performance.now(), acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const el = now - last;
-  if (el < 1000 / 62) return;
+  if (el < 12.5) return; // iPhone clocks tick in whole ms, so a 60Hz frame reads 16 or 17: well under both, over one 120Hz frame
   last = now;
   const dt = Math.min(0.05, el / 1000);
   pollInput();

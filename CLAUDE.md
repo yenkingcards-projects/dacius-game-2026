@@ -42,7 +42,8 @@ Other debug tools:
 - **Auto-pick** (pause menu, `save.autoPick`): level-ups, chests, prestige picks and Hell modifiers are picked for you (best rarity wins) with a toast.
 - In the console, `window.__game` is the current run and `window.__scene` is the current scene. `__scene.o.onPortal('lead','golden',0)` from the hub starts a mode directly.
 
-There are no tests. Verify in the browser and check the console for errors.
+Tests need no install: `node test/smoke.mjs` plays the whole game in a pretend phone (`test/minidom.mjs`) in under a minute and fails on any error, stuck menu, blank screen or broken save. Also run `node test/lore-story.mjs`, `test/portals.mjs` and `test/readability.mjs`.
+They can't see how it looks: check that in the browser too, with the console open.
 
 ## File map
 
