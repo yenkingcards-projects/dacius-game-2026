@@ -1,0 +1,2 @@
+Original WOFF2 subset files and font-face ranges from the Google Fonts CSS API, retrieved 2026-12-31 Pacific. Fonts are unmodified. Bungee, Great Vibes and Rubik are each distributed under the SIL Open Font License 1.1; original notices are alongside the files.\nSource: https://fonts.googleapis.com/css2?family=Bungee&family=Great+Vibes&family=Rubik:wght@500;700;900&display=swap
+Original font-license source: https://github.com/google/fonts/tree/main/ofl
