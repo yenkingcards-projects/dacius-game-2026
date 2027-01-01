@@ -888,7 +888,8 @@ body:not(.touch).in-run.saga-near #prompt { bottom:110px; }
   .saga-detail { margin-top:7px; }
 }
 
-/* Small legal entry, available in the title and rotate helper without changing play. */
+/* Small legal entry, available only in the title without changing play. */
 .privacy-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 8px; color: #ffe4cc; font: 700 12px/1.25 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+html.turnme #title .privacy-link { visibility: hidden; } /* rotation overlay is never a legal-entry surface */
 .privacy-link:focus-visible { outline: 2px solid #ffcf4a; border-radius: 4px; }
 .privacy-new-tab { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }

@@ -11,7 +11,10 @@ assert.match(notice, /href="\.\.\/"/);
 assert.match(notice, /href="mailto:bendacymedia@gmail\.com"/);
 assert.doesNotMatch(notice, /<(?:script|iframe|img)\b|<link[^>]*href="https?:/i);
 assert.match(notice, /browser.{0,80}storage/i);
-assert.match(index, /id="rotate"[\s\S]*href="docs\/privacy\.html"/);
+const title = index.slice(index.indexOf('id="title"'), index.indexOf('id="overlay"'));
+assert.match(title, /href="docs\/privacy\.html"/);
+assert.equal((index.match(/href="docs\/privacy\.html"/g)||[]).length,1);
+assert.doesNotMatch(index.slice(index.indexOf('id="rotate"')), /privacy-link/);
 assert.match(index, /href="css\/fonts\.css"/);
 assert.doesNotMatch(index, /fonts\.(?:googleapis|gstatic)\.com/);
 const fonts = file('css/fonts.css');
@@ -25,4 +28,4 @@ for (const entry of new Set(entries)) {
 }
 for (const family of ['bungee','greatvibes','rubik']) assert.match(file('css/fonts/'+family+'-OFL.txt'), /SIL OPEN FONT LICENSE/);
 assert.match(file('sw.js'), /u\.pathname\.includes\('\/docs\/'\)/);
-console.log('Title/rotate legal entry, static notice, local font files/licenses and service worker route exclusion passed.');
+console.log('Title-only legal entry, static notice, local font files/licenses and service worker route exclusion passed.');
